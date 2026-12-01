@@ -2602,25 +2602,29 @@ function main() {
           const toSettings = () => runCommand('open-settings', { section: 'advanced' });
           if (vmOutcome === 'working' && vmState !== 'working') {
             prefs.set('vmGpuState', 'working');
-            runCommand.toast(`Debrowser now draws with the virtual machine’s 3D graphics (${vmGpu.name})`, null, null, 8000);
+            runCommand.toast('Now drawing with the VM’s 3D graphics', null, null, 8000);
           } else if (vmOutcome === 'no-3d') {
             prefs.set('vmGpuFailed', true);
             prefs.set('vmGpuState', 'no-3d');
             prefs.set('vmGpu', 'off');   // choosing it again is the way to retry
-            runCommand.toast(`This virtual machine gives no 3D through ${vmGpu.name}. To get it, ${vmGpu.how}, then choose Use it under Virtual machine 3D graphics`,
+            // The toast is one line; how to turn 3D on is under the setting (settings.js, vmGpuHint).
+            runCommand.toast('No 3D from this VM yet: see how to turn it on',
               'Settings', toSettings, 15_000);
           } else if (!vmOutcome && graphics.vmGpuWanted(prefs) && (vmState === '' || vmState === 'unsupported')) {
             prefs.set('vmGpuState', 'pending');
-            runCommand.toast(`Found ${vmGpu.name}: Debrowser will draw with it from the next start`, null, null, 10_000);
+            runCommand.toast('VM 3D graphics found: used from the next start', null, null, 10_000);
           } else if (vmGpu && !vmGpu.threeD && vmState !== 'unsupported') {
             prefs.set('vmGpuState', 'unsupported');
-            runCommand.toast(`${vmGpu.name} gives no 3D, so pages are drawn by the processor. To change that, ${vmGpu.how}`,
+            runCommand.toast('This VM’s display has no 3D graphics',
               'Settings', toSettings, 15_000);
           }
           // Said once, the first time it turns itself on.
           if (!wasLight && prefs.light && !prefs.get('graphicsNoteShown') && prefs.get('welcomeDone')) {
             prefs.set('graphicsNoteShown', true);
-            runCommand.toast(`${found.vm ? `In ${found.vm === 'a virtual machine' ? 'a virtual machine' : `a ${found.vm} virtual machine`}` : 'With no graphics card'}, Debrowser uses light graphics: less motion, background tabs asleep sooner, YouTube in H.264`,
+            // One line that fits the toast: what it did and why. What light graphics changes is in Settings.
+            runCommand.toast(found.vm
+              ? `Light graphics on for this ${found.vm === 'a virtual machine' ? 'virtual' : found.vm} machine`
+              : 'Light graphics on: no graphics card found',
               'Settings', () => runCommand('open-settings', { section: 'advanced' }), 15_000);
           }
         }).catch((err) => log('graphics', `could not check the machine: ${err.message}`));
@@ -6173,6 +6177,18 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
           shortcut: scoped ? null : resolveShortcut(text, prefs.get('siteShortcuts')),
           answer: scoped || text.trim().startsWith('>') ? null : answer(text)
         });
+        // Clicking into the bar before typing: the sites used most, as the new
+        // tab page's card counts them. An open one is switched to. Not in a
+        // private window, which counts nothing.
+        if (payload?.top === true && !text.trim()) {
+          const open = new Map();
+          for (const t of others) { try { const o = new URL(t.url).origin; if (!open.has(o)) open.set(o, t.id); } catch { /* no page */ } }
+          result.items = history && !INCOGNITO
+            ? topSites(history, null, 8, prefs.get('hiddenTiles'), arrivalsOf).map((site) => open.has(site.origin)
+              ? { kind: 'tab', title: site.title || site.url, url: site.url, tabId: open.get(site.origin) }
+              : { kind: 'history', title: site.title || site.url, url: site.url })
+            : [];
+        }
         // The new tab page's search field asks too; its list hangs under that
         // field, and what the list does comes back to the page.
         const page = sender === 'newtab' ? everyTab().find((t) => t.wc === event.sender && t.view) : null;

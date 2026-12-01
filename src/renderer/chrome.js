@@ -1761,7 +1761,18 @@ let shownFailed = false;
 
 /** What the field shows for an address: nothing at all for the new tab page. */
 function addressText(url) {
-  return /^debrowser:\/\/newtab\/?$/.test(url || '') ? '' : (url || '');
+  if (/^debrowser:\/\/newtab\/?$/.test(url || '')) return '';
+  // At rest the bar drops what tells you nothing - "https://", and a bare
+  // trailing slash - as Chrome, Safari and Arc do; the padlock already says
+  // https. Focused, it is the whole address again, so what you copy or edit
+  // is exact. Plain http keeps its scheme: that one is a warning.
+  if (!urlFocused && /^https:\/\/[^/]/.test(url || '')) {
+    const rest = url.slice(8);
+    // Calm says only where you are, as Safari and Arc do; the path is a click away.
+    if (document.body.dataset.design === 'calm') return rest.replace(/[/?#].*$/, '').replace(/^www\./, '');
+    return rest.replace(/^([^/?#]+)\/$/, '$1');
+  }
+  return url || '';
 }
 
 /**
@@ -1968,8 +1979,29 @@ if (el.omnibox && typeof ResizeObserver === 'function') {
   for (const child of el.omnibox.parentElement.children) if (child !== el.omnibox) fit.observe(child);
 }
 
-el.url.addEventListener('focus', () => { urlFocused = true; el.url.select(); api.send('sidebar-typing', { typing: true }); });
-el.url.addEventListener('blur', () => { urlFocused = false; api.send('sidebar-typing', { typing: false }); });
+el.url.addEventListener('focus', () => {
+  urlFocused = true;
+  if (!urlEdited && shownAddress !== null) el.url.value = addressText(shownAddress);
+  el.url.select(); api.send('sidebar-typing', { typing: true });
+  showTopSites();
+});
+
+/** Before anything is typed, the list offers the sites used most, as Firefox's bar does. */
+async function showTopSites() {
+  const ask = ++asked;
+  const value = el.url.value;
+  const res = await api.request('suggest', { text: '', top: true, anchor: anchor() });
+  // Only while the bar is still focused and untouched: typing has its own list.
+  if (ask !== asked || !urlFocused || el.url.value !== value || !res) return;
+  typed = value;
+  suggestions = res.items || [];
+  listOpen = suggestions.length > 0;
+  selected = -1;
+}
+el.url.addEventListener('blur', () => {
+  urlFocused = false; api.send('sidebar-typing', { typing: false });
+  if (!urlEdited && shownAddress !== null) el.url.value = addressText(shownAddress);
+});
 
 // The strip has settled once its first state has drawn and a moment has
 // passed: from then on a tab changing tier is something happening in front of

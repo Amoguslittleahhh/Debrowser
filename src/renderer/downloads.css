@@ -114,3 +114,6 @@ body[data-design="calm"] .download + .download::before {
 body[data-design="calm"] .download:hover { background: color-mix(in srgb, var(--accent) 7%, var(--bg-raised)); }
 body[data-design="calm"] .download-actions .ghost-btn:last-child:not(:first-child) { background: none; color: var(--text-dim); }
 body[data-design="calm"] .download-actions .ghost-btn:last-child:not(:first-child):hover { color: var(--text); }
+
+/* Skip rendering rows scrolled out of view. */
+.list > * { content-visibility: auto; contain-intrinsic-size: auto 64px; }

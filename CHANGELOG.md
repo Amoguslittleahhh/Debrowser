@@ -6,12 +6,20 @@ Search suggestions now come from your search engine as you type, in the address 
 
 ### New
 
+- **Your most-used sites when you click into an empty address bar.** Before you type anything, the address bar lists the sites you visit most, as Firefox and Zen do.
 - **Search suggestions as you type.** The address bar and the new tab page's search field now show what your search engine suggests for the words you are typing, under the search for exactly what you typed. They come from Google, DuckDuckGo, Bing or Startpage, whichever you search with; Mojeek has none. What you type is sent without your cookies, nothing is sent for something that looks like a web address, and private windows never send it. Turn it off in Settings with Show search suggestions.
 - **The new tab page's search field suggests too.** It offers the same open tabs, bookmarks and history the address bar does, with the arrow keys and Enter working the same way.
 - **Bring your open tabs over from Zen, Firefox or Floorp.** Importing from one of these profiles now opens the tabs you had open there too, pinned ones pinned, each asleep until you click it, so even hundreds of them cost almost no memory. Pages already open in Debrowser are not opened twice.
 
 ### Improved
 
+- **A calmer, more finished look.** The interface uses IBM Plex Sans, has fewer lines and boxes, quieter buttons, a subtler mark on the open tab, and one shared focus ring.
+- **Calm with tabs across the top is one frame.** The tabs and the toolbar share one tinted surface, the page sits inside it as a rounded card, the open tab is a raised chip, and a soft wash of your accent colour lights the top-left corner.
+- **The address bar shows a tidy address.** It drops "https://" until you click into it (Calm shows just the site), and shows the full address again when you click.
+- **Tab titles fade out instead of ending in "...".**
+- **Sleeping tabs stay readable.** A sleeping tab's title now keeps enough contrast to read in every design; its icon greys out to show it is asleep.
+- **Dark logos show in dark mode.** Black site icons such as GitHub's and X's are drawn light on a dark tab strip instead of disappearing.
+- **Menus, tabs and notices no longer bounce.** They arrive and leave on one smooth curve.
 - **"Continue with these tabs" lists the sites you use most.** The card on the new tab page now shows the sites you visit most often, with how many times you have gone to each, instead of the last pages you were on. Reloading a page or moving around inside a site does not add to its count. The count comes from your history on this device only: private windows count nothing, nothing is sent anywhere, the cross on a row forgets that site, and clearing your history clears the counts.
 - **Tucked tabs come out as soon as the pointer hits the left edge.** Pushing the pointer against the window's left edge now opens the tab panel straight away instead of after a short pause, and a pointer thrown at the edge from across the window is noticed a reading sooner. The panel also slides out faster, in 100ms instead of 150ms, and waits a moment longer (100ms) before tucking away.
 - **A shorter menu.** The three-dots menu is about a third shorter. Save page, Install this site as an app, Screenshot page, Print, Task manager and Developer tools are under More tools, and Keyboard shortcuts, Report a problem and Copy version info are under Help. Each opens in place of the menu, with a row at the top to go back, and the arrow keys open and leave them. Release Notes and Settings stay in the main menu.
@@ -50,6 +58,7 @@ Search suggestions now come from your search engine as you type, in the address 
 
 ### Security
 
+- **"Go back" is the main button on the plain-HTTP warning.** The safe choice is now the filled button and continuing is the quieter one, as on the dangerous-site page.
 - **Security fixes from Chromium, and Tor 16.** Debrowser now runs on Electron 45.2.1 (Chromium 156, was Electron 44.5.1 with Chromium 152), which brings the Chromium security fixes released since and stops trusting the compromised eMudhra certificates, so a site using one is no longer shown as secure. Private windows with Tor now use Tor 16.0.1. The ad blocker, the updater and the tools that build Debrowser are updated too, and the weekly check for a newer Tor ignores Android-only releases, which have no desktop download.
 - **Sign-in windows keep to the browser's rules.** A sign-in pop-up could open further windows that showed no address at all, and could be sent to one of Debrowser's own pages. Every window a sign-in opens now shows where it is, and none can reach the browser's pages.
 - **The ad blocker no longer hands pages a click.** Its scripts ran as if the user had just clicked, which a page could spend on a pop-up, fullscreen or sound playing on its own.

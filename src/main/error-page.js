@@ -156,8 +156,8 @@ function draw(e) {
     body { font: 15px/1.55 ${e.look.body}; -webkit-font-smoothing: antialiased; cursor: default; }
     main { box-sizing: border-box; max-width: 36rem; margin: 0 auto; padding: max(48px, 18vh) 32px 48px;
            animation: in 200ms cubic-bezier(0.32, 0.72, 0, 1); }
-    .mark { width: 52px; height: 52px; display: grid; place-items: center; margin-bottom: 22px;
-            border: 1px solid ${p.border}; border-radius: ${e.look.tile}px; background: ${raised}; color: ${e.tone}; }
+    /* The glyph alone: an icon boxed in its own rounded tile is stock furniture. */
+    .mark { width: 28px; height: 28px; display: grid; place-items: center; margin-bottom: 18px; color: ${e.tone}; }
     .mark svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.4;
                 stroke-linecap: round; stroke-linejoin: round; }
     h1 { font: ${e.look.weight} 24px/1.25 ${e.look.title}; margin: 0 0 8px; letter-spacing: -0.01em; overflow-wrap: anywhere; }

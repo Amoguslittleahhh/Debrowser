@@ -121,7 +121,7 @@ const EDGE_NEAR = 160;
  * merely being accepted.
  */
 const CONTENT_GAP = 8;
-const CONTENT_RADIUS = 10;
+const CONTENT_RADIUS = 8;   // Windows 11's own window corner, so page and frame agree
 
 /**
  * How long the sidebar waits before sliding away.
@@ -379,7 +379,7 @@ class BrowserShell {
         ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 13 } }
         : {
             titleBarStyle: 'hidden',
-            titleBarOverlay: { color: this.surface(), symbolColor: this.symbolColour(), height: 40 }
+            titleBarOverlay: { color: this.stripColour(), symbolColor: this.symbolColour(), height: 40 }
           })
     });
 
@@ -801,7 +801,7 @@ class BrowserShell {
     else tab.setBounds(this.contentBounds());
     // A tab realised after the layout ran has never been shaped, so the change
     // guard in `layout` would skip it. Cheap, and once per attach.
-    setRadius(tab.view, this.vertical() && !this.fullScreen() ? CONTENT_RADIUS : 0);
+    setRadius(tab.view, this.carded() ? CONTENT_RADIUS : 0);
     tab.setVisible(tab.visible);
   }
 
@@ -2045,7 +2045,7 @@ class BrowserShell {
       loadUi(view.webContents, 'crashed.html').catch(() => {});
       // Ctrl+R and F5 reload from here, as they would from the page it covers.
       this.bindShortcuts(view.webContents);
-      setRadius(view, this.vertical() && !this.fullScreen() ? CONTENT_RADIUS : 0);
+      setRadius(view, this.carded() ? CONTENT_RADIUS : 0);
       // Above the tabs, below the chrome, as the restore placeholder is.
       const chromeIndex = this.window.contentView.children.indexOf(this.chromeView);
       this.window.contentView.addChildView(view, chromeIndex === -1 ? undefined : chromeIndex);
@@ -2477,7 +2477,7 @@ class BrowserShell {
     const opacity = this.prefs.get('windowOpacity');
     // Calm tints the whole frame, so opaque down the side the gutters take the
     // strip's tint rather than the page's neutral.
-    const calmFrame = !translucent && this.vertical() && this.prefs.get('design') === 'calm';
+    const calmFrame = !translucent && this.prefs.get('design') === 'calm';
     const windowBg = calmFrame ? this.stripColour() : !translucent || !this.vertical() ? sheer
       : this.seeThrough() ? withAlpha(this.stripColour(), opacity, 'argb') : this.stripColour();
     try {
@@ -2488,7 +2488,7 @@ class BrowserShell {
       // Down the side the view is clear and the page draws every surface
       // itself: the strip that slides out over the page moves its own
       // background with it, and an opaque view behind would stay put.
-      this.chromeView.setBackgroundColor(this.vertical() ? '#00000000' : sheer);
+      this.chromeView.setBackgroundColor(this.vertical() ? '#00000000' : calmFrame ? windowBg : sheer);
     } catch (err) {
       this.log(`transparent chrome unavailable: ${err.message}`);
     }
@@ -2511,12 +2511,14 @@ class BrowserShell {
     // The bookmarks bar is the same kind of change for the same reason: showing
     // it takes 34px from every tab's rectangle, and hiding it gives them back.
     if (this.laidOutVertical !== this.vertical() ||
+        this.laidOutCalmTop !== this.calmTop() ||
         this.laidOutBookmarksBar !== this.bookmarksBarVisible() ||
         this.laidOutPinned !== this.sidebarPinned() ||
         this.laidOutDetached !== this.detached()) {
       const wasPinned = this.laidOutPinned;
       this.laidOutDetached = this.detached();
       this.laidOutVertical = this.vertical();
+      this.laidOutCalmTop = this.calmTop();
       this.laidOutBookmarksBar = this.bookmarksBarVisible();
       this.laidOutPinned = this.sidebarPinned();
 
@@ -2544,10 +2546,12 @@ class BrowserShell {
     const strip = this.stripColour();
     if (process.platform !== 'darwin' && typeof this.window.setTitleBarOverlay === 'function') {
       try {
-        // Tinted to match when translucent, rather than an opaque box sitting
-        // on a see-through band.
+        // Clear when translucent, so the buttons show the band they sit on.
+        // A tint of the strip never matched it: the band shows the window
+        // material, which the strip colour knows nothing about, and on Windows
+        // each button blends the tint on its own, leaving lines between them.
         const translucent = this.translucentNow() && this.seeThrough();
-        const color = translucent ? withAlpha(strip, this.prefs.get('windowOpacity'), 'rgba') : strip;
+        const color = translucent ? '#00000000' : strip;
         this.window.setTitleBarOverlay({ color, symbolColor: this.symbolColour(), height: 40 });
       } catch { /* no overlay on this platform */ }
     }
@@ -3197,6 +3201,21 @@ class BrowserShell {
    * surface - most obviously on the browser's own pages, which carry the same
    * dark background as the strip.
    */
+  /**
+   * Is the page drawn as a card, inset from a frame with rounded corners?
+   * Down the side always, and across the top in Calm, where the tabs and the
+   * toolbar are one tinted frame round the page, as Arc and Zen draw it.
+   */
+  carded() {
+    if (this.fullScreen()) return false;
+    return this.vertical() || this.calmTop();
+  }
+
+  /** Calm with its tabs across the top. */
+  calmTop() {
+    return !this.vertical() && Boolean(this.prefs) && this.prefs.get('design') === 'calm';
+  }
+
   cardInset() {
     return this.vertical() && !this.fullScreen() ? CONTENT_GAP : 0;
   }
@@ -3242,11 +3261,12 @@ class BrowserShell {
       };
     }
 
+    const inset = this.calmTop() ? CONTENT_GAP : 0;
     return {
-      x: 0,
+      x: inset,
       y: this.chromeHeight(),
-      width: Math.max(0, width - panelWidth),
-      height: Math.max(0, height - this.chromeHeight())
+      width: Math.max(0, width - panelWidth - inset * 2),
+      height: Math.max(0, height - this.chromeHeight() - inset)
     };
   }
 
@@ -3348,7 +3368,7 @@ class BrowserShell {
 
     const bounds = this.contentBounds();
     // No card, and no corners, while full screen: the page is the window.
-    const radius = this.vertical() && !this.fullScreen() ? CONTENT_RADIUS : 0;
+    const radius = this.carded() ? CONTENT_RADIUS : 0;
     // Applied on a change rather than every layout, which runs on every resize
     // and every tab switch.
     const reshape = this.laidOutCard !== radius;

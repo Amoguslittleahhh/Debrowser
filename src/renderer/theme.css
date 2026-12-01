@@ -48,7 +48,7 @@
  * horizontal space.
  */
 :root {
-  --font-ui: Aptos, Calibri, Carlito, "Segoe UI Variable Text", "Segoe UI",
+  --font-ui: "IBM Plex Sans", Aptos, Calibri, Carlito, "Segoe UI Variable Text", "Segoe UI",
              system-ui, -apple-system, Roboto, Ubuntu, sans-serif;
 
   /*
@@ -340,6 +340,43 @@ body[data-platform="darwin"] {
  * designs are. And not on a Mac, which keeps San Francisco (above) - the face
  * every Mac app is set in.
  */
+/*
+ * IBM Plex Sans (OFL, fonts/IBM-Plex-OFL.txt): the interface face everywhere
+ * but the Mac, which keeps San Francisco, and Grid, which keeps its grotesque.
+ * Chosen by the owner (2026-11-19) over the system faces, which read as stock.
+ */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("fonts/ibm-plex-sans-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: italic;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("fonts/ibm-plex-sans-latin-ext-wght-italic.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("fonts/ibm-plex-sans-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: italic;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("fonts/ibm-plex-sans-latin-wght-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
   font-style: italic;
@@ -375,7 +412,7 @@ body[data-platform="darwin"] {
 
 body[data-design="ledger"]:not([data-platform="darwin"]),
 body[data-design="paper"]:not([data-platform="darwin"]) {
-  --font-ui: "Atkinson Hyperlegible Next", Aptos, Calibri, Carlito, "Segoe UI Variable Text", "Segoe UI",
+  --font-ui: "IBM Plex Sans", "Atkinson Hyperlegible Next", Aptos, Calibri, Carlito, "Segoe UI Variable Text", "Segoe UI",
              system-ui, -apple-system, Roboto, Ubuntu, sans-serif;
 }
 
@@ -487,7 +524,7 @@ body:is([data-design="calm"], [data-look="calm"])[data-theme="light"] {
   --strip: color-mix(in srgb, var(--accent) 16%, var(--bg));
 }
 body:is([data-design="calm"], [data-look="calm"]):not([data-platform="darwin"]) {
-  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, Inter, Cantarell, Ubuntu,
+  --font-ui: "IBM Plex Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, Inter, Cantarell, Ubuntu,
              "Noto Sans", Aptos, Calibri, Carlito, sans-serif;
 }
 
@@ -567,6 +604,20 @@ body {
      without a heavy halo. */
   --shadow-menu: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 2px 6px -1px rgba(18, 16, 12, 0.22),
                  0 18px 44px -12px rgba(18, 16, 12, 0.5);
+}
+
+/* Apple's continuous corner: the curve eases into the straight edge instead of
+   meeting it at a point, which is most of why its buttons read as soft. The new
+   tab page is frozen, so it keeps plain arcs (CLAUDE.md). */
+body:not(:has(> script[src="newtab.js"])) * { corner-shape: superellipse(1.6); }
+
+/* One keyboard focus ring for any control a page forgot to style. Zero
+   specificity, so a page's own focus style always wins; text fields are left
+   to their pages because they match :focus-visible on a mouse click too. */
+:where(button, a[href], select, summary, [tabindex], [role="button"], [role="tab"], [role="switch"],
+  input:is([type="checkbox"], [type="radio"], [type="range"])):focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
 }
 
 /* Battery mode: a steady text cursor rather than a blinking one, which
@@ -685,15 +736,15 @@ body .chip.has-icon {
      principles), kept to the ones that tell you something:
        --ease-move    slow-in / slow-out, for a thing travelling from one
                       place to another - it leaves gently and arrives gently
-       --ease-settle  follow-through: lands a hair past its mark and comes
-                      back, so a menu or a tab reads as having arrived.
-                      Small things only - a whole page or a dialog that
-                      bounces feels loose, so those arrive on --ease-out
-       --ease-leave   anticipation: a small step back before it goes, so the
-                      eye sees the exit coming rather than a sudden gap */
+       --ease-settle  arrival for small things (menus, tabs, cards); now
+                      the same soft landing as --ease-out
+       --ease-leave   exit; now the same as --ease-in */
   --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-settle: cubic-bezier(0.34, 1.2, 0.64, 1);
-  --ease-leave: cubic-bezier(0.5, -0.35, 0.75, 0.2);
+  /* Both used to overshoot (settle) and step back (leave). No reference
+     browser does either: Firefox, Chrome and Zen all land without a bounce,
+     and a bounce on something opened a hundred times a day reads as loose. */
+  --ease-settle: var(--ease-out);
+  --ease-leave: var(--ease-in);
   /* One beat between things that start together, so a list arrives as a
      sequence instead of a slab (the paper's "after-start-of"). */
   --stagger: 12ms;
@@ -1003,3 +1054,11 @@ body:has(#wordmark)[data-look="calm"]:not([data-platform="darwin"]) {
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, Inter, Cantarell, Ubuntu,
              "Noto Sans", Aptos, Calibri, Carlito, sans-serif;
 }
+
+/*
+ * A site with no icon of its own gets its letter on a neutral chip, not a
+ * coloured one: a row of pastel letter tiles is the clearest sign of a
+ * generated interface, and the letter alone tells two sites apart. Not on the
+ * new tab page, which is frozen (CLAUDE.md).
+ */
+body:not(:has(#wordmark)) { --chip-fg-s: 0%; --chip-bg-s: 0%; }
