@@ -30,6 +30,8 @@
 const fs = require('fs');
 const path = require('path');
 const { ipcMain, net } = require('electron');
+const fingerprinters = require('./fingerprinters');
+const { withFingerprinters } = fingerprinters;
 const { WebHooks } = require('../web-hooks');
 
 const MAX_AGE_MS = 7 * 24 * 3600 * 1000;
@@ -42,10 +44,11 @@ const lib = () => (ghostery ||= require('@ghostery/adblocker-electron'));
 /** Which lists, by the two settings. The cookie lists only when asked for. */
 function listsFor(cookieBanners) {
   const { adsAndTrackingLists, fullLists } = lib();
-  if (!cookieBanners) return adsAndTrackingLists;
+  // Plus the fingerprinters Firefox blocks by default (fingerprinters.js).
+  if (!cookieBanners) return [...adsAndTrackingLists, fingerprinters.URL];
   // fullLists adds "annoyances-others" too - newsletter pop-ups, social
   // widgets - which breaks more than it fixes for most people. Cookies only.
-  return fullLists.filter((url) => adsAndTrackingLists.includes(url) || /cookie/i.test(url));
+  return [...fullLists.filter((url) => adsAndTrackingLists.includes(url) || /cookie/i.test(url)), fingerprinters.URL];
 }
 
 class ContentBlocker {
@@ -76,6 +79,8 @@ class ContentBlocker {
     /** Requests blocked since start, and per page (webContents id) since it last navigated. */
     this.total = 0;
     this.perPage = new Map();
+    /** Blocked addresses per page, with how many times each was asked for. */
+    this.seen = new Map();
     this.onBlocked = () => {};
   }
 
@@ -151,7 +156,7 @@ class ContentBlocker {
     try {
       // Chromium's network stack, not Node's: it follows the system's proxy.
       const bytes = await this.compile({ urls: listsFor(cookies) },
-        () => ElectronBlocker.fromLists((url, init) => net.fetch(url, init), listsFor(cookies),
+        () => ElectronBlocker.fromLists(withFingerprinters((url, init) => net.fetch(url, init)), listsFor(cookies),
           { loadCosmeticFilters: true }));
       const engine = ElectronBlocker.deserialize(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
       // The last week's engine, if there was one, goes now rather than at the
@@ -202,7 +207,7 @@ class ContentBlocker {
       }
       try {
         const urls = listsFor(cookies);
-        const bytes = await this.compile({ urls, rust: true }, () => rustEngine.compile({ urls }, (url, init) => net.fetch(url, init)));
+        const bytes = await this.compile({ urls, rust: true }, () => rustEngine.compile({ urls }, withFingerprinters((url, init) => net.fetch(url, init))));
         const engines = open(bytes);
         if (file) {
           fs.mkdirSync(this.dir, { recursive: true });
@@ -258,7 +263,7 @@ class ContentBlocker {
     hooks.onBeforeRequest((details) => {
       if (details.resourceType === 'mainFrame') {
         // A new page: its count starts again.
-        if (details.webContentsId) this.perPage.delete(details.webContentsId);
+        if (details.webContentsId) { this.perPage.delete(details.webContentsId); this.seen.delete(details.webContentsId); }
         return undefined;
       }
       if (!this.activeFor(details.webContents, details)) return undefined;
@@ -270,10 +275,26 @@ class ContentBlocker {
         this.engine.onBeforeRequest(details, (result) => { out = result; });
       }
       if (out && (out.cancel || out.redirectURL)) {
-        this.total += 1;
         const id = details.webContentsId;
-        if (id) this.perPage.set(id, (this.perPage.get(id) || 0) + 1);
-        this.onBlocked(id);
+        let seen = id && this.seen.get(id);
+        if (id && !seen) {
+          this.seen.set(id, seen = new Map());
+          details.webContents?.once('destroyed', () => { this.seen.delete(id); this.perPage.delete(id); });
+        }
+        const times = seen ? (seen.get(details.url) || 0) + 1 : 1;
+        if (seen && seen.size < 5000) seen.set(details.url, times);
+        // A script that asks again the moment a blocked request fails (CNN
+        // asked for one ad config 15,000 times in 40s) gets its answer later
+        // each time - up to 10s - which slows the loop to a trickle.
+        if (times >= 3) {
+          const answer = out;
+          return new Promise((resolve) => setTimeout(() => resolve(answer), Math.min(500 * (times - 2), 10000)));
+        }
+        if (times === 1) {
+          this.total += 1;
+          if (id) this.perPage.set(id, (this.perPage.get(id) || 0) + 1);
+          this.onBlocked(id);
+        }
       }
       return out;
     });

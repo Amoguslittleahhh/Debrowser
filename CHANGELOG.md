@@ -13,6 +13,8 @@ Search suggestions now come from your search engine as you type, in the address 
 
 ### Improved
 
+- **Signing in with any provider works in its pop-up.** When you open a sign-in pop-up yourself (Okta, a school or work account, any provider), that provider keeps its cookies on the site you came from until Debrowser restarts, much as in Firefox. Before, only Google, Apple, Microsoft and Facebook could.
+- **Known fingerprinting scripts and cryptominers are blocked.** The list Firefox uses by default is now part of the blocker, which adds about 200 fingerprinting domains the ad lists missed. They are blocked only on other companies' sites, not their owner's own.
 - **A calmer, more finished look.** The interface uses IBM Plex Sans, has fewer lines and boxes, quieter buttons, a subtler mark on the open tab, and one shared focus ring.
 - **Calm with tabs across the top is one frame.** The tabs and the toolbar share one tinted surface, the page sits inside it as a rounded card, the open tab is a raised chip, and a soft wash of your accent colour lights the top-left corner.
 - **The address bar shows a tidy address.** It drops "https://" until you click into it (Calm shows just the site), and shows the full address again when you click.
@@ -37,6 +39,7 @@ Search suggestions now come from your search engine as you type, in the address 
 
 ### Fixed
 
+- **Pages no longer hammer blocked requests.** CNN asked for one blocked ad file 15,000 times in 40 seconds, using CPU the whole time. A blocked address asked for again and again now gets a slower answer each time, and the blocked count counts it once.
 - **The toolbar and tabs show again in installed copies.** Since 2.6.0, an installed Debrowser on Windows, macOS or Linux opened with no address bar, toolbar or tabs, only the page under an empty bar, and menus, notices and the setup window were blank too. A security setting added in 2.6.0, which keeps a web page saved to your computer from reading your other files, also stopped Debrowser reading its own toolbar from inside the app. Debrowser now loads its own parts a different way, and that setting stays on.
 - **The toolbar and tabs no longer disappear for good.** If the process drawing the address bar, toolbar and tabs stopped, for example when Windows ran short of memory, the window was left with the page under an empty bar and no way to change tabs, type an address or open the menu until Debrowser was restarted. They are now drawn again within a moment.
 - **You can type your email by hand while the passkey list is showing.** On sites that offer passkeys, such as Google, the list of saved passkeys that opens under the email field took the keyboard from the field the moment it appeared, so typing your email or password yourself typed nothing. The list now opens without taking the keyboard, and the field keeps it until you press the down arrow or click the list.

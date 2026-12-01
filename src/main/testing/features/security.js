@@ -287,6 +287,18 @@ module.exports = async function securityFeature(t) {
       !isSignInFrame({ url: 'https://accounts.google.com/gsi/status', resourceType: 'xhr', frame: { url: 'https://site.example/' } }) &&
       !isSignInFrame({ url: 'https://tracker.example/p', resourceType: 'image', frame: { url: 'https://accounts.google.com/gsi/iframe/select' } }) &&
       !isSignInFrame({ url: 'https://ads.google.com/x', resourceType: 'subFrame' }));
+    const { grantPopup, granted } = require('../../protection/third-party');
+    const before = granted('https://shop.example/', 'https://login.sso.example/frame');
+    grantPopup('https://www.shop.example/cart', 'https://login.sso.example/authorize');
+    check('Sign-in pop-ups: a provider the user opened keeps its cookies on that site, and nowhere else',
+      !before && granted('https://shop.example/', 'https://cdn.sso.example/frame') &&
+      !granted('https://other.example/', 'https://login.sso.example/frame') &&
+      !granted('https://shop.example/', 'https://tracker.example/p'));
+    const { toFilters } = require('../../protection/fingerprinters');
+    const rules = toFilters({ categories: { FingerprintingInvasive: [{ Fp: { 'https://fp.example': ['fp.example', 'bad rule'], performance: 'true' } }], Advertising: [{ Ad: { 'https://ad.example': ['ad.example'] } }] } },
+      { Fp: { properties: ['fp-owner.example'] } });
+    check('Fingerprinters: Firefox\'s list becomes third-party rules that spare the owner\'s own sites',
+      rules === '||fp.example^$third-party,domain=~fp-owner.example', JSON.stringify(rules));
   }
 };
 
