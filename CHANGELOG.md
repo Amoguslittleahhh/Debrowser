@@ -10,6 +10,8 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **Signing in with any provider works in its pop-up.** When you open a sign-in pop-up yourself (Okta, a school or work account, any provider), that provider keeps its cookies on the site you came from until Debrowser restarts, much as in Firefox. Before, only Google, Apple, Microsoft and Facebook could.
+- **Known fingerprinting scripts and cryptominers are blocked.** The list Firefox uses by default is now part of the blocker, which adds about 200 fingerprinting domains the ad lists missed. They are blocked only on other companies' sites, not their owner's own.
 - **A calmer, more finished look.** The interface uses IBM Plex Sans, has fewer lines and boxes, quieter buttons, a subtler mark on the open tab, and one shared focus ring.
 - **Calm with tabs across the top is one frame.** The tabs and the toolbar share one tinted surface, the page sits inside it as a rounded card, the open tab is a raised chip, and a soft wash of your accent colour lights the top-left corner.
 - **The address bar shows a tidy address.** It drops "https://" until you click into it (Calm shows just the site), and shows the full address again when you click.
@@ -17,6 +19,10 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Sleeping tabs stay readable.** A sleeping tab's title now keeps enough contrast to read in every design; its icon greys out to show it is asleep.
 - **Dark logos show in dark mode.** Black site icons such as GitHub's and X's are drawn light on a dark tab strip instead of disappearing.
 - **Menus, tabs and notices no longer bounce.** They arrive and leave on one smooth curve.
+
+### Fixed
+
+- **Pages no longer hammer blocked requests.** CNN asked for one blocked ad file 15,000 times in 40 seconds, using CPU the whole time. A blocked address asked for again and again now gets a slower answer each time, and the blocked count counts it once.
 
 ### Security
 

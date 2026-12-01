@@ -71,6 +71,30 @@ function isSignInFrame(details) {
   return SIGN_IN_FRAMES.test(hostOf(frameUrl)) && siteOf(frameUrl) === siteOf(details.url);
 }
 
+/**
+ * Sites the user let in by opening their pop-up: what Firefox calls the
+ * opener heuristic. A click on "Sign in with Okta" (or any SSO no list here
+ * knows) opens the provider's window, and the site then embeds that provider
+ * and needs its cookies to see the sign-in. A pop-up the user opened is as
+ * good a "yes" as any: the provider gets its cookies on that site - and only
+ * there - for 30 days. Page site -> provider site -> when it lapses.
+ * shortcut: kept in memory, so a restart asks for the pop-up again; persist
+ * in site-prefs if that proves annoying.
+ */
+const GRANT_MS = 30 * 24 * 3600 * 1000;
+const grants = new Map();
+function grantPopup(pageUrl, popupUrl) {
+  const page = siteOf(pageUrl);
+  const target = siteOf(popupUrl);
+  if (!page || !target || page === target) return;
+  if (!grants.has(page)) grants.set(page, new Map());
+  grants.get(page).set(target, Date.now() + GRANT_MS);
+}
+function granted(pageUrl, requestUrl) {
+  const until = grants.get(siteOf(pageUrl))?.get(siteOf(requestUrl));
+  return Boolean(until && until > Date.now());
+}
+
 const dropHeader = (headers, name) => {
   let dropped = false;
   const out = {};
@@ -95,7 +119,7 @@ class ThirdPartyCookies {
   refuses(details) {
     if (details.resourceType === 'mainFrame' || this.enabled() === false) return false;
     const page = pageOf(details);
-    return Boolean(page && isThirdParty(details.url, page) && !this.allowedOn(page) && !isSignInFrame(details));
+    return Boolean(page && isThirdParty(details.url, page) && !this.allowedOn(page) && !isSignInFrame(details) && !granted(page, details.url));
   }
 
   attach(session) {
@@ -113,4 +137,4 @@ class ThirdPartyCookies {
   }
 }
 
-module.exports = { ThirdPartyCookies, isThirdParty, isSignInFrame, siteOf };
+module.exports = { ThirdPartyCookies, isThirdParty, isSignInFrame, siteOf, grantPopup, granted };

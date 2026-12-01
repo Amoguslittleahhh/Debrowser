@@ -1197,6 +1197,16 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     check('the blocker stops a listed script and hides a listed element',
       blocked.seen && !blocked.seen.ran && !blocked.seen.shown && blocked.count >= 1,
       JSON.stringify({ ...blocked.seen, count: blocked.count }));
+    // A page that asks again and again for a blocked address: counted once,
+    // and answered more slowly each time from the third (CNN's retry loop).
+    const retry = await blocked.tab.wc.executeJavaScript(`(async () => {
+      const t0 = performance.now();
+      for (let i = 0; i < 4; i++) await fetch('/debrowser-test-ad.json?retry').catch(() => {});
+      return performance.now() - t0;
+    })()`).catch(() => 0);
+    const counted = blocker.countFor(blocked.tab.wc) - blocked.count;
+    check('the blocker slows a page that keeps retrying a blocked request, and counts it once',
+      retry >= 1400 && counted === 1, JSON.stringify({ ms: Math.round(retry), counted }));
     const host = new URL(blocked.tab.url).hostname;
     tabs.close(blocked.tab.id);
     sitePrefs.set(host, 'blocking', false);

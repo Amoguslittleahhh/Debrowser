@@ -25,6 +25,7 @@ const PAGE_PRELOAD = path.join(__dirname, '..', '..', 'preload', 'chrome-preload
 const pages = require('../pages');
 const errorPage = require('../error-page');
 const { createPopupWindow, isPriorityPopup } = require('../popup-window');
+const { grantPopup } = require('../protection/third-party');
 // Google's "Couldn't sign you in - This browser or app may not be secure".
 const isGoogleRefusal = (url) => /^https:\/\/accounts\.google\.com\/(v\d+\/)?signin\/rejected/i.test(String(url || ''));
 const palette = require('../palette');
@@ -838,22 +839,34 @@ class Tab {
     // window first and saying where afterwards - waits unseen for its first
     // address, and is a Peek after all if that is not a sign-in.
     const signIns = new Set();
-    const asSignIn = (pending, url = '') => ({ action: 'allow', createWindow: (options) => createPopupWindow(options, {
+    // A pop-up the user opened - a click or key in the last 3s - lets its
+    // site's cookies in on this one (third-party.js grantPopup), and so do
+    // the sites a sign-in window then goes through.
+    let lastInput = 0;
+    wc.on('input-event', (_e, input) => { if (/mouseDown|keyDown|gestureTap/i.test(input.type)) lastInput = Date.now(); });
+    const userOpened = () => Date.now() - lastInput < 3000;
+    const asSignIn = (pending, url = '', byUser = false) => ({ action: 'allow', createWindow: (options) => createPopupWindow(options, {
       pending,
       opener: wc.isDestroyed() ? null : wc.getURL(),
       onOpen: (win, popup) => {
         if (INCOGNITO) this.guardPrivatePopup(win, popup, url);
         signIns.add(win);
         this.signingIn = true;
+        if (byUser && !INCOGNITO) {
+          const page = wc.isDestroyed() ? '' : wc.getURL();
+          popup.on('did-navigate', (_e, to) => grantPopup(page, to));
+        }
         win.on('closed', () => { signIns.delete(win); this.signingIn = signIns.size > 0; });
         popupRules(win, popup);
       },
       onReject: (to) => this.emit('peek', { url: to })
     }) });
     wc.setWindowOpenHandler(({ url, disposition }) => {
+      const byUser = disposition === 'new-window' && userOpened();
+      if (byUser && !INCOGNITO && /^https:/i.test(url)) grantPopup(wc.getURL(), url);
       if (disposition === 'new-window' && signIns.size < 3) {
-        if (isPriorityPopup(url, wc.getURL())) return asSignIn(false, url);
-        if (!url || url === 'about:blank') return asSignIn(true);
+        if (isPriorityPopup(url, wc.getURL())) return asSignIn(false, url, byUser);
+        if (!url || url === 'about:blank') return asSignIn(true, '', byUser);
         // A private window has no Peek to keep an opener in, and a tab would
         // cut it: a pop-up to another site there is a window of its own, so
         // a sign-in on an address no list knows still hears back.
