@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm drawn as one frame round the page, tidier addresses, and sleeping tabs and dark logos that stay readable.
+
+### New
+
+- **Your most-used sites when you click into an empty address bar.** Before you type anything, the address bar lists the sites you visit most, as Firefox and Zen do.
+
+### Improved
+
+- **A calmer, more finished look.** The interface uses IBM Plex Sans, has fewer lines and boxes, quieter buttons, a subtler mark on the open tab, and one shared focus ring.
+- **Calm with tabs across the top is one frame.** The tabs and the toolbar share one tinted surface, the page sits inside it as a rounded card, the open tab is a raised chip, and a soft wash of your accent colour lights the top-left corner.
+- **The address bar shows a tidy address.** It drops "https://" until you click into it (Calm shows just the site), and shows the full address again when you click.
+- **Tab titles fade out instead of ending in "...".**
+- **Sleeping tabs stay readable.** A sleeping tab's title now keeps enough contrast to read in every design; its icon greys out to show it is asleep.
+- **Dark logos show in dark mode.** Black site icons such as GitHub's and X's are drawn light on a dark tab strip instead of disappearing.
+- **Menus, tabs and notices no longer bounce.** They arrive and leave on one smooth curve.
+
+### Security
+
+- **"Go back" is the main button on the plain-HTTP warning.** The safe choice is now the filled button and continuing is the quieter one, as on the dangerous-site page.
+
 ## 2.6.3
 
 Debrowser 2.6.3 runs on Chromium 156 with its security fixes, and private windows use Tor 16. It does much less work in the background, pages full of animations run smoothly again, and you can bring your open tabs over from Zen, Firefox or Floorp. The menu is shorter, tucked tabs come out at once, and the new tab page lists the sites you use most.

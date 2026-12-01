@@ -46,7 +46,7 @@ button { font: inherit; cursor: default; }
   color: #fff;
 }
 .close:hover { background: rgb(255 255 255 / 0.26); }
-.close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .spinner { width: 10px; height: 10px; border: 2px solid rgb(255 255 255 / 0.35); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; align-self: center; }
 @keyframes spin { to { transform: rotate(360deg); } }
 button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

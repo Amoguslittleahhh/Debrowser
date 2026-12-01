@@ -213,7 +213,15 @@ function defaultIcons(url) {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return [];
-    return [`${parsed.origin}/favicon.ico`, `${parsed.origin}/apple-touch-icon.png`];
+    const at = (origin) => [`${origin}/favicon.ico`, `${origin}/apple-touch-icon.png`,
+      `${origin}/apple-touch-icon-precomposed.png`];
+    // A subdomain with no icon of its own wears its site's: mail.example.com
+    // falls back to example.com's logo before a letter. Shortcut: drops only the
+    // first label, so a.b.example.co.uk tries b.example.co.uk, not example.co.uk.
+    const labels = parsed.hostname.split('.');
+    const parent = labels.length > 2 && !/^\d+$/.test(labels[labels.length - 1])
+      ? `${parsed.protocol}//${labels.slice(1).join('.')}` : null;
+    return [...at(parsed.origin), ...(parent ? at(parent) : [])];
   } catch {
     return [];
   }
@@ -239,6 +247,35 @@ function defaultIcons(url) {
  * @param {{onLoad?:Function, onFail?:Function}} [hooks]
  * @returns {boolean} whether anything at all will be tried
  */
+/**
+ * Marks an icon that is a dark, colourless glyph (GitHub's cat, X, Notion,
+ * Apple) with `data-dark-glyph`, so a dark theme can draw it light instead of
+ * black on black. Sites serve a light version only to browsers that render
+ * their SVG in dark mode; the icons here are fetched apart from the page.
+ * Pages decide whether to use the mark; on its own it changes nothing.
+ */
+function markDarkGlyph(img) {
+  delete img.dataset.darkGlyph;
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 16;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, 16, 16);
+    const px = g.getImageData(0, 0, 16, 16).data;
+    let seen = 0, dark = 0, colour = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 128) continue;
+      seen++;
+      const max = Math.max(px[i], px[i + 1], px[i + 2]), min = Math.min(px[i], px[i + 1], px[i + 2]);
+      if (max < 90) dark++;
+      if (max - min > 40) colour++;
+    }
+    // Mostly dark ink, almost no colour, and see-through around it: a glyph,
+    // not a dark square logo (which reads fine as it is).
+    if (seen > 8 && seen < 220 && dark / seen > 0.8 && colour / seen < 0.1) img.dataset.darkGlyph = '';
+  } catch { /* a cross-origin icon cannot be read; it stays as it is */ }
+}
+
 function showIcon(img, url, reported, { onLoad, onFail } = {}) {
   const sources = [];
   for (const candidate of [reported, ...defaultIcons(url)]) {
@@ -261,12 +298,17 @@ function showIcon(img, url, reported, { onLoad, onFail } = {}) {
     // bar. Visibility rather than `hidden`, which would stop a lazy image from
     // ever loading at all.
     img.style.visibility = 'hidden';
+    // Our own icon fetcher answers our pages with CORS, which leaves the
+    // picture readable for markDarkGlyph; anything else loads as before.
+    if (sources[next].startsWith('debrowser://icon')) img.crossOrigin = 'anonymous';
+    else img.removeAttribute('crossorigin');
     img.src = sources[next++];
   };
 
   img.onerror = advance;
   img.onload = () => {
     img.style.visibility = '';
+    markDarkGlyph(img);
     if (onLoad) onLoad();
   };
   advance();

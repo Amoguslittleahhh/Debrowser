@@ -53,3 +53,8 @@ kbd {
   padding: 1px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm);
   background: var(--bg-input);
 }
+
+/* The safe way out is the one filled button, as on the danger page: a warning
+   heeded at 62% instead of 37% once Chrome made "back" the obvious choice. */
+.actions .primary { padding: 6px 16px; border-radius: var(--radius-pill); border: 1px solid var(--accent); background: var(--accent-fill); color: #fff; font: inherit; cursor: pointer; }
+.actions .primary:hover { filter: brightness(1.08); }
