@@ -948,11 +948,12 @@ body:is([data-design="ledger"], [data-design="calm"]) header #q {
   background: color-mix(in srgb, var(--text) 6%, var(--bg));
 }
 body:is([data-design="ledger"], [data-design="calm"]) header #q:focus { background: var(--bg-input); }
-body:is([data-design="ledger"], [data-design="paper"], [data-design="calm"]) .ghost-btn {
+/* Not .primary: it outranked passwords.css's accent fill, leaving white text on grey. */
+body:is([data-design="ledger"], [data-design="paper"], [data-design="calm"]) .ghost-btn:not(.primary) {
   border-color: transparent;
   background: color-mix(in srgb, var(--text) 7%, transparent);
 }
-body:is([data-design="ledger"], [data-design="paper"], [data-design="calm"]) .ghost-btn:hover {
+body:is([data-design="ledger"], [data-design="paper"], [data-design="calm"]) .ghost-btn:not(.primary):hover {
   border-color: transparent;
   background: color-mix(in srgb, var(--text) 11%, transparent);
 }
