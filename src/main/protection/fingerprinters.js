@@ -20,6 +20,7 @@ const BASE = 'https://raw.githubusercontent.com/mozilla-services/shavar-prod-lis
 const URL_ = `${BASE}disconnect-blacklist.json`;
 const ENTITIES = `${BASE}disconnect-entitylist.json`;
 const CATEGORIES = ['FingerprintingInvasive', 'Cryptomining'];
+const DOMAIN = /^[a-z0-9.-]+$/i;
 
 /** Filter-list text from Disconnect's tracker list and its entity list. */
 function toFilters(list, entities = {}) {
@@ -27,11 +28,13 @@ function toFilters(list, entities = {}) {
   for (const category of CATEGORIES) {
     for (const entry of list?.categories?.[category] || []) {
       for (const [entity, sites] of Object.entries(entry)) {
-        const own = entities[entity]?.properties || [];
+        // Checked like the domains below: these come off the network and go
+        // into filter syntax, where a `$`, `,` or `|` would change the rule.
+        const own = (entities[entity]?.properties || []).filter((d) => DOMAIN.test(d));
         const except = own.length ? `,domain=${own.map((d) => `~${d}`).join('|')}` : '';
         for (const domains of Object.values(sites)) {
           if (!Array.isArray(domains)) continue;   // "performance": "true" and the like
-          for (const d of domains) if (/^[a-z0-9.-]+$/i.test(d)) lines.push(`||${d}^$third-party${except}`);
+          for (const d of domains) if (DOMAIN.test(d)) lines.push(`||${d}^$third-party${except}`);
         }
       }
     }

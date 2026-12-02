@@ -467,7 +467,13 @@ ipcRenderer.on('debrowser:restore-state', (_event, state) => {
         const el = document.querySelector(field.path);
         if (!el) continue;
         if (field.kind === 'html') {
-          el.innerHTML = field.value;
+          // Through Element.setHTML where Chromium has it: markup a page's own
+          // sanitiser let through can parse differently the second time
+          // (mutation XSS), and this runs it without the page's checks. An
+          // empty config keeps formatting, images and links, and still drops
+          // scripts, event handlers and javascript: addresses.
+          if (typeof el.setHTML === 'function') el.setHTML(field.value, { sanitizer: {} });
+          else el.innerHTML = field.value;
           // Restored input is still the user's unsubmitted input, exactly as a
           // restored text field's value still differs from its default.
           editedHosts.add(el);

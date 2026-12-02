@@ -296,7 +296,7 @@ module.exports = async function securityFeature(t) {
       !granted('https://shop.example/', 'https://tracker.example/p'));
     const { toFilters } = require('../../protection/fingerprinters');
     const rules = toFilters({ categories: { FingerprintingInvasive: [{ Fp: { 'https://fp.example': ['fp.example', 'bad rule'], performance: 'true' } }], Advertising: [{ Ad: { 'https://ad.example': ['ad.example'] } }] } },
-      { Fp: { properties: ['fp-owner.example'] } });
+      { Fp: { properties: ['fp-owner.example', 'x.example$important'] } });
     check('Fingerprinters: Firefox\'s list becomes third-party rules that spare the owner\'s own sites',
       rules === '||fp.example^$third-party,domain=~fp-owner.example', JSON.stringify(rules));
   }
