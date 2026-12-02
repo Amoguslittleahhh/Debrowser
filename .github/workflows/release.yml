@@ -219,6 +219,22 @@ jobs:
             node tools/fetch-tor.js
           fi
 
+      # Labs: the Rust ad-blocking engine (native/adblock, Brave's
+      # adblock-rust). Built before the smoke test, so its Labs check runs
+      # against it there, and before packaging, which ships it as
+      # resources/adblock. Every runner has rustup; macOS builds both
+      # architectures, as for Tor. A build without it still works: the Labs
+      # setting says so and Ghostery blocks on its own.
+      - name: Build the Rust ad-blocking engine
+        shell: bash
+        run: |
+          if [ "${{ matrix.os }}" = "macos-latest" ]; then
+            node tools/build-adblock.js --arch=x64
+            node tools/build-adblock.js --arch=arm64
+          else
+            node tools/build-adblock.js
+          fi
+
       # Cheap, and it catches the one class of fault this project has shipped
       # twice: a name used in a scope that does not have it. Under 'use strict'
       # that is a ReferenceError on whatever path touches it - so `node --check`
