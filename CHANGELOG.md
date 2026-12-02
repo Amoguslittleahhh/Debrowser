@@ -30,6 +30,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 ### Security
 
 - **The address bar no longer shows a user name as if it were the site.** An address such as https://yourbank.example@other.example/ now reads other.example until you click into it, as in Chrome, so it cannot pose as your bank.
+- **A sleeping tab's restored text can no longer run script.** When a tab wakes, text you had typed into a rich editor on it is put back with scripts and event handlers removed, keeping its formatting, links and pictures, instead of being inserted as raw markup.
 - **Linux: pages in the terminal browser get no permissions.** In `debrowser --terminal`, a page could use the camera, microphone, location and notifications without being asked, because there was no one to ask. It now gets none of them. Downloads there no longer replace a file of the same name, and a page can no longer open a file from your computer in a new tab.
 - **"Go back" is the main button on the plain-HTTP warning.** The safe choice is now the filled button and continuing is the quieter one, as on the dangerous-site page.
 

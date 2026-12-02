@@ -1178,6 +1178,26 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     await sleep(200);
   }
 
+  // A woken tab's rich-text draft comes back through Chromium's sanitiser:
+  // formatting stays, markup that would run script does not (probe-preload.js).
+  {
+    const wasActive = tabs.activeTab();
+    const tab = tabs.create({ url: pageUrl('idle.html'), activate: true, realise: true });
+    await waitFor(() => tab.isLive && !tab.wc.isDestroyed() && !tab.wc.isLoading(), { timeoutMs: 8000 });
+    const page = await tab.wc.executeJavaScript(`(() => { const d = document.createElement('div');
+      d.id = 'draft'; d.contentEditable = 'true'; document.body.append(d); return location.origin + location.pathname; })()`).catch(() => null);
+    tab.sendToPage('debrowser:restore-state', { page, fields: [{ path: '#draft', kind: 'html',
+      value: '<b>kept</b><img src="/none.png" onerror="window.__restoredRan = true">' +
+        '<a href=" java\tscript:window.__restoredRan = true">link</a><iframe srcdoc="<script>parent.__restoredRan = true</script>"></iframe>' }] });
+    await sleep(500);
+    const after = await tab.wc.executeJavaScript(
+      `({ html: document.getElementById('draft').innerHTML, ran: window.__restoredRan === true })`).catch(() => null);
+    check('a restored rich-text draft keeps its formatting and runs no script',
+      after && !after.ran && after.html.includes('<b>kept</b>') && after.html.includes('<img') && !/onerror|javascript|iframe/i.test(after.html), JSON.stringify(after));
+    tabs.close(tab.id);
+    if (wasActive && tabs.all().includes(wasActive)) await tabs.activate(wasActive.id);
+  }
+
   // The blocker: a listed script is not fetched, a listed element is hidden,
   // and the count says so - and on a site the user exempted, neither happens.
   if (blocker) {

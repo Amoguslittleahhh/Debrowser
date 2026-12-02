@@ -50,6 +50,14 @@ function listsFor(cookieBanners) {
   return [...fullLists.filter((url) => adsAndTrackingLists.includes(url) || /cookie/i.test(url)), fingerprinters.URL];
 }
 
+/**
+ * Was a saved engine built from today's lists? One written before the list set
+ * changed (a list added in an update) is rebuilt now, not up to a week later.
+ */
+function sameLists(info, cookies) {
+  return Array.isArray(info.urls) && info.urls.join('\n') === listsFor(cookies).join('\n');
+}
+
 class ContentBlocker {
   /**
    * @param {object} opts
@@ -137,7 +145,7 @@ class ContentBlocker {
         const buffer = fs.readFileSync(file);
         const engine = ElectronBlocker.deserialize(new Uint8Array(buffer));
         this.builtAt = info.built;
-        if (info.cookies === cookies && Date.now() - info.built < MAX_AGE_MS) return engine;
+        if (info.cookies === cookies && sameLists(info, cookies) && Date.now() - info.built < MAX_AGE_MS) return engine;
         stale = engine;
       } catch { /* none yet, or unreadable: build one */ }
     }
@@ -154,7 +162,7 @@ class ContentBlocker {
         fs.mkdirSync(this.dir, { recursive: true });
         fs.writeFileSync(`${file}.tmp`, bytes);
         fs.renameSync(`${file}.tmp`, file);
-        fs.writeFileSync(meta, JSON.stringify({ built: Date.now(), cookies }));
+        fs.writeFileSync(meta, JSON.stringify({ built: Date.now(), cookies, urls: listsFor(cookies) }));
       }
       this.builtAt = Date.now();
       this.log(`blocker: lists compiled${cookies ? ', with cookie notices' : ''}`);
