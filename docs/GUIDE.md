@@ -952,8 +952,8 @@ tried, measured and removed — live on the `claude/research-build` branch.
   own faces. Secondary text is at least 7:1 against its background (WCAG AAA)
   and nothing is set below 12px. The new tab page keeps its original face and
   colours, as its layout is frozen.
-- **Extensions are a Lab.** Settings → Labs → Chrome and Firefox extensions
-  adds them from the Chrome Web Store, Edge Add-ons or Firefox Add-ons, or from
+- **Extensions are off until you turn them on.** Settings → Extensions →
+  Chrome and Firefox extensions adds them from the Chrome Web Store, Edge Add-ons or Firefox Add-ons, or from
   a file, and the puzzle button by the address bar lists them. A popup opens
   under the button; a side panel - Claude's, for one - opens down the right of
   the window, for the tab it was opened on, and choosing the extension again
