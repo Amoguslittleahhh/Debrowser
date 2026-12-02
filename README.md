@@ -10,13 +10,14 @@
 
 A web browser built around one idea: **a tab should hold the least memory and
 CPU it can get away with, and you should never be able to tell.** Built on
-Chromium (through Electron 44), so real websites work. The current release is
-**2.6.0**; see [what's new](CHANGELOG.md).
+Chromium 156 (through Electron 45), so real websites work. The current release
+is **2.6.3**; see [what's new](CHANGELOG.md).
 
 - **Tabs that cost almost nothing in the background:** they sleep when you
   leave them, on a schedule you choose, and wake as you come back.
 - **A task manager and memory meter** that show what each tab really costs.
-- **Ads, trackers and dangerous sites blocked** by the browser itself.
+- **Ads, trackers, fingerprinting scripts and dangerous sites blocked** by the
+  browser itself, with third-party cookies kept off other sites.
 - **Private windows through Tor**, with nothing kept after they close.
 - **Chrome and Firefox extensions**, beside the address bar, each with its own
   page of settings as in Chrome, and a developer mode.
@@ -29,7 +30,8 @@ Chromium (through Electron 44), so real websites work. The current release is
   private windows, and sign-in pop-ups (Google, Microsoft, Apple) in a window of
   their own, as in Chrome.
 - **Translate a page or a selection**, and **dark versions of light websites**.
-- **Import from other browsers**, Safari included on macOS.
+- **Import from other browsers**, Safari included on macOS, and bring your
+  open tabs over from Zen, Firefox or Floorp.
 - **Spaces, split view, reader view and a command bar (Ctrl+K).**
 - **Battery mode** that puts background tabs in your system's efficiency mode.
 - **Five designs** (Ledger, Paper, Grid, Legacy and the quieter Calm), light
@@ -97,5 +99,5 @@ Needs Node 22.13 or later, on Windows, macOS or Linux.
 - [What's new](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) ·
   [Contributing](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) · [Roadmap](docs/ROADMAP.md)
 - Open source under the [MIT licence](LICENSE). Bundled components (Chromium,
-  Electron, Tor, Readability, the Ghostery engine and the filter lists) keep
-  their own licences.
+  Electron, Tor, Readability, the Ghostery engine, the filter lists and the
+  IBM Plex Sans typeface) keep their own licences.
