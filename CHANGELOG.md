@@ -2,14 +2,11 @@
 
 ## Unreleased
 
-Search suggestions now come from your search engine as you type, in the address bar and on the new tab page, and Debrowser starts and opens typed sites faster. YouTube videos play again, sign-in pop-ups open in a window of their own, and "Save password?" waits for your answer. Animations are smoother throughout. Several security fixes close ways for websites, local files and extensions to reach what they shouldn't.
+Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm drawn as one frame round the page, tidier addresses, and sleeping tabs and dark logos that stay readable.
 
 ### New
 
 - **Your most-used sites when you click into an empty address bar.** Before you type anything, the address bar lists the sites you visit most, as Firefox and Zen do.
-- **Search suggestions as you type.** The address bar and the new tab page's search field now show what your search engine suggests for the words you are typing, under the search for exactly what you typed. They come from Google, DuckDuckGo, Bing or Startpage, whichever you search with; Mojeek has none. What you type is sent without your cookies, nothing is sent for something that looks like a web address, and private windows never send it. Turn it off in Settings with Show search suggestions.
-- **The new tab page's search field suggests too.** It offers the same open tabs, bookmarks and history the address bar does, with the arrow keys and Enter working the same way.
-- **Bring your open tabs over from Zen, Firefox or Floorp.** Importing from one of these profiles now opens the tabs you had open there too, pinned ones pinned, each asleep until you click it, so even hundreds of them cost almost no memory. Pages already open in Debrowser are not opened twice.
 
 ### Improved
 
@@ -22,26 +19,86 @@ Search suggestions now come from your search engine as you type, in the address 
 - **Sleeping tabs stay readable.** A sleeping tab's title now keeps enough contrast to read in every design; its icon greys out to show it is asleep.
 - **Dark logos show in dark mode.** Black site icons such as GitHub's and X's are drawn light on a dark tab strip instead of disappearing.
 - **Menus, tabs and notices no longer bounce.** They arrive and leave on one smooth curve.
+
+### Fixed
+
+- **Pages no longer hammer blocked requests.** CNN asked for one blocked ad file 15,000 times in 40 seconds, using CPU the whole time. A blocked address asked for again and again now gets a slower answer each time, and the blocked count counts it once.
+
+### Security
+
+- **"Go back" is the main button on the plain-HTTP warning.** The safe choice is now the filled button and continuing is the quieter one, as on the dangerous-site page.
+- **A sleeping tab's restored text can no longer run script.** When a tab wakes, text you had typed into a rich editor on it is put back through Chromium's sanitiser, which keeps formatting, links and pictures but drops scripts and event handlers, instead of being inserted as raw markup.
+
+### In Labs
+
+- **Faster ad blocking, in Rust.** A Labs setting checks each request with Brave's open-source ad-blocking engine (adblock-rust) instead of Ghostery's, about twice as fast per request and with less memory churn while pages load. It uses about 7 MB more memory at rest, because Ghostery still handles element hiding. Rules that would swap in a harmless stand-in script block the script instead. It also leaves a site's own content security rules in force alongside the filters' rather than letting a filter override them, and judges a link you follow by the site it goes to.
+
+## 2.6.3
+
+Debrowser 2.6.3 runs on Chromium 156 with its security fixes, and private windows use Tor 16. It does much less work in the background, pages full of animations run smoothly again, and you can bring your open tabs over from Zen, Firefox or Floorp. The menu is shorter, tucked tabs come out at once, and the new tab page lists the sites you use most.
+
+### New
+
+- **Bring your open tabs over from Zen, Firefox or Floorp.** Importing from one of these profiles now opens the tabs you had open there too, pinned ones pinned, each asleep until you click it, so even hundreds of them cost almost no memory. Pages already open in Debrowser are not opened twice.
+
+### Improved
+
 - **"Continue with these tabs" lists the sites you use most.** The card on the new tab page now shows the sites you visit most often, with how many times you have gone to each, instead of the last pages you were on. Reloading a page or moving around inside a site does not add to its count. The count comes from your history on this device only: private windows count nothing, nothing is sent anywhere, the cross on a row forgets that site, and clearing your history clears the counts.
 - **Tucked tabs come out as soon as the pointer hits the left edge.** Pushing the pointer against the window's left edge now opens the tab panel straight away instead of after a short pause, and a pointer thrown at the edge from across the window is noticed a reading sooner. The panel also slides out faster, in 100ms instead of 150ms, and waits a moment longer (100ms) before tucking away.
 - **A shorter menu.** The three-dots menu is about a third shorter. Save page, Install this site as an app, Screenshot page, Print, Task manager and Developer tools are under More tools, and Keyboard shortcuts, Report a problem and Copy version info are under Help. Each opens in place of the menu, with a row at the top to go back, and the arrow keys open and leave them. Release Notes and Settings stay in the main menu.
+- **Less work in the background.** With a dozen tabs open and nothing happening, Debrowser itself now uses about a seventh of the processor time it did (from about 3% of one core to under 0.5% in our tests on Linux). It now re-measures each tab's memory only when that tab's memory has actually moved, instead of every two seconds, and reads system details once a second instead of on every tab change. Switching tabs also does less work on the spot: the small picture of the tab you leave is made about twice as fast.
+- **Pages full of animations run smoothly again.** Debrowser checks twice a second whether the page in front is animating, and the way it asked got much slower the more animations a page had: on a page with 3,000 moving parts it froze the page for about a fifth of a second each time, dropping it from 22 to 17 frames a second. It now counts animations as the page starts and stops them, and that page now runs as fast as it does with the check switched off.
+- **The Performance profile runs scripts faster.** It no longer asks the JavaScript engine to keep its code small, which made busy pages spend about a tenth longer on their scripts. Tabs use somewhat more memory in that profile, as it is meant to; the other profiles keep the saving.
+
+### Fixed
+
+- **Busy pages no longer slowly gain memory.** Debrowser keeps count of a page's running animations to decide how hard to rest it, and that count held on to parts of the page that had been removed while animating. On a page that always has something moving, such as a feed with a spinner, it grew for as long as the tab stayed open. Removed parts are now let go.
+- **A damaged Zen or Firefox session file is turned down at once.** Importing open tabs from a corrupt session file now stops at the first sign of damage instead of working through the whole file first.
+- **The toolbar and tabs say so when they keep crashing.** If they crash several times within a minute, Debrowser stops reloading them on its own and shows a notice over the window, with a Reload button that brings them back, instead of leaving the page under an empty bar.
+- **Chromium's spare background process stays off when Debrowser says so.** The setting that turns it off used a misspelled feature name, so Chromium ignored it. No difference was measured, because Electron did not start a spare in tests, but the setting now does what it says.
+
+### Security
+
+- **Security fixes from Chromium, and Tor 16.** Debrowser now runs on Electron 45.2.1 (Chromium 156, was Electron 44.5.1 with Chromium 152), which brings the Chromium security fixes released since and stops trusting the compromised eMudhra certificates, so a site using one is no longer shown as secure. Private windows with Tor now use Tor 16.0.1. The ad blocker, the updater and the tools that build Debrowser are updated too, and the weekly check for a newer Tor ignores Android-only releases, which have no desktop download.
+
+## 2.6.2
+
+The toolbar and tabs show again in installed copies of Debrowser.
+
+### Fixed
+
+- **The toolbar and tabs show again in installed copies.** Since 2.6.0, an installed Debrowser on Windows, macOS or Linux opened with no address bar, toolbar or tabs, only the page under an empty bar, and menus, notices and the setup window were blank too. A security setting added in 2.6.0, which keeps a web page saved to your computer from reading your other files, also stopped Debrowser reading its own toolbar from inside the app. Debrowser now loads its own parts a different way, and that setting stays on.
+
+## 2.6.1
+
+The toolbar and tabs come back by themselves if the part of Debrowser that draws them stops.
+
+### Fixed
+
+- **The toolbar and tabs no longer disappear for good.** If the process drawing the address bar, toolbar and tabs stopped, for example when Windows ran short of memory, the window was left with the page under an empty bar and no way to change tabs, type an address or open the menu until Debrowser was restarted. They are now drawn again within a moment.
+
+## 2.6.0
+
+In Debrowser 2.6.0, search suggestions come from your search engine as you type, in the address bar and on the new tab page, and Debrowser starts and opens typed sites faster. YouTube videos play again, sign-in pop-ups open in a window of their own, and "Save password?" waits for your answer. Animations are smoother throughout. Several security fixes close ways for websites, local files and extensions to reach what they shouldn't.
+
+### New
+
+- **Search suggestions as you type.** The address bar and the new tab page's search field now show what your search engine suggests for the words you are typing, under the search for exactly what you typed. They come from Google, DuckDuckGo, Bing or Startpage, whichever you search with; Mojeek has none. What you type is sent without your cookies, nothing is sent for something that looks like a web address, and private windows never send it. Turn it off in Settings with Show search suggestions.
+- **The new tab page's search field suggests too.** It offers the same open tabs, bookmarks and history the address bar does, with the arrow keys and Enter working the same way.
+
+### Improved
+
 - **Windows: Windows Hello appears sooner when you sign in with a passkey.** Debrowser reuses the list of your passkeys it read when the page opened, instead of asking Windows again before Hello can show, and falls back to Windows' own dialog after 2 seconds rather than 4 if Windows is slow to answer.
 - **Clearer tab indicators.** The tab you are on now has a lit dot, other awake tabs a faint one and sleeping tabs their usual dot, so the dots no longer vanish when tabs wake. Down the side, the open tab's bar now sits inside its row instead of hanging off its rounded edge.
 - **Smoother, livelier animations.** Menus, tabs, hover cards, toasts and pop-ups now ease in and out and settle into place instead of stopping dead. A closing tab dips before it folds away, menu rows arrive one after another, the bookmark star pops when you save a page, and the download arrow lands in its tray. Large dialogs and pages glide in without bouncing. Calm and "reduce motion" still turn all of this off.
 - **Sites typed on the new tab page open sooner.** Debrowser now starts the process a website needs while you are still typing, instead of after Enter, which took about a fifth off the time to the page's first picture in our tests (around 80ms instead of 99ms). It is dropped after 15 seconds if you do not press Enter, and never started in a private window or with Preload pages you point at off.
 - **Debrowser starts faster.** The first page now appears about a fifth sooner after launch (around 365ms instead of 450ms in our tests). The browser keeps its own compiled code between launches instead of compiling it again every time, and on Linux two pieces of setup that do not affect the first page now wait until it is up. The first launch after an update is as fast as before.
-- **Less work in the background.** With a dozen tabs open and nothing happening, Debrowser itself now uses about a seventh of the processor time it did (from about 3% of one core to under 0.5% in our tests on Linux). It now re-measures each tab's memory only when that tab's memory has actually moved, instead of every two seconds, and reads system details once a second instead of on every tab change. Switching tabs also does less work on the spot: the small picture of the tab you leave is made about twice as fast.
-- **Pages full of animations run smoothly again.** Debrowser checks twice a second whether the page in front is animating, and the way it asked got much slower the more animations a page had: on a page with 3,000 moving parts it froze the page for about a fifth of a second each time, dropping it from 22 to 17 frames a second. It now counts animations as the page starts and stops them, and that page now runs as fast as it does with the check switched off.
-- **The Performance profile runs scripts faster.** It no longer asks the JavaScript engine to keep its code small, which made busy pages spend about a tenth longer on their scripts. Tabs use somewhat more memory in that profile, as it is meant to; the other profiles keep the saving.
 - **Extensions and downloads beside the memory meter.** With the tabs down the side and the sidebar tucked away, the extensions and downloads buttons sat at the far left, ahead of back and forward. They now sit on the right, beside the memory meter, and the address bar is a little shorter to make room.
 - **The tucked-away sidebar answers faster.** It notices the pointer at the window's edge sooner, slides in and out a little quicker, and goes away sooner once the pointer leaves it.
 - **A quieter new tab page.** The row of most-used sites under the search field is gone in every design, as it already was in Calm, and the logo and search field sit lower, in the middle of the page. Your recent pages are still in "Continue with these tabs" below.
 
 ### Fixed
 
-- **Pages no longer hammer blocked requests.** CNN asked for one blocked ad file 15,000 times in 40 seconds, using CPU the whole time. A blocked address asked for again and again now gets a slower answer each time, and the blocked count counts it once.
-- **The toolbar and tabs show again in installed copies.** Since 2.6.0, an installed Debrowser on Windows, macOS or Linux opened with no address bar, toolbar or tabs, only the page under an empty bar, and menus, notices and the setup window were blank too. A security setting added in 2.6.0, which keeps a web page saved to your computer from reading your other files, also stopped Debrowser reading its own toolbar from inside the app. Debrowser now loads its own parts a different way, and that setting stays on.
-- **The toolbar and tabs no longer disappear for good.** If the process drawing the address bar, toolbar and tabs stopped, for example when Windows ran short of memory, the window was left with the page under an empty bar and no way to change tabs, type an address or open the menu until Debrowser was restarted. They are now drawn again within a moment.
 - **You can type your email by hand while the passkey list is showing.** On sites that offer passkeys, such as Google, the list of saved passkeys that opens under the email field took the keyboard from the field the moment it appeared, so typing your email or password yourself typed nothing. The list now opens without taking the keyboard, and the field keeps it until you press the down arrow or click the list.
 - **The passkey list under a sign-in field fits the window.** With many saved accounts it used to run off the bottom of the window and hide "Use a different passkey". It now stops at the window's edge and scrolls, keeps "Use a different passkey" in view, and opens above the field when there is more room there.
 - **YouTube videos play again.** On watch pages and Shorts the player area stayed empty. The ad blocker ran the scripts meant for each of YouTube's hidden frames in the page itself, so the same scripts ran several times over and crashed the player before it drew. Each frame's scripts now run once, in that frame.
@@ -52,17 +109,9 @@ Search suggestions now come from your search engine as you type, in the address 
 - **z.ai and other well-known sites are no longer called phishing.** One of the phishing lists Debrowser checks had picked up chat.z.ai by mistake, so the whole site was stopped with a phishing warning. A phishing list entry no longer stops a well-known site as a whole (z.ai, ChatGPT, Claude, Google, GitHub and about forty others). Look-alikes of those sites, and malware entries, are still stopped.
 - **Windows: no more "Bogus ed25519 key in microdesc" in a private window.** With "Remember Tor between sessions" on (the default), Debrowser kept a copy of a file Tor was still writing when it was closed, and the next private window read the half-written entry back and showed Tor's complaint about it as if Tor could not connect. That file is no longer kept, and a complaint about one bad relay description is no longer shown as a problem.
 - **The bookmarks bar shows with the sidebar tucked away.** With the tabs down the side and tucked away, the bookmarks bar left an empty strip under the address bar and only filled in when the sidebar came out.
-- **Chromium's spare background process stays off when Debrowser says so.** The setting that turns it off used a misspelled feature name, so Chromium ignored it. No difference was measured, because Electron did not start a spare in tests, but the setting now does what it says.
-
-- **Busy pages no longer slowly gain memory.** Debrowser keeps count of a page's running animations to decide how hard to rest it, and that count held on to parts of the page that had been removed while animating. On a page that always has something moving, such as a feed with a spinner, it grew for as long as the tab stayed open. Removed parts are now let go.
-- **A damaged Zen or Firefox session file is turned down at once.** Importing open tabs from a corrupt session file now stops at the first sign of damage instead of working through the whole file first.
-
-- **The toolbar and tabs say so when they keep crashing.** If they crash several times within a minute, Debrowser stops reloading them on its own and shows a notice over the window, with a Reload button that brings them back, instead of leaving the page under an empty bar.
 
 ### Security
 
-- **"Go back" is the main button on the plain-HTTP warning.** The safe choice is now the filled button and continuing is the quieter one, as on the dangerous-site page.
-- **Security fixes from Chromium, and Tor 16.** Debrowser now runs on Electron 45.2.1 (Chromium 156, was Electron 44.5.1 with Chromium 152), which brings the Chromium security fixes released since and stops trusting the compromised eMudhra certificates, so a site using one is no longer shown as secure. Private windows with Tor now use Tor 16.0.1. The ad blocker, the updater and the tools that build Debrowser are updated too, and the weekly check for a newer Tor ignores Android-only releases, which have no desktop download.
 - **Sign-in windows keep to the browser's rules.** A sign-in pop-up could open further windows that showed no address at all, and could be sent to one of Debrowser's own pages. Every window a sign-in opens now shows where it is, and none can reach the browser's pages.
 - **The ad blocker no longer hands pages a click.** Its scripts ran as if the user had just clicked, which a page could spend on a pop-up, fullscreen or sound playing on its own.
 - **A private window no longer tells sites the real size and position of its window.** Pages saw the letterboxed screen size, but could still read the window's true outer size, which gives away the toolbar's height, and where the window sits on the desktop, which can name the monitor. Sites now see the page's own size, the window at the corner of the screen, and a single monitor.
@@ -73,10 +122,6 @@ Search suggestions now come from your search engine as you type, in the address 
 - **An extension from a store can no longer pass as a different extension.** A store package carrying another extension's key, or a Firefox add-on carrying a Chrome key, could take that extension's ID and talk to its desktop program. Extensions from the Chrome and Edge stores now have their signatures checked too.
 - **More kinds of programs are asked about before they open.** Control Panel items, consoles, help files, internet shortcuts, disk images, PowerShell modules, Excel add-ins and Linux launchers now get the same "is a program" question as an .exe. A download's name can no longer use invisible characters that make it read backwards, so that a program ending ".cpl" looks like a ".pdf", and a file sent back by a form on a dangerous site is stopped like any other download from it.
 - **Installed copies ignore a test-only switch.** A shortcut edited to carry it could send private windows' traffic somewhere other than Tor while the window still said Tor was ready.
-
-### In Labs
-
-- **Faster ad blocking, in Rust.** A Labs setting checks each request with Brave's open-source ad-blocking engine (adblock-rust) instead of Ghostery's, about twice as fast per request and with less memory churn while pages load. It uses about 7 MB more memory at rest, because Ghostery still handles element hiding. Rules that would swap in a harmless stand-in script block the script instead. It also leaves a site's own content security rules in force alongside the filters' rather than letting a filter override them, and judges a link you follow by the site it goes to.
 
 ## 2.5.0
 
