@@ -8,7 +8,7 @@ so no port is opened) and draws each frame in the terminal:
 |---|---|
 | kitty, WezTerm, Ghostty | kitty graphics protocol: real pixels, drawn at 1920x1080 or more |
 | Windows Terminal 1.22+, xterm (`-ti vt340`), foot, mlterm | sixel: real pixels, 252 colours |
-| anything else, and inside tmux | half blocks, with the page's text drawn as real characters |
+| anything else, and inside tmux | quarter blocks, with the page's text drawn as real characters |
 
 It has no dependencies beyond Node 22 and a Chromium.
 
@@ -72,12 +72,13 @@ newest frame is kept.
 
 ## Limits
 
+- Downloads never replace a file: a name already taken gets " (1)" added.
 - File pickers, printing and permission prompts are not supported.
   `alert` is shown in the status line; `confirm`, `prompt` and "leave this
   page?" wait for Enter (OK) or Esc (Cancel).
 - Sites and proxies that ask for a user name and password are asked in the
   address bar (password drawn as dots). The proxy comes from `HTTPS_PROXY` /
-  `HTTP_PROXY`, or pass Chromium's own flags in `DEBROWSER_CHROME_ARGS`
+  `HTTP_PROXY` on Linux and from the system settings on Windows and macOS, or pass Chromium's own flags in `DEBROWSER_CHROME_ARGS`
   (`--proxy-server=...`, `--proxy-pac-url=...`). Behind TLS inspection, the
   company's root certificate must be trusted the way Chrome trusts it.
 - Background tabs do not draw, so anything that waits for animation frames

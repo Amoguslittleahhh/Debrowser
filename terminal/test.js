@@ -64,6 +64,15 @@ form.documents[0].layout.styles[2] = [1, 2, 3, 2, 2, 6];
 form.documents[0].layout.text[3] = -1;
 form.documents[0].textBoxes = { layoutIndex: [], bounds: [], start: [], length: [] };
 assert.deepStrictEqual([...L.textCells(form, 4, 2, 8, 16)], [[4, ['☒', 0x0a141e]], [6, ['☐', 0x0a141e]]]);
+// Text that starts left of the page (a slide-out menu) is cut at the edge, never wrapped into the row above.
+const left = JSON.parse(JSON.stringify(snap));
+left.documents[0].layout.bounds[3] = [-120, 16, 32, 16]; left.documents[0].layout.styles[2] = [1, 2, 3, 2, 2, 6];
+left.documents[0].textBoxes.bounds[1] = [-120, 16, 32, 16];
+assert.deepStrictEqual([...L.textCells(left, 20, 2, 8, 16)].map(([i, [c]]) => i + c).join(' '), '0H 1i');
+// Colours outside rgb() (oklch, lab) are drawn for contrast; transparent text not at all.
+assert.deepStrictEqual(['rgb(1, 2, 3)', 'rgba(1, 2, 3, 0)', 'oklch(0.9 0.02 250)', 'oklch(0.5 0.1 20 / 0)'].map(L.colorOf), [0x010203, null, -1, null]);
+const dark = L.decodePng(png(2, 2, Array(4).fill([0, 0, 0, 255]).flat()));
+assert.ok(L.blocks(dark, 1, 1, 1, new Int32Array(3).fill(-1), new Map([[0, ['A', -1]]])).includes('38;2;255;255;255m\x1b[48;2;0;0;0mA'), 'unknown colour: white on black');
 const withText = L.blocks(img, 2, 1, 3, new Int32Array(6).fill(-1), cells);
 assert.ok(withText.includes('38;2;10;20;30m') && /H.*i/.test(withText) && !/[▘▝▀▖▌▞▛▗▚▐▜▄▙▟]/.test(withText), 'characters drawn in their colour');
 
@@ -75,7 +84,10 @@ const ev = (s) => L.parseInput(s).map((e) => (e.type === 'key' ? `${e.ctrl ? 'C-
 assert.deepStrictEqual(ev('aZ'), ['a/KeyA/65', 'S-Z/KeyZ/90']);
 assert.deepStrictEqual(ev('\x01\x7f\r\t'), ['C-a/KeyA/65', 'Backspace/Backspace/8', 'Enter/Enter/13', 'Tab/Tab/9']);
 assert.deepStrictEqual(ev('\x1b[A\x1b[1;5D\x1b[3~\x1b[15~\x1bOP'), ['ArrowUp/ArrowUp/38', 'C-ArrowLeft/ArrowLeft/37', 'Delete/Delete/46', 'F5/F5/116', 'F1/F1/112']);
-assert.deepStrictEqual(ev('\x1bx\x1b'), ['A-x/KeyX/88', 'Escape/Escape/27']);
+assert.deepStrictEqual(ev('\x1bx'), ['A-x/KeyX/88']);
+{ const s3 = {}; assert.deepStrictEqual(L.parseInput('\x1b', s3), []); // ESC at the end of a read: held, it may be a sequence
+  assert.strictEqual(ev2(L.parseInput('[A', s3)), 'ArrowUp/ArrowUp');
+  L.parseInput('\x1b', s3); assert.strictEqual(ev2(L.parseInput('', s3, true)), 'Escape/Escape'); }
 assert.deepStrictEqual(ev('!é'), ['S-!/Digit1/49', 'é/Unidentified/0']);
 const [m] = L.parseInput('\x1b[<0;12;7M');
 assert.deepStrictEqual([m.type, m.button, m.x, m.y, m.release], ['mouse', 'left', 12, 7, false]);
@@ -92,6 +104,15 @@ assert.strictEqual(L.toUrl('example.com'), 'https://example.com');
 assert.strictEqual(L.toUrl('localhost:3000/x'), 'http://localhost:3000/x');
 assert.strictEqual(L.toUrl('file:///tmp/a.html'), 'file:///tmp/a.html');
 assert.strictEqual(L.toUrl('how terminals work'), 'https://duckduckgo.com/?q=how%20terminals%20work');
+assert.strictEqual(L.toUrl('note: buy milk'), 'https://duckduckgo.com/?q=note%3A%20buy%20milk');
+assert.strictEqual(L.toUrl('192.168.1.1'), 'http://192.168.1.1');
+assert.strictEqual(L.toUrl('printer.local/status'), 'http://printer.local/status');
+assert.strictEqual(L.toUrl('/tmp/a b.html'), 'file:///tmp/a%20b.html');
+{ // downloads take a free name and stay in their folder
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'dbtui-name-'));
+  fs.writeFileSync(path.join(d, 'a.zip'), '');
+  assert.deepStrictEqual(['a.zip', '../../x.txt', '..', 'b'].map((n) => path.relative(d, L.freeName(d, n))), ['a (1).zip', '.._.._x.txt', 'download', 'b']);
+  fs.rmSync(d, { recursive: true }); }
 
 assert.strictEqual(L.pickMode({ TERM_PROGRAM: 'WezTerm' }), 'kitty');
 assert.strictEqual(L.pickMode({}, '\x1b[?61;4;6;22c'), 'sixel');
@@ -250,6 +271,12 @@ async function full(r) {
     write('\x0c'); write(`${fileUrl(path.join(dir, 'hello.zip'))}\r`);
     await waitFor('Saved');
     assert.strictEqual(fs.readFileSync(path.join(saveTo, 'hello.zip'), 'utf8'), 'not really a zip');
+    // The same name again: saved beside it, the first one untouched.
+    fs.writeFileSync(path.join(dir, 'hello.zip'), 'second');
+    r.mark = r.out.length; write('\x0c'); write(`${fileUrl(path.join(dir, 'hello.zip'))}\r`);
+    await waitFor('hello (1).zip');
+    assert.strictEqual(fs.readFileSync(path.join(saveTo, 'hello.zip'), 'utf8'), 'not really a zip');
+    assert.strictEqual(fs.readFileSync(path.join(saveTo, 'hello (1).zip'), 'utf8'), 'second');
   });
   if (r.resize) await step('terminal resize', () => { r.resize(80, 24); return waitFor('48;2;'); });
   if (process.env.DEBROWSER_TEST_SITE) { // a real site, when the network allows

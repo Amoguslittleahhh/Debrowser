@@ -2,7 +2,7 @@
 'use strict';
 // Debrowser for the terminal: drives a current headless Chromium over the
 // DevTools protocol and draws its frames with kitty graphics, sixel or
-// half blocks. Row 1 is tabs, row 2 the address bar, the last row status.
+// quarter blocks. Row 1 is tabs, row 2 the address bar, the last row status.
 const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -28,6 +28,12 @@ if (!chrome) {
 
 const out = process.stdout;
 let mode = opt('mode'), zoom = +(opt('zoom') || 1);
+const fps = +(opt('fps') || process.env.DEBROWSER_FPS || 15);
+// A bad number here (NaN) would turn the frame timer into a busy loop, so it is refused.
+for (const [bad, what] of [[mode && !['kitty', 'sixel', 'blocks'].includes(mode), '--mode must be kitty, sixel or blocks'],
+  [!(zoom >= 0.25 && zoom <= 4), '--zoom must be a number from 0.25 to 4'], [!(fps >= 1 && fps <= 60), '--fps must be a number from 1 to 60']]) {
+  if (bad) { console.error(`debrowser-tui: ${what}.`); process.exit(2); }
+}
 let cols = out.columns, rows = out.rows, cellW = 0, cellH = 0;
 const TOP = 3; // first page row
 
@@ -58,7 +64,7 @@ let msgId = 0, inbuf = '';
 const pending = new Map(), handlers = {};
 function send(method, params = {}, sessionId) {
   const id = ++msgId;
-  if (process.env.DEBROWSER_TUI_LOG) fs.appendFileSync(process.env.DEBROWSER_TUI_LOG, `> ${id} ${method} ${sessionId ? sessionId.slice(0, 6) : ''} ${method === 'Fetch.continueWithAuth' ? '(sign-in, not logged)' : JSON.stringify(params).slice(0, 200)}\n`);
+  if (process.env.DEBROWSER_TUI_LOG) fs.appendFileSync(process.env.DEBROWSER_TUI_LOG, `> ${id} ${method} ${sessionId ? sessionId.slice(0, 6) : ''} ${/^(Fetch\.continueWithAuth|Input\.(dispatchKeyEvent|insertText))$/.test(method) ? (params.type || '') + ' (typed text, not logged)' : JSON.stringify(params).slice(0, 200)}\n`);
   proc.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
   const p = new Promise((res, rej) => pending.set(id, { res, rej }));
   // Draw as soon as the page has handled the input, not on the next scheduled frame.
@@ -74,10 +80,14 @@ function launch() {
   if (mode === 'kitty') HI = Math.min(4, Math.max(1, 1920 / (cols * cellW), 1080 / (pageRows() * cellH)));
   if (HI > 1) chromeArgs.push(`--force-device-scale-factor=${HI}`);
   proc = spawn(chrome, chromeArgs, { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  // A character can be split between two reads: the decoder keeps its first bytes for the next.
+  proc.stdio[4].setEncoding('utf8');
+  let scanned = 0; // frames are megabytes: the part already searched for the separator is not searched again
   proc.stdio[4].on('data', (d) => {
-    inbuf += d.toString();
+    inbuf += d;
     let z;
-    while ((z = inbuf.indexOf('\0')) >= 0) {
+    while ((z = inbuf.indexOf('\0', scanned)) >= 0) {
+      scanned = 0;
       const m = JSON.parse(inbuf.slice(0, z));
       if (process.env.DEBROWSER_TUI_LOG && !/screencastFrame|"data":"/.test(inbuf.slice(0, 200))) fs.appendFileSync(process.env.DEBROWSER_TUI_LOG, '< ' + inbuf.slice(0, Math.min(z, 300)) + '\n');
       inbuf = inbuf.slice(z + 1);
@@ -86,6 +96,7 @@ function launch() {
         m.error ? p.rej(new Error(m.error.message)) : p.res(m.result);
       } else if (handlers[m.method]) handlers[m.method](m.params, m.sessionId);
     }
+    scanned = inbuf.length;
   });
   proc.stdio[3].on('error', () => {});
   proc.on('exit', (code) => quit(`Chromium exited (${code}).`, 1));
@@ -252,7 +263,13 @@ handlers['Browser.downloadProgress'] = ({ guid, state, receivedBytes, totalBytes
     status = next;
   } else {
     saving.delete(guid);
-    status = state === 'completed' ? `Saved ${filePath || path.join(downloads, name)}` : `Download of ${name} cancelled`;
+    status = `Download of ${name} cancelled`;
+    // Chromium writes over a file of the same name, so it saves under the download's id and the
+    // file is then moved to a name that is free.
+    if (state === 'completed') {
+      try { const to = L.freeName(downloads, name); fs.renameSync(filePath || path.join(downloads, guid), to); status = `Saved ${to}`; }
+      catch (e) { status = `Could not save ${name}: ${e.message}`; }
+    }
   }
   drawUi();
 };
@@ -262,7 +279,7 @@ handlers['Browser.downloadProgress'] = ({ guid, state, receivedBytes, totalBytes
 // asked up to --fps times a second while something changes and 4 times a second when
 // still; background tabs are not asked at all, so their animations cost nothing.
 // The screencast then hands over a picture only when one actually changed.
-const fps = Math.max(1, +(opt('fps') || process.env.DEBROWSER_FPS || 15)), frameGap = 1000 / fps;
+const frameGap = 1000 / fps;
 let needShot = false, rush = false, busy = false, fast = 0, loopTimer = null, ticking = false, waiting = null, stopWaiting = () => {};
 // Chromium can lose a tab's frame for good (seen after chrome://crash on Linux, when the
 // renderer neither dies nor draws): it then refuses every new one. After 10 seconds of that
@@ -472,7 +489,8 @@ function pageKey(k) {
 let lastClick = { t: 0, x: 0, y: 0, n: 0 }, held = 'none';
 function mouse(e) {
   if (urlEdit && urlEdit.done) return; // a sign-in question waits for its answer
-  if (e.y < TOP) {
+  const dragging = held !== 'none' && (e.release || e.motion);
+  if (e.y < TOP && !dragging) {
     if (e.release || e.motion || e.wheel) return;
     if (e.y === 1) {
       const hit = tabSpans.find(([a, b]) => e.x >= a && e.x <= b);
@@ -486,7 +504,7 @@ function mouse(e) {
     return;
   }
   if (urlEdit) { urlEdit = null; drawUi(); }
-  if (e.y >= rows) return;
+  if (e.y >= rows && !dragging) return;
   const x = ((e.x - 0.5) * cellW) / zoom, y = ((e.y - TOP + 0.5) * cellH) / zoom, modifiers = mods(e);
   if (e.wheel) {
     const d = (3 * cellH) / zoom, v = e.wheel === 'up' || e.wheel === 'left' ? -d : d;
@@ -591,6 +609,7 @@ function quit(msg, code = 0) {
 }
 process.on('SIGTERM', () => quit());
 process.on('SIGHUP', () => quit());
+process.on('SIGINT', () => quit());
 process.on('uncaughtException', (e) => quit(`debrowser-tui: ${e.stack || e}`, 1));
 process.on('unhandledRejection', () => {}); // a closed tab's late replies
 
@@ -605,8 +624,10 @@ const startup = new Set();
   // Chromium's own startup about:blank is not a tab; it is closed once the first real one exists.
   for (const t of (await send('Target.getTargets')).targetInfos) startup.add(t.targetId);
   userAgent = (await send('Browser.getVersion')).userAgent.replace('HeadlessChrome', 'Chrome');
-  fs.mkdirSync(downloads, { recursive: true });
-  await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads, eventsEnabled: true }).catch(() => {});
+  let canSave = true;
+  try { fs.mkdirSync(downloads, { recursive: true }); } catch { canSave = false; } // a read-only home: browse, no downloads
+  await send('Browser.setDownloadBehavior', canSave ? { behavior: 'allowAndName', downloadPath: downloads, eventsEnabled: true }
+    : { behavior: 'deny', eventsEnabled: true }).catch(() => {});
   await send('Target.setDiscoverTargets', { discover: true });
   booted = true;
   await newTab(startUrl);

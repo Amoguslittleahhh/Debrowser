@@ -1,6 +1,6 @@
 'use strict';
 // Pure helpers for the terminal browser: PNG decoding, the three ways of
-// drawing a frame (kitty, sixel, half blocks), terminal input parsing and
+// drawing a frame (kitty, sixel, quarter blocks), terminal input parsing and
 // finding a Chromium. No dependencies, so it runs anywhere Node 22 does.
 const zlib = require('zlib');
 const fs = require('fs');
@@ -209,7 +209,8 @@ function blocks(img, cols, rows, top, prev, text) {
       if (wideAt === k) { prev[k * 3 + 2] = -1; continue; } // covered by the wide letter before it
       if (ch) { // the page's own character, on the cell's average colour (its pixel text is hidden)
         b2 = pack((q[0] + q[3] + q[6] + q[9]) / 4, (q[1] + q[4] + q[7] + q[10]) / 4, (q[2] + q[5] + q[8] + q[11]) / 4);
-        t = ch[1]; glyph = ch[0];
+        t = ch[1] >= 0 ? ch[1] : ((b2 >> 16) * 299 + ((b2 >> 8) & 255) * 587 + (b2 & 255) * 114) / 1000 > 128 ? 0 : 0xffffff;
+        glyph = ch[0];
       }
       const key = glyph.codePointAt(0), wide = ch && c < cols - 1 && cellWidth(key) === 2;
       if (wide) wideAt = k + 1;
@@ -231,7 +232,7 @@ function blocks(img, cols, rows, top, prev, text) {
 // combining marks and zero-width joiners, 1 otherwise (a short wcwidth).
 const WIDE = [[0x1100, 0x115f], [0x2e80, 0x303e], [0x3041, 0x33ff], [0x3400, 0x4dbf], [0x4e00, 0x9fff],
   [0xa000, 0xa4cf], [0xac00, 0xd7a3], [0xf900, 0xfaff], [0xfe30, 0xfe4f], [0xff00, 0xff60], [0xffe0, 0xffe6],
-  [0x1f300, 0x1f64f], [0x1f900, 0x1f9ff], [0x20000, 0x3fffd]];
+  [0x1f300, 0x1f64f], [0x1f680, 0x1f6ff], [0x1f900, 0x1faff], [0x20000, 0x3fffd]];
 function cellWidth(cp) {
   if ((cp >= 0x300 && cp <= 0x36f) || (cp >= 0x200b && cp <= 0x200f) || (cp >= 0xfe00 && cp <= 0xfe0f)) return 0;
   return WIDE.some(([a, b]) => cp >= a && cp <= b) ? 2 : 1;
@@ -252,6 +253,14 @@ function fit(t, n) {
     if (n > 0) { s += '…'; total++; }
   }
   return s + ' '.repeat(Math.max(0, n - total));
+}
+
+// A computed colour as 0xRRGGBB; null when fully transparent; -1 when it is not rgb() (oklch(),
+// lab(), color() stay in their own space when computed), which blocks() draws for contrast.
+function colorOf(css) {
+  if (/(?:, |\/ )0\)$/.test(css)) return null;
+  const m = /^rgba?\((\d+), (\d+), (\d+)/.exec(css);
+  return m ? (m[1] << 16) | (m[2] << 8) | +m[3] : -1;
 }
 
 // Text boxes from DOMSnapshot.captureSnapshot laid onto the cell grid, one character per
@@ -294,13 +303,13 @@ function textCells(snap, cols, rows, cssPerCol, cssPerRow) {
     if (!clip || cx < clip[0] || cx > clip[2] || cy < clip[1] || cy > clip[3]) continue;
     const row = Math.floor((y - sy + bh / 2) / cssPerRow);
     if (row < 0 || row >= rows) continue;
-    const m = /(\d+), (\d+), (\d+)(?:, ([\d.]+))?/.exec(style(li, 0));
-    if (m && m[4] === '0') continue; // transparent text
+    const color = colorOf(style(li, 0));
+    if (color === null) continue; // transparent text
     boxes.push({ x: x - sx, bw, row, part: [...full.substr(textBoxes.start[i], textBoxes.length[i])],
       // Clipped only where its box really cuts it (an ellipsis), not by rounding at the edge.
       left: clip[0] > x + 1 ? Math.round((clip[0] - sx) / cssPerCol) : -Infinity,
       right: clip[2] < x + bw - 1 ? Math.floor((clip[2] - sx) / cssPerCol) : Infinity,
-      color: m ? (m[1] << 16) | (m[2] << 8) | +m[3] : 0 });
+      color });
   }
   // Left to right along each row, letters side by side from where the run starts (pages are
   // laid out in a monospace font one cell wide). A run that would start inside the one before
@@ -317,7 +326,7 @@ function textCells(snap, cols, rows, cssPerCol, cssPerRow) {
     for (const ch of part) {
       const cw = cellWidth(ch.codePointAt(0));
       if (!cw) continue; // combining marks would draw over the letter before
-      if (ch !== ' ' && !/[\x00-\x1f\x7f-\x9f]/.test(ch) && col >= left && col + cw - 1 < right && col + cw - 1 < cols) {
+      if (ch !== ' ' && !/[\x00-\x1f\x7f-\x9f]/.test(ch) && col >= 0 && col >= left && col + cw - 1 < right && col + cw - 1 < cols) {
         cells.set(row * cols + col, [ch, color]);
         if (cw === 2) cells.delete(row * cols + col + 1);
       }
@@ -346,8 +355,7 @@ function textCells(snap, cols, rows, cssPerCol, cssPerRow) {
     if (!clip || cx < clip[0] || cx > clip[2] || cy < clip[1] || cy > clip[3]) return;
     const row = Math.floor((cy - sy) / cssPerRow), col = Math.floor((cx - sx) / cssPerCol);
     if (row < 0 || row >= rows || col < 0 || col >= cols) return;
-    const m = /(\d+), (\d+), (\d+)/.exec(style(li, 0));
-    cells.set(row * cols + col, [kind === 'radio' ? (on ? '◉' : '○') : (on ? '☒' : '☐'), m ? (m[1] << 16) | (m[2] << 8) | +m[3] : 0]);
+    cells.set(row * cols + col, [kind === 'radio' ? (on ? '◉' : '○') : (on ? '☒' : '☐'), colorOf(style(li, 0)) ?? -1]);
   });
   return cells;
 }
@@ -408,7 +416,7 @@ function parseInput(str, state = {}, final = false) {
       continue;
     }
     // A sequence cut in two by the read (common over SSH) is kept for the next chunk.
-    if (!final && ch === '\x1b' && /^\x1b[[O][<?]?[\d;]*$/.test(str.slice(i)) && str.length - i < 32) { state.esc = str.slice(i); break; }
+    if (!final && ch === '\x1b' && /^\x1b([[O][<?]?[\d;]*)?$/.test(str.slice(i)) && str.length - i < 32) { state.esc = str.slice(i); break; }
     if (ch === '\x1b' && (str[i + 1] === '[' || str[i + 1] === 'O') && i + 2 < str.length) {
       const m = /^\x1b([[O])([<?]?)([\d;]*)([A-Za-z~])/.exec(str.slice(i, i + 32));
       if (m) {
@@ -508,11 +516,26 @@ function findChrome(env = process.env) {
 function toUrl(text) {
   const t = text.trim();
   if (/^[a-z]:[\\/]/i.test(t) || t.startsWith('\\\\')) return 'file:///' + t.replace(/\\/g, '/'); // a Windows path
-  if (/^[a-z][\w+.-]*:/i.test(t) && !/^[\w.-]+:\d/.test(t)) return t;
+  if (/^~?\//.test(t)) return 'file://' + encodeURI(t.replace(/^~/, os.homedir())); // a POSIX path
+  // A scheme, unless it is "word: more words" (a search) or host:port.
+  if (/^[a-z][\w+.-]*:(\/\/|\S*$)/i.test(t) && !/^[\w.-]+:\d/.test(t)) return t;
   if (/^(localhost|[\w-]+(\.[\w-]+)+|\[[\d:a-f]+\])(:\d+)?(\/.*)?$/i.test(t)) {
-    return (/^(localhost|127\.|\[)/.test(t) ? 'http://' : 'https://') + t;
+    // Like Chrome, addresses and local names (a router, a dev box) are not upgraded to https.
+    return (/^(localhost|[\d.]+|\[.*\]|[\w.-]+\.local)(:\d+)?(\/|$)/i.test(t) ? 'http://' : 'https://') + t;
   }
   return `https://duckduckgo.com/?q=${encodeURIComponent(t)}`;
 }
 
-module.exports = { cellWidth, textWidth, safeText, fit, decodePng, kittyImage, kittyDelete, sixel, blocks, textCells, TEXT_STYLES, keyInfo, parseInput, pickMode, findChrome, toUrl };
+// Where a finished download goes: its own name in dir, or "name (1).ext" when that is taken,
+// so a page can never overwrite a file already there. The name is the page's: no folders in it.
+function freeName(dir, name) {
+  let safe = path.basename(safeText(name).replace(/[\\/:]/g, '_')).trim();
+  if (!safe || /^\.+$/.test(safe)) safe = 'download';
+  const ext = path.extname(safe), stem = safe.slice(0, safe.length - ext.length);
+  for (let i = 0; ; i++) {
+    const p = path.join(dir, i ? `${stem} (${i})${ext}` : safe);
+    if (!fs.existsSync(p)) return p;
+  }
+}
+
+module.exports = { freeName, colorOf, cellWidth, textWidth, safeText, fit, decodePng, kittyImage, kittyDelete, sixel, blocks, textCells, TEXT_STYLES, keyInfo, parseInput, pickMode, findChrome, toUrl };
