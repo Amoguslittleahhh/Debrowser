@@ -6108,16 +6108,20 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
             danger: true,
             cancelId: 0,
             title: 'Open outside the private window?',
-            message: `${path.basename(file)} would open in another program.`,
-            detail: 'That program is not part of the private window. If it goes online – to fetch a template, an ' +
-              'image or a font, or to check for updates – it does so directly, without Tor, and whoever it ' +
-              'reaches sees your real address. Opening the file can be enough.'
+            message: runsAsProgram(file)
+              ? `${path.basename(file)} is a program.`
+              : `${path.basename(file)} would open in another program.`,
+            detail: (runsAsProgram(file)
+              ? 'Opening it runs it, and it can do anything you can on this computer. Only open it if you trust where it came from. It is not part of the private window either. '
+              : 'That program is not part of the private window. ') +
+              'If it goes online – to fetch a template, an image or a font, or to check for updates – it does so ' +
+              'directly, without Tor, and whoever it reaches sees your real address. Opening the file can be enough.'
           });
           if (response === 1) electronShell.showItemInFolder(file);
           if (response !== 2) return { ok: false, reason: 'not opened' };
         }
         // A program is asked about first, as every browser asks: it can do
-        // anything the user can.
+        // anything the user can. (A private window said so in its own dialog.)
         if (!INCOGNITO && runsAsProgram(file)) {
           const { response } = await ask(shell, {
             buttons: ['Cancel', 'Open'],
