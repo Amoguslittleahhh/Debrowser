@@ -466,7 +466,8 @@ ipcRenderer.on('debrowser:capture', (_event, requestId) => {
  * Not Element.setHTML: with a config that keeps pictures, Chromium 156 still
  * ran an <img onerror> it had removed when called from this preload.
  */
-const SCRIPTING = 'script,iframe,frame,frameset,object,embed,base,meta,link,style,template,noscript,portal';
+const SCRIPTING = 'script,iframe,frame,frameset,object,embed,base,meta,link,style,template,noscript,portal,animate,set,animateMotion,animateTransform';
+// (SVG animation can set an href to javascript: from a values list, past the value check below.)
 function cleanMarkup(html) {
   const doc = new window.DOMParser().parseFromString(`<body>${String(html)}`, 'text/html');
   for (const n of doc.body.querySelectorAll(SCRIPTING)) n.remove();

@@ -1188,7 +1188,8 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       d.id = 'draft'; d.contentEditable = 'true'; document.body.append(d); return location.origin + location.pathname; })()`).catch(() => null);
     tab.sendToPage('debrowser:restore-state', { page, fields: [{ path: '#draft', kind: 'html',
       value: '<b>kept</b><img src="/none.png" onerror="window.__restoredRan = true">' +
-        '<a href=" java\tscript:window.__restoredRan = true">link</a><iframe srcdoc="<script>parent.__restoredRan = true</script>"></iframe>' }] });
+        '<a href=" java\tscript:window.__restoredRan = true">link</a><iframe srcdoc="<script>parent.__restoredRan = true</script>"></iframe>' +
+        '<svg><a><animate attributeName="href" values="#;javascript:window.__restoredRan = true"/><text>x</text></a></svg>' }] });
     await sleep(500);
     const after = await tab.wc.executeJavaScript(
       `({ html: document.getElementById('draft').innerHTML, ran: window.__restoredRan === true })`).catch(() => null);
