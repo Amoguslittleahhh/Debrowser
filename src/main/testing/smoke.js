@@ -1187,12 +1187,13 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     const page = await tab.wc.executeJavaScript(`(() => { const d = document.createElement('div');
       d.id = 'draft'; d.contentEditable = 'true'; document.body.append(d); return location.origin + location.pathname; })()`).catch(() => null);
     tab.sendToPage('debrowser:restore-state', { page, fields: [{ path: '#draft', kind: 'html',
-      value: '<b>kept</b><img src="/none.png" onerror="window.__restoredRan = true">' }] });
+      value: '<b>kept</b><img src="/none.png" onerror="window.__restoredRan = true">' +
+        '<a href=" java\tscript:window.__restoredRan = true">link</a><iframe srcdoc="<script>parent.__restoredRan = true</script>"></iframe>' }] });
     await sleep(500);
     const after = await tab.wc.executeJavaScript(
       `({ html: document.getElementById('draft').innerHTML, ran: window.__restoredRan === true })`).catch(() => null);
     check('a restored rich-text draft keeps its formatting and runs no script',
-      after && !after.ran && after.html.includes('<b>kept</b>') && !/onerror/i.test(after.html), JSON.stringify(after));
+      after && !after.ran && after.html.includes('<b>kept</b>') && after.html.includes('<img') && !/onerror|javascript|iframe/i.test(after.html), JSON.stringify(after));
     tabs.close(tab.id);
     if (wasActive && tabs.all().includes(wasActive)) await tabs.activate(wasActive.id);
   }
