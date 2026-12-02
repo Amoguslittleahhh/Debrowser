@@ -1486,7 +1486,7 @@ function main() {
         const elsewhere = /^https?:/i.test(String(site || '')) && !/^https:\/\/accounts\.google\.com\//i.test(site);
         if (elsewhere) {
           runCommand.toast('Google doesn’t allow sign-in from Debrowser yet. Use another way to sign in, or open this site in your usual browser',
-            'Open in usual browser', () => electronShell.openExternal(site).catch(() => {}));
+            'Open in usual browser', () => openInOtherBrowser(site, log));
         } else {
           runCommand.toast('Google doesn’t allow sign-in from Debrowser yet. Your usual browser can sign in to Google');
         }

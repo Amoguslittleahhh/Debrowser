@@ -188,7 +188,9 @@ class ExtensionRules {
 
   save() {
     try {
-      fs.writeFileSync(this.file, JSON.stringify({ enabled: [...this.enabled], disabledRules: this.disabledRules, dynamic: this.dynamic }));
+      // tmp-and-rename: half a file reads back as no dynamic rules at all.
+      fs.writeFileSync(`${this.file}.tmp`, JSON.stringify({ enabled: [...this.enabled], disabledRules: this.disabledRules, dynamic: this.dynamic }));
+      fs.renameSync(`${this.file}.tmp`, this.file);
     } catch { /* read-only: kept for this run */ }
   }
 

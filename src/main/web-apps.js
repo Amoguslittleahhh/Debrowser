@@ -100,7 +100,11 @@ class WebApps {
 
   save() {
     if (!this.dir) return;
-    fs.writeFileSync(path.join(this.dir, FILE), JSON.stringify(this.apps, null, 2));
+    // tmp-and-rename: a crash mid-write must not leave half a file, which
+    // reads back as no apps at all.
+    const file = path.join(this.dir, FILE);
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(this.apps, null, 2));
+    fs.renameSync(`${file}.tmp`, file);
   }
 
   list() { return this.apps.map((a) => ({ ...a })); }
