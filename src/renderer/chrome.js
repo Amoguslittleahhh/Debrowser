@@ -1766,6 +1766,9 @@ function addressText(url) {
   // trailing slash - as Chrome, Safari and Arc do; the padlock already says
   // https. Focused, it is the whole address again, so what you copy or edit
   // is exact. Plain http keeps its scheme: that one is a warning.
+  // No "user:pass@" at rest either, as Chrome does: "https://bank.example@evil.example/"
+  // would otherwise read as the bank, Calm's host-only form most of all.
+  if (!urlFocused && /^https?:\/\//i.test(url || '')) url = url.replace(/^(https?:\/\/)[^/?#]*@/i, '$1');
   if (!urlFocused && /^https:\/\/[^/]/.test(url || '')) {
     const rest = url.slice(8);
     // Calm says only where you are, as Safari and Arc do; the path is a click away.
@@ -1990,7 +1993,11 @@ el.url.addEventListener('focus', () => {
 async function showTopSites() {
   const ask = ++asked;
   const value = el.url.value;
+  // The main process draws the list when it answers, so a blur or Escape
+  // before then must still send the hide (closeList).
+  pendingAsk = true;
   const res = await api.request('suggest', { text: '', top: true, anchor: anchor() });
+  if (ask === asked) pendingAsk = false;
   // Only while the bar is still focused and untouched: typing has its own list.
   if (ask !== asked || !urlFocused || el.url.value !== value || !res) return;
   typed = value;

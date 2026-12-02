@@ -6765,7 +6765,13 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
   {
     const render = require('../../terminal/render');
     const { parse } = require('../../terminal/input');
-    const { addressFor, monoCss, tabStrip } = require('../../terminal');
+    const { addressFor, freeName, monoCss, tabStrip } = require('../../terminal');
+    // A download beside a file of the same name is numbered, never written over it.
+    const dlDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'debrowser-term-'));
+    fs.writeFileSync(path.join(dlDir, 'a.txt'), 'kept');
+    fs.writeFileSync(path.join(dlDir, 'a (1).txt'), 'kept');
+    const numbered = [freeName(dlDir, 'a.txt'), freeName(dlDir, 'b')].map((f) => path.basename(f)).join();
+    fs.rmSync(dlDir, { recursive: true, force: true });
     // 16 x 32 pixels, BGRA: red over blue on the left, all white on the right.
     const bmp = Buffer.alloc(16 * 32 * 4);
     for (let y = 0; y < 32; y++) {
@@ -6797,6 +6803,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
         render.colorMode({ TERM: 'xterm-256color' }) === '256' && render.colorMode({ TERM: 'linux', DEBROWSER_TERMINAL_COLORS: '256' }) === '256' &&
         render.to256([255, 0, 0]) === 196 && render.to256([128, 128, 128]) === 244 &&
         kinds.join(' ') === 'ab down:left@6,3 up:left@6,3 wheel:down@1,1 M-Left C-Right C-l Backspace PageUp' && events.rest === '\x1b[' &&
+        numbered === 'a (2).txt,b' &&
         addressFor('example.com/a') === 'https://example.com/a' && addressFor('http://x.test') === 'http://x.test' &&
         addressFor('localhost:8080') === 'https://localhost:8080' && addressFor('two words') === 'https://duckduckgo.com/?q=two%20words' &&
         addressFor('  ') === null && /font-size: 13\.333px !important/.test(monoCss(0.6)) &&
