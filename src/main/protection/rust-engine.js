@@ -26,8 +26,13 @@ function load() {
   return native;
 }
 
-/** Whether this build has the module, without loading it (Settings asks on every broadcast). */
-const present = () => candidates().length > 0;
+/**
+ * Whether this build has the module, without loading it. Looked up once:
+ * Settings asks on every state broadcast, and the file does not come or go
+ * while the browser runs.
+ */
+let found;
+const present = () => (found ??= candidates().length > 0);
 
 /**
  * The cache file for a Rust build holds both engines: "DBR1", the Ghostery
