@@ -10,12 +10,14 @@
 
 A web browser built around one idea: **a tab should hold the least memory and
 CPU it can get away with, and you should never be able to tell.** Built on
-Chromium (through Electron), so real websites work.
+Chromium 156 (through Electron 45), so real websites work. The current release
+is **2.6.3**; see [what's new](CHANGELOG.md).
 
 - **Tabs that cost almost nothing in the background:** they sleep when you
   leave them, on a schedule you choose, and wake as you come back.
 - **A task manager and memory meter** that show what each tab really costs.
-- **Ads, trackers and dangerous sites blocked** by the browser itself.
+- **Ads, trackers, fingerprinting scripts and dangerous sites blocked** by the
+  browser itself, with third-party cookies kept off other sites.
 - **Private windows through Tor**, with nothing kept after they close.
 - **Chrome and Firefox extensions**, beside the address bar, each with its own
   page of settings as in Chrome, and a developer mode.
@@ -24,12 +26,40 @@ Chromium (through Electron), so real websites work.
 - **Sync between your computers** through a folder you already sync, encrypted
   with a passphrase you choose.
 - **Passwords, passkeys, addresses and cards**, filled only when you choose.
+- **Search suggestions as you type** from your search engine, never sent from
+  private windows, and sign-in pop-ups (Google, Microsoft, Apple) in a window of
+  their own, as in Chrome.
 - **Translate a page or a selection**, and **dark versions of light websites**.
-- **Import from other browsers**, Safari included on macOS.
+- **Import from other browsers**, Safari included on macOS, and bring your
+  open tabs over from Zen, Firefox or Floorp.
 - **Spaces, split view, reader view and a command bar (Ctrl+K).**
 - **Battery mode** that puts background tabs in your system's efficiency mode.
-- **Four designs** (Ledger, Paper, Grid and Legacy), light and dark, with
-  Release Notes laid out to match after every update.
+- **Five designs** (Ledger, Paper, Grid, Legacy and the quieter Calm), light
+  and dark, with Release Notes laid out to match after every update.
+
+## This branch: research-build
+
+This is the branch where new work is tried before it reaches
+[`claude/master-build`](https://github.com/Amoguslittleahhh/Debrowser/tree/claude/master-build)
+and a release. It has everything master has, plus the following, which are
+**not ready** and may change or go:
+
+- **Faster ad blocking, in Rust (Labs, not ready).** Settings → Labs → Faster
+  ad blocking checks each request with Brave's adblock-rust instead of
+  Ghostery's engine. The engine (`native/adblock`) is not built by the release
+  workflow yet, so downloaded builds say they were built without it. To try it
+  from source: `npm run build:adblock` (needs Rust), then turn the setting on.
+- **Tab groups (Labs, beta).** Settings → Labs → Tab groups: right-click a tab
+  to start a group; a folded group goes to sleep. Also in releases, still off by
+  default.
+- **A small window for links from other apps (Labs, beta).** Links opened from
+  other apps open in a small window instead of a tab. Also in releases, still
+  off by default.
+- **Memory experiments** (`experiments/`) and a Windows layout probe
+  (`tools/band-probe.mjs`): measuring tools, never shipped in the app.
+
+Beta releases, when there are any, are offered only to the Beta update channel
+(Settings → Updates).
 
 ## Download
 
@@ -93,5 +123,5 @@ Needs Node 22.13 or later, on Windows, macOS or Linux.
 - [What's new](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) ·
   [Contributing](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) · [Roadmap](docs/ROADMAP.md)
 - Open source under the [MIT licence](LICENSE). Bundled components (Chromium,
-  Electron, Tor, Readability, the Ghostery engine and the filter lists) keep
-  their own licences.
+  Electron, Tor, Readability, the Ghostery engine, the filter lists and the
+  IBM Plex Sans typeface) keep their own licences.
