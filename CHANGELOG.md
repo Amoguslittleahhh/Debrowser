@@ -39,6 +39,8 @@ Search suggestions now come from your search engine as you type, in the address 
 
 ### Fixed
 
+- **"Open in usual browser" opens your other browser.** When Debrowser was your default browser, the button on Google's sign-in notice handed the page straight back to Debrowser. It now opens Edge on Windows or Safari on macOS, as the button for protected video does.
+- **Installed web apps and extensions' blocking rules survive a crash while saving.** A crash or power cut at the wrong moment could leave the list of installed web apps, or an extension's own blocking rules, empty.
 - **Pages no longer hammer blocked requests.** CNN asked for one blocked ad file 15,000 times in 40 seconds, using CPU the whole time. A blocked address asked for again and again now gets a slower answer each time, and the blocked count counts it once.
 - **The toolbar and tabs show again in installed copies.** Since 2.6.0, an installed Debrowser on Windows, macOS or Linux opened with no address bar, toolbar or tabs, only the page under an empty bar, and menus, notices and the setup window were blank too. A security setting added in 2.6.0, which keeps a web page saved to your computer from reading your other files, also stopped Debrowser reading its own toolbar from inside the app. Debrowser now loads its own parts a different way, and that setting stays on.
 - **The toolbar and tabs no longer disappear for good.** If the process drawing the address bar, toolbar and tabs stopped, for example when Windows ran short of memory, the window was left with the page under an empty bar and no way to change tabs, type an address or open the menu until Debrowser was restarted. They are now drawn again within a moment.
@@ -61,6 +63,8 @@ Search suggestions now come from your search engine as you type, in the address 
 
 ### Security
 
+- **The address bar no longer shows a user name as if it were the site.** An address such as https://yourbank.example@other.example/ now reads other.example until you click into it, as in Chrome, so it cannot pose as your bank.
+- **Linux: pages in the terminal browser get no permissions.** In `debrowser --terminal`, a page could use the camera, microphone, location and notifications without being asked, because there was no one to ask. It now gets none of them. Downloads there no longer replace a file of the same name, and a page can no longer open a file from your computer in a new tab.
 - **"Go back" is the main button on the plain-HTTP warning.** The safe choice is now the filled button and continuing is the quieter one, as on the dangerous-site page.
 - **Security fixes from Chromium, and Tor 16.** Debrowser now runs on Electron 45.2.1 (Chromium 156, was Electron 44.5.1 with Chromium 152), which brings the Chromium security fixes released since and stops trusting the compromised eMudhra certificates, so a site using one is no longer shown as secure. Private windows with Tor now use Tor 16.0.1. The ad blocker, the updater and the tools that build Debrowser are updated too, and the weekly check for a newer Tor ignores Android-only releases, which have no desktop download.
 - **Sign-in windows keep to the browser's rules.** A sign-in pop-up could open further windows that showed no address at all, and could be sent to one of Debrowser's own pages. Every window a sign-in opens now shows where it is, and none can reach the browser's pages.

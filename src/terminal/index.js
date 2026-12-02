@@ -29,6 +29,25 @@ const { parse } = require('./input');
 const { CELL_W, CELL_H } = render;
 const HELP_KEYS = 'Ctrl+T tab · Ctrl+W close · Ctrl+L address · Ctrl+F find · Ctrl+Q quit';
 
+/** What a page may have without asking: there is no one to ask. */
+const PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen']);
+
+/**
+ * `name` in `dir`, or "name (1).ext" and so on when that is taken: a download
+ * never replaces a file already there. The name is claimed (an empty file,
+ * `wx`) as it is chosen, so two downloads of one name never share it.
+ */
+function freeName(dir, name) {
+  const fs = require('fs');
+  const ext = path.extname(name);
+  const stem = name.slice(0, name.length - ext.length);
+  for (let i = 0; i < 1000; i++) {
+    const file = path.join(dir, i ? `${stem} (${i})${ext}` : name);
+    try { fs.closeSync(fs.openSync(file, 'wx')); return file; } catch (err) { if (err.code !== 'EEXIST') return file; }
+  }
+  return path.join(dir, `${stem}-${Date.now()}${ext}`);
+}
+
 /** What an address bar entry means: an address, or a search. */
 function addressFor(input) {
   const text = String(input || '').trim();
@@ -208,7 +227,12 @@ class Tab {
       if (browser.finding && this.front) { browser.finding.result = result; browser.drawBars(); browser.drawPage(); }
     });
     // A link that would open a window opens a tab beside this one.
-    wc.setWindowOpenHandler(({ url: to }) => { browser.openTab(to, browser.tabs.indexOf(this) + 1); return { action: 'deny' }; });
+    // Web addresses only: the tab is loaded from here, which a page could
+    // otherwise use to open file: or other local addresses it may not visit.
+    wc.setWindowOpenHandler(({ url: to }) => {
+      if (/^https?:/i.test(to)) browser.openTab(to, browser.tabs.indexOf(this) + 1);
+      return { action: 'deny' };
+    });
     wc.loadURL(url).catch(() => {});
   }
 
@@ -273,9 +297,15 @@ class TerminalBrowser {
     this.input.resume();
     this.input.on('data', (chunk) => this.onInput(chunk));
     this.out.on('resize', () => this.resize());
+    // No one to ask in a terminal, so no page gets the camera, the
+    // microphone, the location or anything else: with no handler at all,
+    // Electron grants every request.
+    const allowed = (permission) => PERMISSIONS.has(permission);
+    session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback(allowed(permission)));
+    session.defaultSession.setPermissionCheckHandler((wc, permission) => allowed(permission));
     // Files go to the Downloads folder, and the status line says so.
     session.defaultSession.on('will-download', (event, item) => {
-      const file = path.join(app.getPath('downloads'), item.getFilename());
+      const file = freeName(app.getPath('downloads'), item.getFilename());
       item.setSavePath(file);
       this.notice = `Downloading ${item.getFilename()}…`;
       this.drawBars();
@@ -579,4 +609,4 @@ function run(argv = process.argv) {
   app.whenReady().then(() => browser.start(), bail);
 }
 
-module.exports = { run, addressFor, monoCss, tabStrip, TerminalBrowser, COLLECT_TEXT };
+module.exports = { run, addressFor, freeName, monoCss, tabStrip, TerminalBrowser, COLLECT_TEXT };

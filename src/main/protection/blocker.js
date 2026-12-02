@@ -81,6 +81,8 @@ class ContentBlocker {
     this.perPage = new Map();
     /** Blocked addresses per page, with how many times each was asked for. */
     this.seen = new Map();
+    /** Pages whose closing already clears both maps: one listener each, not one per navigation. */
+    this.watched = new WeakSet();
     this.onBlocked = () => {};
   }
 
@@ -277,9 +279,11 @@ class ContentBlocker {
       if (out && (out.cancel || out.redirectURL)) {
         const id = details.webContentsId;
         let seen = id && this.seen.get(id);
-        if (id && !seen) {
-          this.seen.set(id, seen = new Map());
-          details.webContents?.once('destroyed', () => { this.seen.delete(id); this.perPage.delete(id); });
+        if (id && !seen) this.seen.set(id, seen = new Map());
+        const wc = details.webContents;
+        if (id && wc && !this.watched.has(wc)) {
+          this.watched.add(wc);
+          wc.once('destroyed', () => { this.seen.delete(id); this.perPage.delete(id); });
         }
         const times = seen ? (seen.get(details.url) || 0) + 1 : 1;
         if (seen && seen.size < 5000) seen.set(details.url, times);
