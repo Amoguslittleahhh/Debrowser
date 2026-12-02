@@ -225,15 +225,14 @@ jobs:
       # resources/adblock. Every runner has rustup; macOS builds both
       # architectures, as for Tor. A build without it still works: the Labs
       # setting says so and Ghostery blocks on its own.
+      # The runner's default shell, not bash: on Windows, Git Bash puts its own
+      # `link` ahead of MSVC's link.exe, and Rust's linking then fails.
       - name: Build the Rust ad-blocking engine
-        shell: bash
-        run: |
-          if [ "${{ matrix.os }}" = "macos-latest" ]; then
-            node tools/build-adblock.js --arch=x64
-            node tools/build-adblock.js --arch=arm64
-          else
-            node tools/build-adblock.js
-          fi
+        run: node tools/build-adblock.js
+
+      - name: Build the Rust ad-blocking engine (macOS, Intel)
+        if: matrix.os == 'macos-latest'
+        run: node tools/build-adblock.js --arch=x64
 
       # Cheap, and it catches the one class of fault this project has shipped
       # twice: a name used in a scope that does not have it. Under 'use strict'
