@@ -10,7 +10,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
-- **Signing in with any provider works in its pop-up.** When you open a sign-in pop-up yourself (Okta, a school or work account, any provider), that provider keeps its cookies on the site you came from until Debrowser restarts, much as in Firefox. Before, only Google, Apple, Microsoft and Facebook could.
+- **Signing in with any provider works in its pop-up.** When you open a sign-in pop-up yourself and use it (Okta, a school or work account, any provider), that provider keeps its cookies on the site you came from until Debrowser restarts, much as in Firefox. A pop-up you never click or type in, such as an ad that opens when you click anywhere on a page, gets nothing. Before, only Google, Apple, Microsoft and Facebook could.
 - **Known fingerprinting scripts and cryptominers are blocked.** The list Firefox uses by default is now part of the blocker, which adds about 200 fingerprinting domains the ad lists missed. They are blocked only on other companies' sites, not their owner's own.
 - **A calmer, more finished look.** The interface uses IBM Plex Sans, has fewer lines and boxes, quieter buttons, a subtler mark on the open tab, and one shared focus ring.
 - **Calm with tabs across the top is one frame.** The tabs and the toolbar share one tinted surface, the page sits inside it as a rounded card, the open tab is a raised chip, and a soft wash of your accent colour lights the top-left corner.
@@ -31,6 +31,8 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **"Go back" is the main button on the plain-HTTP warning.** The safe choice is now the filled button and continuing is the quieter one, as on the dangerous-site page.
 - **A sleeping tab's restored text can no longer run script.** When a tab wakes, text you had typed into a rich editor on it is put back with scripts and event handlers removed, keeping its formatting, links and pictures, instead of being inserted as raw markup.
 - **The address bar no longer shows a user name as if it were the site.** An address such as https://yourbank.example@other.example/ now reads other.example until you click into it, as in Chrome, so it cannot pose as your bank.
+- **An extension's blocking rule can no longer freeze the browser.** A pattern in an extension's request rules that could take near-forever to check against an address now matches nothing, as Chrome refuses such patterns outright.
+- **A private window says when a file is a program.** Opening a downloaded program from a private window now says it is a program and can do anything you can, as a normal window does, as well as that it goes online without Tor.
 - **Linux: pages in the terminal browser get no permissions.** In `debrowser --terminal`, a page could use the camera, microphone, location and notifications without being asked, because there was no one to ask. It now gets none of them. Downloads there no longer replace a file of the same name, and a page can no longer open a file from your computer in a new tab.
 
 ### In Labs

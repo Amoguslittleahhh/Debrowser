@@ -839,12 +839,28 @@ class Tab {
     // window first and saying where afterwards - waits unseen for its first
     // address, and is a Peek after all if that is not a sign-in.
     const signIns = new Set();
-    // A pop-up the user opened - a click or key in the last 3s - lets its
-    // site's cookies in on this one (third-party.js grantPopup), and so do
-    // the sites a sign-in window then goes through.
+    // A pop-up the user opened - a click or key in the last 3s - and then
+    // used - clicked or typed in - lets its site's cookies in on this one
+    // (third-party.js grantPopup), and so do the sites it then goes through.
+    // Opening alone is not enough: "click anywhere" ad scripts open pop-ups
+    // on any click, and those get closed, not used. Firefox asks the same.
     let lastInput = 0;
-    wc.on('input-event', (_e, input) => { if (/mouseDown|keyDown|gestureTap/i.test(input.type)) lastInput = Date.now(); });
+    const isUse = (input) => /mouseDown|keyDown|gestureTap/i.test(input.type);
+    wc.on('input-event', (_e, input) => { if (isUse(input)) lastInput = Date.now(); });
     const userOpened = () => Date.now() - lastInput < 3000;
+    const grantWhenUsed = (popup) => {
+      if (INCOGNITO || !popup || popup.isDestroyed()) return;
+      const page = wc.isDestroyed() ? '' : wc.getURL();
+      let used = false;
+      const grant = (to) => { if (used && /^https:/i.test(String(to || ''))) grantPopup(page, to); };
+      const onInput = (_e, input) => {
+        if (used || !isUse(input)) return;
+        used = true;
+        grant(popup.getURL());
+      };
+      popup.on('input-event', onInput);
+      popup.on('did-navigate', (_e, to) => grant(to));
+    };
     const asSignIn = (pending, url = '', byUser = false) => ({ action: 'allow', createWindow: (options) => createPopupWindow(options, {
       pending,
       opener: wc.isDestroyed() ? null : wc.getURL(),
@@ -852,10 +868,7 @@ class Tab {
         if (INCOGNITO) this.guardPrivatePopup(win, popup, url);
         signIns.add(win);
         this.signingIn = true;
-        if (byUser && !INCOGNITO) {
-          const page = wc.isDestroyed() ? '' : wc.getURL();
-          popup.on('did-navigate', (_e, to) => grantPopup(page, to));
-        }
+        if (byUser) grantWhenUsed(popup);
         win.on('closed', () => { signIns.delete(win); this.signingIn = signIns.size > 0; });
         popupRules(win, popup);
       },
@@ -863,7 +876,6 @@ class Tab {
     }) });
     wc.setWindowOpenHandler(({ url, disposition }) => {
       const byUser = disposition === 'new-window' && userOpened();
-      if (byUser && !INCOGNITO && /^https:/i.test(url)) grantPopup(wc.getURL(), url);
       if (disposition === 'new-window' && signIns.size < 3) {
         if (isPriorityPopup(url, wc.getURL())) return asSignIn(false, url, byUser);
         if (!url || url === 'about:blank') return asSignIn(true, '', byUser);
@@ -877,6 +889,7 @@ class Tab {
       // take it (a private window), a tab, as before.
       if (disposition === 'new-window' && /^https?:/i.test(url) && !INCOGNITO) {
         return { action: 'allow', createWindow: (options) => {
+          if (byUser) grantWhenUsed(options.webContents);
           const payload = { url, webContents: options.webContents, adopted: false };
           this.emit('peek', payload);
           if (!payload.adopted) setImmediate(() => { if (!options.webContents.isDestroyed()) options.webContents.close(); });
