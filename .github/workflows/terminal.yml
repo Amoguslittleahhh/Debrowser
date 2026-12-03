@@ -100,3 +100,62 @@ jobs:
           name: terminal-output-${{ matrix.os }}-${{ matrix.browser }}${{ matrix.container && '-rocky' || '' }}
           path: terminal-output.txt*
           if-no-files-found: ignore
+
+  # The npm package as a person gets it: packed, installed globally and through npx from
+  # the tarball, chrome-headless-shell fetched by the package itself, then the same test
+  # run against the installed copy.
+  packed:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    name: ${{ matrix.os }} / npm package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBROWSER_TEST_OUT: ${{ github.workspace }}/terminal-output.txt
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Pack and install
+        run: |
+          cd terminal && npm pack --pack-destination "$RUNNER_TEMP"
+          npm i -g "$RUNNER_TEMP"/debrowser-tui-*.tgz
+          echo "DEBROWSER_TEST_APP=$(npm root -g)/debrowser-tui/debrowser-tui.js" >> "$GITHUB_ENV"
+
+      - name: Start from the global command and from npx
+        run: |
+          debrowser-tui --help | grep -q 'Usage: debrowser-tui'
+          cd "$RUNNER_TEMP" && npx -y --package=./"$(ls debrowser-tui-*.tgz)" debrowser-tui --help | grep -q 'Usage: debrowser-tui'
+
+      # What the first run does when it finds no Chromium.
+      - name: Fetch chrome-headless-shell through the package
+        run: node "$(npm root -g)/debrowser-tui/get-chrome.mjs"
+
+      - name: Allow Chromium's sandbox
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Install node-pty (ConPTY on Windows)
+        if: runner.os != 'Linux'
+        run: |
+          npm i --no-save --prefix terminal node-pty@1
+          chmod +x terminal/node_modules/node-pty/prebuilds/*/spawn-helper 2>/dev/null || true
+
+      - name: Test the installed copy
+        run: node terminal/test.js
+
+      - name: Keep the terminal output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: terminal-output-${{ matrix.os }}-npm-package
+          path: terminal-output.txt*
+          if-no-files-found: ignore

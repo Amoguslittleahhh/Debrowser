@@ -20,7 +20,13 @@ const opt = (n) => (args.find((a) => a.startsWith(`--${n}=`)) || '').split('=').
 if (args.includes('--help') || args.includes('-h')) { console.log(HELP); process.exit(0); }
 if (!process.stdin.isTTY || !process.stdout.isTTY) { console.error('debrowser-tui needs a terminal.'); process.exit(2); }
 const startUrl = L.toUrl(args.find((a) => !a.startsWith('--')) || 'https://duckduckgo.com');
-const chrome = opt('chrome') || L.findChrome();
+let chrome = opt('chrome') || L.findChrome();
+if (!chrome && (() => { try { return require.resolve('@puppeteer/browsers'); } catch { return null; } })()) {
+  // Installed from npm (run from source there is no installer): fetch chrome-headless-shell once, look again.
+  require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'get-chrome.mjs')],
+    { stdio: 'inherit', env: { NODE_USE_ENV_PROXY: '1', ...process.env } }); // honour HTTPS_PROXY (Node 22.21+)
+  chrome = L.findChrome();
+}
 if (!chrome) {
   console.error('No Chromium found. Install one with:\n  npx @puppeteer/browsers install chrome-headless-shell@stable\nor set DEBROWSER_CHROME to its path.');
   process.exit(2);

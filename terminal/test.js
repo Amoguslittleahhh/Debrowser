@@ -151,7 +151,7 @@ fs.writeFileSync(page2, '<body style="background:#c02050"><script>sessionStorage
   + 'addEventListener("keydown", (e) => { document.title = "k:" + e.key; });</script></body>');
 fs.writeFileSync(path.join(dir, 'hello.zip'), 'not really a zip');
 const saveTo = path.join(dir, 'downloads');
-const app = path.join(__dirname, 'debrowser-tui.js');
+const app = process.env.DEBROWSER_TEST_APP || path.join(__dirname, 'debrowser-tui.js'); // an installed copy, when set
 
 // A local server for sign-ins: a site page behind Basic auth, and a proxy that wants its own.
 const basic = (h, user, pass) => h === 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');

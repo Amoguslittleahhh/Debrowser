@@ -31,16 +31,24 @@ Row 1 is the tabs, row 2 the address bar, the last row the status line.
 debrowser --terminal example.com
 ```
 
-**Standalone, without the Debrowser app.** There is no package or release for it yet: it runs from this branch. Install [Node 22](https://nodejs.org) or newer, then:
+**Standalone, without the Debrowser app**, as one npm package on Windows, macOS and Linux. Install [Node 22.12](https://nodejs.org) or newer. Once it is on the npm registry:
+
+```sh
+npx debrowser-tui wikipedia.org        # run without installing
+npm i -g debrowser-tui                 # or install the debrowser-tui command
+```
+
+It is not published yet, so for now build the package from this branch and install that:
 
 ```sh
 git clone --depth 1 -b claude/headless-debrowser https://github.com/Amoguslittleahhh/Debrowser
-cd Debrowser
-npx @puppeteer/browsers install chrome-headless-shell@stable --path ~/.cache/puppeteer   # once
-node terminal/debrowser-tui.js wikipedia.org
+cd Debrowser/terminal
+npm pack                               # makes debrowser-tui-0.1.0.tgz
+npm i -g ./debrowser-tui-0.1.0.tgz
+debrowser-tui wikipedia.org
 ```
 
-On Windows it runs natively (no WSL) from cmd, Windows PowerShell or PowerShell 7; use `$HOME\.cache\puppeteer` for the path and `node terminal\debrowser-tui.js`. Nothing needs `npm install`: only the `terminal/` folder is used.
+On the first run with no Chromium found, the package downloads `chrome-headless-shell` (stable, about 100 MB) into `~/.cache/puppeteer` once; it uses `HTTPS_PROXY` when set (Node 22.21 or newer). It runs natively on Windows (no WSL) from cmd, Windows PowerShell or PowerShell 7. Running straight from the clone also works with no `npm install` (`node terminal/debrowser-tui.js`), but then nothing is downloaded for you: `npx @puppeteer/browsers install chrome-headless-shell@stable --path ~/.cache/puppeteer` once.
 
 It finds `chrome-headless-shell` in the Puppeteer or Playwright caches, then `chromium` or `google-chrome` on the PATH, then an installed Chrome or Edge (Windows) or Chrome, Chromium or Edge in `/Applications` (macOS). `DEBROWSER_CHROME=path` picks one. `chrome-headless-shell` is the lightest: a full Chrome or Edge works, but costs a little more CPU on animated pages because it renders on its own. With no address it opens DuckDuckGo.
 
@@ -115,7 +123,7 @@ Carbonyl (0.0.3, Chrome 111, unmaintained since 2023) is the closest existing te
 
 - The sign-in prompt shows the server's realm text, which a server could word to look like another site. The origin is shown first, so the risk is small.
 - Terminals without SGR mouse mode (1006) type stray characters into the page on a click. Almost every current terminal has it.
-- CI installs `@puppeteer/browsers` and `node-pty@1` unpinned.
+- CI installs `@puppeteer/browsers` and `node-pty@1` unpinned. Its npm package job packs the folder, installs it globally and through npx on all three systems, lets the package fetch chrome-headless-shell, and runs the test against the installed copy (`DEBROWSER_TEST_APP`).
 - Client hints say HeadlessChrome while the user agent says Chrome (same engine and version; some sites refuse "headless" visitors).
 
 Debugging: `DEBROWSER_TUI_LOG=file` logs the DevTools traffic, with typed text and passwords left out.
