@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **No coloured outline round pages.** With Calm, tabs across the top and a see-through tab bar, the window's Mica or Acrylic showed as a thin outline round every page. The page now sits flush under the toolbar, so the glass stays on the tab and address bars.
+
 ## 2.7.0
 
 Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm drawn as one frame round the page, tidier addresses, and sleeping tabs and dark logos that stay readable. It also blocks known fingerprinting scripts and cryptominers, lets sign-in pop-ups from any provider work, and closes several security gaps.
