@@ -59,7 +59,7 @@ curl -fsSL https://amoguslittleahhh.github.io/Debrowser/install.sh | sh
 
 It installs the right package for your system (on Arch, a `debrowser-bin` package built with makepkg), checks it against the release first, and updates it when run again.
 
-**With no desktop at all** - over SSH, on a server, on the console - `debrowser --terminal` opens it inside the terminal: pages drawn in coloured blocks with their words as real text, in tabs, with find on the page, the keyboard and the mouse working as on a screen. See [Debrowser in a terminal](#debrowser-in-a-terminal) below.
+**In a terminal** - on Linux, macOS and Windows, and on Linux even over SSH or with no desktop at all - `debrowser --terminal` opens it inside the terminal: pages drawn in coloured blocks with their words as real text, in tabs, with find on the page, the keyboard and the mouse working as on a screen. See [Debrowser in a terminal](#debrowser-in-a-terminal) below.
 
 The release's other files are for updates and package managers.
 
@@ -67,7 +67,7 @@ The release's other files are for updates and package managers.
 
 Debrowser can also run inside a terminal, on a real, current Chromium, so sites, scripts and sign-ins work as on a desktop.
 
-- **Built in:** on Linux, `debrowser --terminal example.com` opens the installed app in the terminal you are in, over SSH or with no desktop at all. Pages are drawn in coloured half blocks with their words as real text, with tabs, find on the page, and the keyboard and mouse working as on a screen. See [In a terminal](docs/GUIDE.md#in-a-terminal).
+- **Built in:** `debrowser --terminal example.com` opens the installed app in the terminal you are in, on Linux, macOS and Windows (on Linux also over SSH or with no desktop at all). Pages are drawn in coloured half blocks with their words as real text, with tabs, find on the page, and the keyboard and mouse working as on a screen. See [In a terminal](docs/GUIDE.md#in-a-terminal).
 - **Standalone:** `debrowser-tui` needs only Node 22 and a Chromium, no Debrowser app, and runs on Windows (natively, through ConPTY), macOS and Linux. It draws real pixels in kitty, WezTerm, Ghostty and Windows Terminal 1.22+, and blocks elsewhere. It is not released yet and lives on the `claude/headless-debrowser` branch.
 
 How both work, installing the standalone one, keys, supported terminals, limits, test coverage and performance (including low-end machines): **[the full terminal guide](https://github.com/Amoguslittleahhh/Debrowser/blob/claude/headless-debrowser/terminal/README.md)**.
