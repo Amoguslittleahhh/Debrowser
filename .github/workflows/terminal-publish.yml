@@ -1,0 +1,45 @@
+# Publishes terminal/ to npm as terminal-debrowser whenever its package.json carries a
+# version not on the registry yet: bump "version" there to release. Signs in with npm
+# Trusted Publishing (OIDC) once it is set up for this file on npmjs.com; until then the
+# NPM_TOKEN secret is used.
+
+name: Terminal browser npm package
+
+on:
+  push:
+    branches: [claude/headless-debrowser]
+    paths: [terminal/package.json, .github/workflows/terminal-publish.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # Trusted Publishing and provenance
+
+concurrency:
+  group: terminal-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terminal
+    steps:
+      - uses: actions/checkout@v7
+
+      # npm 11.5.1 or newer is needed for Trusted Publishing; Node 24 ships it.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Publish when the version is new
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if npm view "terminal-debrowser@$v" version >/dev/null 2>&1; then
+            echo "terminal-debrowser@$v is already on npm; nothing to do."; exit 0
+          fi
+          npm publish --provenance --access public
