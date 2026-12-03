@@ -123,6 +123,14 @@ async function sweepThumbnails() {
 let lightVideo = false;
 function setLightVideo(on) { lightVideo = on === true; }
 
+/**
+ * The look our own pages paint their first frame in (window.js, preloadArgs).
+ * Without it a new tab page came up for a frame or two in the stylesheet's
+ * default palette - a white flash beside a dark strip on every new tab.
+ */
+let firstPaintArgs = () => [];
+function setFirstPaintArgs(fn) { firstPaintArgs = fn; }
+
 function createTabView({ session, url }) {
   const view = new WebContentsView({
     webPreferences: {
@@ -153,7 +161,8 @@ function createTabView({ session, url }) {
       plugins: true,
       // Tells the page preload it is in a private window: see the end of
       // probe-preload.js, where dropped and pasted files are cleaned.
-      additionalArguments: INCOGNITO ? ['--debrowser-private'] : lightVideo ? ['--debrowser-light-video'] : []
+      additionalArguments: [...(pages.isInternal(url) ? firstPaintArgs() : []),
+        ...(INCOGNITO ? ['--debrowser-private'] : lightVideo ? ['--debrowser-light-video'] : [])]
       // No `zoomFactor` here: Chromium records it against the site the page
       // loads, so a default applied this way pinned every site. The zoom is
       // set per document instead, by the tab - see zoom.js.
@@ -1391,4 +1400,4 @@ let takeSiteSpare = null;
 function setSiteSpare(take) { takeSiteSpare = take; }
 
 module.exports = {
-  createTabView, setSiteSpare, Tab, sweepThumbnails, sweepThumbnailsSync, thumbnailDir, setLightVideo };
+  createTabView, setSiteSpare, Tab, sweepThumbnails, sweepThumbnailsSync, thumbnailDir, setLightVideo, setFirstPaintArgs };

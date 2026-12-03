@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+### Improved
+
+- **Tabs down the side move smoothly in Calm.** With tabs down the side, Calm's tabs now fold in and out and slide into place, and the tucked-away tab panel slides in, instead of popping. Tabs across the top stay still, and Reduce motion still turns it all off.
+
 ### Fixed
 
+- **No white flash when opening a tab.** A new tab showed a plain white page for a moment before taking on your theme, which flashed beside a dark tab bar. It now opens in your theme from the first frame.
 - **No coloured outline round pages.** With Calm, tabs across the top and a see-through tab bar, the window's Mica or Acrylic showed as a thin outline round every page. The page now sits flush under the toolbar, so the glass stays on the tab and address bars.
 
 ## 2.7.0
