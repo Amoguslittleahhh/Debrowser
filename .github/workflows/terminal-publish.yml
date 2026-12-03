@@ -1,7 +1,6 @@
 # Publishes terminal/ to npm as terminal-debrowser whenever its package.json carries a
 # version not on the registry yet: bump "version" there to release. Signs in with npm
-# Trusted Publishing (OIDC) once it is set up for this file on npmjs.com; until then the
-# NPM_TOKEN secret is used.
+# Trusted Publishing (OIDC), set up for this file on npmjs.com: no token.
 
 name: Terminal browser npm package
 
@@ -35,8 +34,6 @@ jobs:
           registry-url: https://registry.npmjs.org
 
       - name: Publish when the version is new
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           v=$(node -p "require('./package.json').version")
           if npm view "terminal-debrowser@$v" version >/dev/null 2>&1; then

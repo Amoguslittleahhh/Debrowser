@@ -43,8 +43,8 @@ It is not published yet, so for now build the package from this branch and insta
 ```sh
 git clone --depth 1 -b claude/headless-debrowser https://github.com/Amoguslittleahhh/Debrowser
 cd Debrowser/terminal
-npm pack                               # makes terminal-debrowser-0.1.0.tgz
-npm i -g ./terminal-debrowser-0.1.0.tgz
+npm pack                               # makes terminal-debrowser-0.1.1.tgz
+npm i -g ./terminal-debrowser-0.1.1.tgz
 terminal-debrowser wikipedia.org
 ```
 
