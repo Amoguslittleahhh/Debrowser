@@ -605,7 +605,8 @@ function terminalStreams() {
       return true;
     };
     return { input, out };
-  } catch {
+  } catch (err) {
+    terminalStreams.why = err && err.message;
     return null;   // started from Explorer: no console at all
   }
 }
@@ -614,7 +615,7 @@ function terminalStreams() {
 function run(argv = process.argv) {
   const streams = terminalStreams();
   if (!streams) {
-    try { process.stdout.write('debrowser --terminal needs a terminal to draw in.\n'); } catch { /* none to say it in */ }
+    try { process.stdout.write(`debrowser --terminal needs a terminal to draw in.${terminalStreams.why ? ` (${terminalStreams.why})` : ''}\n`); } catch { /* none to say it in */ }
     app.exit(1);
     return;
   }
