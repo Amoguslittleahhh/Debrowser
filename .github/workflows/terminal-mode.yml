@@ -1,0 +1,49 @@
+# `debrowser --terminal` from a packaged build, on each system, in a real
+# pseudo-terminal (ConPTY on Windows): the page drawn, Ctrl+Q reaching it, the
+# terminal restored (tools/terminal-e2e.js). Packaged, because what differs by
+# system is how the installed program meets a terminal - on Windows a windowed
+# exe and the prompt's console - which the unpackaged smoke run never sees.
+
+name: Terminal mode
+
+on:
+  push:
+    branches: [claude/research-build, claude/master-build]
+    paths: [src/terminal/**, build/bin/**, tools/terminal-e2e.js, .github/workflows/terminal-mode.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terminal-mode-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, build: --win dir, program: 'dist\win-unpacked\resources\bin\debrowser.cmd' }
+          - { os: macos-latest, build: --mac dir --arm64, program: dist/mac-arm64/Debrowser.app/Contents/MacOS/Debrowser }
+          - { os: ubuntu-latest, build: --linux dir, program: dist/linux-unpacked/debrowser, extra: --no-sandbox }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Ensure the Electron binary is present
+        run: node -e "require('electron')" || npm rebuild electron || node node_modules/electron/install.js
+      - name: Package (unpacked only)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder ${{ matrix.build }} --publish never
+      - run: npm i --no-save node-pty
+      - name: Run it in a terminal
+        run: node tools/terminal-e2e.js "${{ matrix.program }}" ${{ matrix.extra }}
+        shell: bash

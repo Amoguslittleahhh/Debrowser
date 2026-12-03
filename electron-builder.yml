@@ -157,6 +157,9 @@ win:
       to: icon-private.ico
     - from: build/icon-private.png
       to: icon-private.png
+    # `debrowser` at a prompt, which waits for --terminal (build/bin/debrowser.cmd).
+    - from: build/bin/debrowser.cmd
+      to: bin/debrowser.cmd
     - from: native/helpers
       to: tools
       filter:

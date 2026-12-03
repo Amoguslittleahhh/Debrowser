@@ -578,13 +578,48 @@ class TerminalBrowser {
   }
 }
 
+/**
+ * The terminal to draw in: stdin and stdout, or on Windows the console itself.
+ * Debrowser.exe is a windowed program, which gets no keyboard from the prompt
+ * that started it - Electron attaches it to that prompt's console for output
+ * only - so the console's own input and screen are opened by name.
+ * build/bin/debrowser.cmd is what makes the prompt wait meanwhile.
+ */
+function terminalStreams() {
+  if (process.stdin.isTTY && process.stdout.isTTY) return { input: process.stdin, out: process.stdout };
+  if (process.platform !== 'win32') return null;
+  const fs = require('fs');
+  const tty = require('tty');
+  try {
+    const input = new tty.ReadStream(fs.openSync('CONIN$', 'r+'));
+    const out = new tty.WriteStream(fs.openSync('CONOUT$', 'r+'));
+    // Node refreshes the size on a console resize for process.stdout only.
+    process.on('SIGWINCH', () => { out._refreshSize(); });
+    // Warnings and stacks to the log, not over the page.
+    const log = path.join(app.getPath('appData'), 'Debrowser', 'Terminal', 'terminal.log');
+    try { fs.mkdirSync(path.dirname(log), { recursive: true }); } catch { /* no log, then */ }
+    process.stderr.write = (chunk, ...rest) => {
+      try { fs.appendFileSync(log, chunk); } catch { /* no log, then */ }
+      const done = rest.find((r) => typeof r === 'function');
+      if (done) done();
+      return true;
+    };
+    return { input, out };
+  } catch {
+    return null;   // started from Explorer: no console at all
+  }
+}
+
 /** Run it. Called from main.js, before the desktop browser has started anything. */
 function run(argv = process.argv) {
-  if (!process.stdout.isTTY || !process.stdin.isTTY) {
-    process.stdout.write('debrowser --terminal needs a terminal to draw in.\n');
+  const streams = terminalStreams();
+  if (!streams) {
+    try { process.stdout.write('debrowser --terminal needs a terminal to draw in.\n'); } catch { /* none to say it in */ }
     app.exit(1);
     return;
   }
+  // No Dock tile and no menu bar for a browser that lives in a terminal.
+  if (app.dock) app.dock.hide();
   const at = argv.indexOf('--terminal');
   const url = argv.slice(at + 1).find((a) => !a.startsWith('-')) || '';
   // Its own profile, beside the desktop browser's, never inside it.
@@ -592,13 +627,13 @@ function run(argv = process.argv) {
   // The user agent a page sees, without Electron's and the app's own tokens -
   // sites serve those their worst version.
   app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|debrowser|Debrowser)\/\S+/g, '');
-  const browser = new TerminalBrowser({ url });
+  const browser = new TerminalBrowser({ url, ...streams });
   const bail = (err) => {
     browser.restore();
-    // stderr is the log file (launch.js): the stack goes there, a line here.
+    // stderr is the log file (launch.js, or above): the stack goes there, a line here.
     if (err) {
       process.stderr.write(`${err && err.stack || err}\n`);
-      process.stdout.write(`Debrowser stopped: ${err && err.message || err}\n`);
+      streams.out.write(`Debrowser stopped: ${err && err.message || err}\n`);
     }
     app.exit(err ? 1 : 0);
   };
