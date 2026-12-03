@@ -227,13 +227,28 @@ its key.
 
 ### In a terminal
 
-On Linux, `debrowser --terminal` opens Debrowser inside the terminal you are
-in - over SSH, on the console after Ctrl+Alt+F3, on a server with no desktop at
-all. Give it an address or a search to start there:
+`debrowser --terminal` opens Debrowser inside the terminal you are in - on
+Linux, macOS and Windows, and on Linux also over SSH, on the console after
+Ctrl+Alt+F3, or on a server with no desktop at all. Give it an address or a
+search to start there:
 
 ```sh
 debrowser --terminal example.com
 ```
+
+Where the command is:
+
+- **Linux:** `debrowser`, as installed.
+- **Windows:** `debrowser`, in Command Prompt, PowerShell or Windows Terminal -
+  the installer adds it (a small script in your WindowsApps folder, which is
+  already on your path). It waits for the browser and gives it the keyboard;
+  starting `Debrowser.exe` itself would not, as Windows does not wait for a
+  windowed program.
+- **macOS:** the program inside the app,
+  `/Applications/Debrowser.app/Contents/MacOS/Debrowser --terminal`. To type
+  just `debrowser`, link it once:
+  `sudo ln -s /Applications/Debrowser.app/Contents/MacOS/Debrowser /usr/local/bin/debrowser`.
+  It shows no Dock icon while it runs.
 
 Pages are drawn as well as a terminal can draw them. The picture - layout,
 colours, buttons, images - is in coloured half blocks, two to a character, and

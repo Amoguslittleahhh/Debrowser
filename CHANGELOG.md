@@ -7,6 +7,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 ### New
 
 - **Your most-used sites when you click into an empty address bar.** Before you type anything, the address bar lists the sites you visit most, as Firefox and Zen do.
+- **Debrowser in a terminal on Windows and macOS.** `debrowser --terminal` now works on Windows (in Command Prompt, PowerShell or Windows Terminal; the installer adds the `debrowser` command) and on macOS (the program inside the app, with no Dock icon), as well as on Linux. See In a terminal in the guide.
 
 ### Improved
 
