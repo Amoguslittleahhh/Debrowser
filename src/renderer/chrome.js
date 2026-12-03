@@ -783,7 +783,9 @@ function openTabElement(root) {
 }
 
 function stillTabs() {
-  return document.body.classList.contains('calm') ||
+  // Calm keeps its tabs still across the top; down the side a tab that pops
+  // in or out moves every row under it at once, so there they glide.
+  return (document.body.classList.contains('calm') && document.body.dataset.layout !== 'left') ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 

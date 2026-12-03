@@ -43,8 +43,8 @@ const { app, ipcMain, session, Menu, dialog, clipboard, screen, BaseWindow, Brow
 const { loadConfig, isStopped } = require('./config');
 const platform = require('./platform');
 const { TabManager, BROWSING_PARTITION } = require('./tabs/tab-manager');
-const { sweepThumbnails, sweepThumbnailsSync, setLightVideo, setSiteSpare } = require('./tabs/tab');
-const { BrowserShell, WAYLAND } = require('./window');
+const { sweepThumbnails, sweepThumbnailsSync, setLightVideo, setSiteSpare, setFirstPaintArgs } = require('./tabs/tab');
+const { BrowserShell, WAYLAND, preloadArgs } = require('./window');
 const { Prefs, applyPrefs, ZOOM_STEPS, BUDGET_MB, SCHEMA } = require('./prefs');
 const { Updater } = require('./updater');
 const { SiteZoom } = require('./zoom');
@@ -2101,6 +2101,7 @@ function main() {
     // What the main process paints - an error page, the surface behind a tab -
     // takes the window's palette and accent, as our own pages do.
     palette.useTheme(() => ({ light: shell.lightTheme(), chosen: prefs.get('theme'), accent: prefs.get('accent'), design: prefs.get('design') }));
+    setFirstPaintArgs(() => preloadArgs(prefs));
     // A site the browser cannot find can be searched for instead, with the chosen engine.
     require('./error-page').useSearch((q) => prefs.searchTemplate().replace('%s', encodeURIComponent(q)));
 

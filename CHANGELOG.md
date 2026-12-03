@@ -19,9 +19,11 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Sleeping tabs stay readable.** A sleeping tab's title now keeps enough contrast to read in every design; its icon greys out to show it is asleep.
 - **Dark logos show in dark mode.** Black site icons such as GitHub's and X's are drawn light on a dark tab strip instead of disappearing.
 - **Menus, tabs and notices no longer bounce.** They arrive and leave on one smooth curve.
+- **Tabs down the side move smoothly in Calm.** With tabs down the side, Calm's tabs now fold in and out and slide into place, and the tucked-away tab panel slides in, instead of popping. Tabs across the top stay still, and Reduce motion still turns it all off.
 
 ### Fixed
 
+- **No white flash when opening a tab.** A new tab showed a plain white page for a moment before taking on your theme, which flashed beside a dark tab bar. It now opens in your theme from the first frame.
 - **No coloured outline round pages.** With Calm, tabs across the top and a see-through tab bar, the window's Mica or Acrylic showed as a thin outline round every page. The page now sits flush under the toolbar, so the glass stays on the tab and address bars.
 - **Pages no longer hammer blocked requests.** CNN asked for one blocked ad file 15,000 times in 40 seconds, using CPU the whole time. A blocked address asked for again and again now gets a slower answer each time, and the blocked count counts it once.
 - **"Open in usual browser" opens your other browser.** When Debrowser was your default browser, the button on Google's sign-in notice handed the page straight back to Debrowser. It now opens Edge on Windows or Safari on macOS, as the button for protected video does.
