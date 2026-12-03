@@ -1,11 +1,11 @@
 {
-  "name": "debrowser-tui",
+  "name": "terminal-debrowser",
   "version": "0.1.0",
   "description": "Debrowser for the terminal: a current headless Chromium drawn with kitty graphics, sixel or quarter blocks.",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/Amoguslittleahhh/Debrowser.git", "directory": "terminal" },
   "keywords": ["browser", "terminal", "tui", "chromium", "kitty", "sixel"],
-  "bin": { "debrowser-tui": "debrowser-tui.js" },
+  "bin": { "terminal-debrowser": "debrowser-tui.js" },
   "files": ["debrowser-tui.js", "lib.js", "get-chrome.mjs"],
   "dependencies": { "@puppeteer/browsers": "^3.3.1" },
   "scripts": { "start": "node debrowser-tui.js", "test": "node test.js" },

@@ -127,17 +127,17 @@ jobs:
       - name: Pack and install
         run: |
           cd terminal && npm pack --pack-destination "$RUNNER_TEMP"
-          npm i -g "$RUNNER_TEMP"/debrowser-tui-*.tgz
-          echo "DEBROWSER_TEST_APP=$(npm root -g)/debrowser-tui/debrowser-tui.js" >> "$GITHUB_ENV"
+          npm i -g "$RUNNER_TEMP"/terminal-debrowser-*.tgz
+          echo "DEBROWSER_TEST_APP=$(npm root -g)/terminal-debrowser/debrowser-tui.js" >> "$GITHUB_ENV"
 
       - name: Start from the global command and from npx
         run: |
-          debrowser-tui --help | grep -q 'Usage: debrowser-tui'
-          cd "$RUNNER_TEMP" && npx -y --package=./"$(ls debrowser-tui-*.tgz)" debrowser-tui --help | grep -q 'Usage: debrowser-tui'
+          terminal-debrowser --help | grep -q 'Usage: terminal-debrowser'
+          cd "$RUNNER_TEMP" && npx -y --package=./"$(ls terminal-debrowser-*.tgz)" terminal-debrowser --help | grep -q 'Usage: terminal-debrowser'
 
       # What the first run does when it finds no Chromium.
       - name: Fetch chrome-headless-shell through the package
-        run: node "$(npm root -g)/debrowser-tui/get-chrome.mjs"
+        run: node "$(npm root -g)/terminal-debrowser/get-chrome.mjs"
 
       - name: Allow Chromium's sandbox
         if: runner.os == 'Linux'

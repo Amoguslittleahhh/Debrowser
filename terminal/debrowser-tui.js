@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const L = require('./lib');
 
-const HELP = `Usage: debrowser-tui [url] [--mode=kitty|sixel|blocks] [--zoom=1.25] [--fps=15] [--cell=8x16] [--profile=DIR] [--downloads=DIR]
+const HELP = `Usage: terminal-debrowser [url] [--mode=kitty|sixel|blocks] [--zoom=1.25] [--fps=15] [--cell=8x16] [--profile=DIR] [--downloads=DIR]
 
 Keys: Ctrl+L address bar, Ctrl+T new tab, Ctrl+W close tab, Alt+1..9 or
 Ctrl+PgUp/PgDn switch tabs, Alt+Left/Right back/forward, F5 or Ctrl+R reload,

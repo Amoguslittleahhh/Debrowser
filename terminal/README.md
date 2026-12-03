@@ -2,7 +2,7 @@
 
 There are two ways to use Debrowser inside a terminal. Both run a real, current Chromium, so sites, scripts, sign-ins and video work as they do on a desktop; only the drawing is different.
 
-| | Built in: `debrowser --terminal` | Standalone: `debrowser-tui` |
+| | Built in: `debrowser --terminal` | Standalone: `terminal-debrowser` |
 |---|---|---|
 | Needs | Debrowser installed (Linux) | Node 22 and a Chromium. No Debrowser app |
 | Draws pages as | coloured half blocks, words as real text | real pixels (kitty graphics or sixel), or quarter blocks with words as real text |
@@ -13,7 +13,7 @@ There are two ways to use Debrowser inside a terminal. Both run a real, current 
 
 **Built in.** `debrowser --terminal` starts the same Electron engine as the desktop browser, but on Chromium's headless platform, so no display is needed (the process restarts itself with `--ozone-platform=headless` before anything else loads). Each page is rendered off-screen at the terminal's size and turned into character cells: the picture as coloured half blocks, two pixels to a character, and the page's words laid over it as real characters, so they read sharply and can be copied. It keeps its own profile (`Debrowser/Terminal` in the config folder), so it can run while the desktop browser is open, and Chromium's log goes to `terminal.log` there rather than over the page. Pages get only clipboard writing and fullscreen without asking, because there is no one to ask.
 
-**Standalone.** `debrowser-tui` is a single Node script with no dependencies. It starts `chrome-headless-shell` (or another Chromium) and talks to it over the DevTools protocol through a pipe, so no port is opened. Chromium renders only when asked (begin-frame control): up to 15 times a second while something changes, 4 times a second otherwise, and background tabs not at all. Each changed frame is drawn the best way the terminal allows:
+**Standalone.** `terminal-debrowser` is a single Node script (`debrowser-tui.js`); its only npm dependency fetches Chromium on first run. It starts `chrome-headless-shell` (or another Chromium) and talks to it over the DevTools protocol through a pipe, so no port is opened. Chromium renders only when asked (begin-frame control): up to 15 times a second while something changes, 4 times a second otherwise, and background tabs not at all. Each changed frame is drawn the best way the terminal allows:
 
 | Terminal | How it draws |
 |---|---|
@@ -34,8 +34,8 @@ debrowser --terminal example.com
 **Standalone, without the Debrowser app**, as one npm package on Windows, macOS and Linux. Install [Node 22.12](https://nodejs.org) or newer. Once it is on the npm registry:
 
 ```sh
-npx debrowser-tui wikipedia.org        # run without installing
-npm i -g debrowser-tui                 # or install the debrowser-tui command
+npx terminal-debrowser wikipedia.org   # run without installing
+npm i -g terminal-debrowser            # or install the terminal-debrowser command
 ```
 
 It is not published yet, so for now build the package from this branch and install that:
@@ -43,9 +43,9 @@ It is not published yet, so for now build the package from this branch and insta
 ```sh
 git clone --depth 1 -b claude/headless-debrowser https://github.com/Amoguslittleahhh/Debrowser
 cd Debrowser/terminal
-npm pack                               # makes debrowser-tui-0.1.0.tgz
-npm i -g ./debrowser-tui-0.1.0.tgz
-debrowser-tui wikipedia.org
+npm pack                               # makes terminal-debrowser-0.1.0.tgz
+npm i -g ./terminal-debrowser-0.1.0.tgz
+terminal-debrowser wikipedia.org
 ```
 
 On the first run with no Chromium found, the package downloads `chrome-headless-shell` (stable, about 100 MB) into `~/.cache/puppeteer` once; it uses `HTTPS_PROXY` when set (Node 22.21 or newer). It runs natively on Windows (no WSL) from cmd, Windows PowerShell or PowerShell 7. Running straight from the clone also works with no `npm install` (`node terminal/debrowser-tui.js`), but then nothing is downloaded for you: `npx @puppeteer/browsers install chrome-headless-shell@stable --path ~/.cache/puppeteer` once.
