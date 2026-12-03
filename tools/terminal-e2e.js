@@ -71,7 +71,8 @@ server.listen(0, '127.0.0.1', () => {
       const wait = setInterval(() => {
         if (exited !== null) {
           clearInterval(wait);
-          if (exited !== 0) return fail(`Ctrl+Q exited with ${exited}`);
+          // ConPTY's exit can come without a code (node-pty): then the restore below is the proof.
+          if (exited !== 0 && exited !== undefined) return fail(`Ctrl+Q exited with ${exited}`);
           if (!out.includes('\x1b[?1049l')) return fail('the terminal was not restored');
           console.log('PASS: Ctrl+Q quit cleanly and restored the terminal');
           server.close();
