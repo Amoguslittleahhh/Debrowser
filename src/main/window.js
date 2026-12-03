@@ -2511,14 +2511,12 @@ class BrowserShell {
     // The bookmarks bar is the same kind of change for the same reason: showing
     // it takes 34px from every tab's rectangle, and hiding it gives them back.
     if (this.laidOutVertical !== this.vertical() ||
-        this.laidOutCalmTop !== this.calmTop() ||
         this.laidOutBookmarksBar !== this.bookmarksBarVisible() ||
         this.laidOutPinned !== this.sidebarPinned() ||
         this.laidOutDetached !== this.detached()) {
       const wasPinned = this.laidOutPinned;
       this.laidOutDetached = this.detached();
       this.laidOutVertical = this.vertical();
-      this.laidOutCalmTop = this.calmTop();
       this.laidOutBookmarksBar = this.bookmarksBarVisible();
       this.laidOutPinned = this.sidebarPinned();
 
@@ -3203,17 +3201,11 @@ class BrowserShell {
    */
   /**
    * Is the page drawn as a card, inset from a frame with rounded corners?
-   * Down the side always, and across the top in Calm, where the tabs and the
-   * toolbar are one tinted frame round the page, as Arc and Zen draw it.
+   * Down the side only: across the top every design sits the page flush under
+   * the toolbar, as Chrome does.
    */
   carded() {
-    if (this.fullScreen()) return false;
-    return this.vertical() || this.calmTop();
-  }
-
-  /** Calm with its tabs across the top. */
-  calmTop() {
-    return !this.vertical() && Boolean(this.prefs) && this.prefs.get('design') === 'calm';
+    return !this.fullScreen() && this.vertical();
   }
 
   cardInset() {
@@ -3261,12 +3253,11 @@ class BrowserShell {
       };
     }
 
-    const inset = this.calmTop() ? CONTENT_GAP : 0;
     return {
-      x: inset,
+      x: 0,
       y: this.chromeHeight(),
-      width: Math.max(0, width - panelWidth - inset * 2),
-      height: Math.max(0, height - this.chromeHeight() - inset)
+      width: Math.max(0, width - panelWidth),
+      height: Math.max(0, height - this.chromeHeight())
     };
   }
 
