@@ -65,99 +65,12 @@ The release's other files are for updates and package managers.
 
 ## Debrowser in a terminal
 
-There are two ways to use Debrowser inside a terminal. Both run a real, current Chromium, so sites, scripts, sign-ins and video work as they do on a desktop; only the drawing is different.
+Debrowser can also run inside a terminal, on a real, current Chromium, so sites, scripts and sign-ins work as on a desktop.
 
-| | Built in: `debrowser --terminal` | Standalone: `debrowser-tui` |
-|---|---|---|
-| Needs | Debrowser installed (Linux) | Node 22 and a Chromium. No Debrowser app |
-| Draws pages as | coloured half blocks, words as real text | real pixels (kitty graphics or sixel), or quarter blocks with words as real text |
-| Where the code is | this branch, `src/terminal/` | the `claude/headless-debrowser` branch, `terminal/` (not in a release yet) |
-| Systems | Linux | Windows, macOS and Linux |
+- **Built in:** on Linux, `debrowser --terminal example.com` opens the installed app in the terminal you are in, over SSH or with no desktop at all. Pages are drawn in coloured half blocks with their words as real text, with tabs, find on the page, and the keyboard and mouse working as on a screen. See [In a terminal](docs/GUIDE.md#in-a-terminal).
+- **Standalone:** `debrowser-tui` needs only Node 22 and a Chromium, no Debrowser app, and runs on Windows (natively, through ConPTY), macOS and Linux. It draws real pixels in kitty, WezTerm, Ghostty and Windows Terminal 1.22+, and blocks elsewhere. It is not released yet and lives on the `claude/headless-debrowser` branch.
 
-### How it works
-
-**Built in.** `debrowser --terminal` starts the same Electron engine as the desktop browser, but on Chromium's headless platform, so no display is needed (the process restarts itself with `--ozone-platform=headless` before anything else loads). Each page is rendered off-screen at the terminal's size and turned into character cells: the picture as coloured half blocks, two pixels to a character, and the page's words laid over it as real characters, so they read sharply and can be copied. It keeps its own profile (`Debrowser/Terminal` in the config folder), so it can run while the desktop browser is open, and Chromium's log goes to `terminal.log` there rather than over the page. Pages get only clipboard writing and fullscreen without asking, because there is no one to ask.
-
-**Standalone.** `debrowser-tui` is a single Node script with no dependencies. It starts `chrome-headless-shell` (or another Chromium) and talks to it over the DevTools protocol through a pipe, so no port is opened. Chromium renders only when asked (begin-frame control): up to 15 times a second while something changes, 4 times a second otherwise, and background tabs not at all. Each changed frame is drawn the best way the terminal allows:
-
-| Terminal | How it draws |
-|---|---|
-| kitty, WezTerm, Ghostty | kitty graphics: real pixels, rendered at 1920x1080 or more and scaled into the window |
-| Windows Terminal 1.22 or newer, foot, mlterm, xterm started with `-ti vt340` | sixel: real pixels, 252 colours |
-| Any other terminal, and anything inside tmux | quarter blocks, with the page's text drawn as real characters from Chromium's layout |
-
-Row 1 is the tabs, row 2 the address bar, the last row the status line.
-
-### Install and run
-
-**Built in** (Linux): install Debrowser from [Download](#download), then
-
-```sh
-debrowser --terminal example.com
-```
-
-**Standalone, without the Debrowser app.** There is no package or release for it yet: it runs from the `claude/headless-debrowser` branch. Install [Node 22](https://nodejs.org) or newer, then:
-
-```sh
-git clone --depth 1 -b claude/headless-debrowser https://github.com/Amoguslittleahhh/Debrowser
-cd Debrowser
-npx @puppeteer/browsers install chrome-headless-shell@stable --path ~/.cache/puppeteer   # once
-node terminal/debrowser-tui.js wikipedia.org
-```
-
-On Windows it runs natively (no WSL) from cmd, Windows PowerShell or PowerShell 7; use `$HOME\.cache\puppeteer` for the path and `node terminal\debrowser-tui.js`. Nothing needs `npm install`: only the `terminal/` folder is used.
-
-It finds `chrome-headless-shell` in the Puppeteer or Playwright caches, then `chromium` or `google-chrome` on the PATH, then an installed Chrome or Edge (Windows) or Chrome, Chromium or Edge in `/Applications` (macOS). `DEBROWSER_CHROME=path` picks one. `chrome-headless-shell` is the lightest: a full Chrome or Edge works, but costs a little more CPU on animated pages because it renders on its own. With no address it opens DuckDuckGo.
-
-Options: `--mode=kitty|sixel|blocks` (normally detected), `--zoom=1.25` (0.25 to 4), `--fps=15` (1 to 60), `--cell=8x16` if the terminal will not report its cell size, `--profile=DIR` to keep cookies and sign-ins (by default a private throwaway profile is used and deleted on quit), `--downloads=DIR` (default: your Downloads folder). `DEBROWSER_CHROME_ARGS` passes extra Chromium flags, for example `--proxy-server=...`.
-
-### Keys
-
-| | Built in | Standalone |
-|---|---|---|
-| Address bar | `Ctrl+L`, then `Enter` (`Esc` leaves) | `Ctrl+L` or `F6`; starts selected, so just type |
-| Back · forward | `Alt+←` · `Alt+→` | `Alt+←` · `Alt+→` |
-| Reload | `Ctrl+R` | `F5` or `Ctrl+R` |
-| New tab · close tab | `Ctrl+T` · `Ctrl+W` | `Ctrl+T` · `Ctrl+W` |
-| Switch tab | `Ctrl+PgUp/PgDn`, `Alt+1`…`Alt+8`, `Alt+9` last, or click | `Ctrl+PgUp/PgDn`, `Alt+1`…`Alt+9`, or click |
-| Find on the page | `Ctrl+F` | none |
-| Zoom | none | `Alt+=` · `Alt+-` · `Alt+0` |
-| Quit | `Ctrl+Q` | `Ctrl+Q` |
-
-Every other key goes to the page with its real `key`, `code` and `keyCode`, so site shortcuts, games and `Ctrl+C` inside a page work. The mouse clicks, drags, hovers and scrolls in any terminal with SGR mouse reporting (almost all of them; the Linux console needs `gpm`). Pasting types the text into the page. Typing words that are not an address searches DuckDuckGo.
-
-### What to expect
-
-- **Picture quality.** In kitty, WezTerm, Ghostty and Windows Terminal 1.22+ pages look like pages: real pixels, readable at small font sizes (smaller fonts give more pixels). In block mode the layout and colours are right but images are rough, and text is one character per cell, so proportional text can crowd and clipped text can show through. The built-in mode always uses blocks; colour follows the terminal (`COLORTERM=truecolor` for millions, 256 otherwise, 16 on the Linux console; `DEBROWSER_TERMINAL_COLORS` overrides it).
-- **Windows.** The standalone browser is tested on Windows Server 2022 and 2025 through ConPTY, the layer Windows Terminal uses, with chrome-headless-shell and with Edge. Use WezTerm (kitty graphics) or Windows Terminal 1.22+ (sixel) for pixels; older consoles get blocks. ConPTY hides picture sequences from automated tests, so kitty and sixel output on Windows is unit-tested rather than checked end to end.
-- **Tested on** Windows Server 2022/2025, Ubuntu 22.04 and 26.04, Rocky Linux 9 and macOS, from cmd, PowerShell, sh, bash, dash, zsh, ksh and fish, over SSH-style sessions (`TERM=screen`, `vt100`, `LANG=C`) and the Linux console in tmux.
-- **Downloads** go to your Downloads folder with progress in the status line, and never replace a file: a taken name gets " (1)".
-- **Dialogs.** `alert` shows in the status line; `confirm`, `prompt` and "leave this page?" wait for `Enter` (OK) or `Esc` (Cancel). Sites and proxies that ask for a user name and password ask in the address bar (password shown as dots).
-- **Not supported:** file pickers, printing and permission prompts. Background tabs do not draw, so animations there pause until you switch back. kitty graphics inside tmux fall back to blocks.
-- **Proxies.** From `HTTPS_PROXY`/`HTTP_PROXY` on Linux and from system settings on Windows and macOS. Behind TLS inspection, the company's root certificate must be trusted the way Chrome trusts it.
-- **Safety.** Titles, addresses, dialog text and download names are cleaned of control characters before drawing, so a page cannot send escape codes to your terminal. Sites keep their Content Security Policy.
-
-### Performance
-
-Measured on Linux with the standalone browser, whole process tree, 1400x812 page area:
-
-| | Still page | Animated page | Full-width video |
-|---|---|---|---|
-| kitty graphics | 0.7% CPU, 206 MB | 34% CPU, 272 MB | 41% CPU, 219 MB |
-| sixel | 0.9% CPU | 73% CPU, 330 MB | about 75% CPU, 247 MB |
-| quarter blocks | 0.8% CPU | 11% CPU, 261 MB | 24% CPU, 218 MB |
-
-About 200 MB on a still page is Chromium's own floor. kitty mode in a window smaller than 1080p renders at up to 4x the window's pixels to stay sharp, which costs nothing on a still page but 2 to 2.7 cores while a page animates; `--fps=8` or `--mode=blocks` lowers it. Sixel is encoded in JavaScript, so it is the heaviest mode for video.
-
-**Low-end machines.** The full feature test passes inside hard limits, with no out-of-memory kills:
-
-| Limit | First frame | Key to screen | Peak memory |
-|---|---|---|---|
-| 4 cores, no limit | 1.1 s | about 50 ms | about 190 MB |
-| 1 core at 50%, 1 GB RAM | 1.6 s (9 s on a cold disk) | about 550 ms | about 370 MB |
-| 1 core at 25%, 512 MB RAM | 2.4 to 2.7 s | about 450 ms | about 165 MB |
-
-On a slow machine, block mode and a lower `--fps` are the lightest choice.
+How both work, installing the standalone one, keys, supported terminals, limits, test coverage and performance (including low-end machines): **[the full terminal guide](https://github.com/Amoguslittleahhh/Debrowser/blob/claude/headless-debrowser/terminal/README.md)**.
 
 ## Code signing policy
 
