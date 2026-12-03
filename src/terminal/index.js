@@ -591,8 +591,9 @@ function terminalStreams() {
   const fs = require('fs');
   const tty = require('tty');
   try {
-    const input = new tty.ReadStream(fs.openSync('CONIN$', 'r+'));
-    const out = new tty.WriteStream(fs.openSync('CONOUT$', 'r+'));
+    const input = new tty.ReadStream(fs.openSync('\\\\.\\CONIN$', 'r+'));
+    const out = new tty.WriteStream(fs.openSync('\\\\.\\CONOUT$', 'r+'));
+    // By device path: a bare CONIN$ is taken as a file in the working folder.
     // Node refreshes the size on a console resize for process.stdout only.
     process.on('SIGWINCH', () => { out._refreshSize(); });
     // Warnings and stacks to the log, not over the page.
