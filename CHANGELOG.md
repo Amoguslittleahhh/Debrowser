@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New
+
+- **A wallpaper for the new tab page.** Settings › Appearance › New tab wallpaper puts a picture of your own behind the new tab page: PNG, JPEG, GIF, WebP, AVIF, BMP or SVG, up to 25 MB. The page's text stays readable over it in every design, light or dark, and websites cannot see the picture.
+
 ### Improved
 
 - **Tabs down the side move smoothly in Calm.** With tabs down the side, Calm's tabs now fold in and out and slide into place, and the tucked-away tab panel slides in, instead of popping. Tabs across the top stay still, and Reduce motion still turns it all off.
