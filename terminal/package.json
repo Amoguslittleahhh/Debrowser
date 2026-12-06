@@ -1,6 +1,6 @@
 {
   "name": "terminal-debrowser",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Debrowser for the terminal: a current headless Chromium drawn with kitty graphics, sixel or quarter blocks.",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/Amoguslittleahhh/Debrowser.git", "directory": "terminal" },

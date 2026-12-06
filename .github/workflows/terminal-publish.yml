@@ -1,13 +1,12 @@
-# Publishes terminal/ to npm as terminal-debrowser whenever its package.json carries a
-# version not on the registry yet: bump "version" there to release. Signs in with npm
-# Trusted Publishing (OIDC), set up for this file on npmjs.com: no token.
+# Publishes terminal/ to npm as terminal-debrowser when its package.json carries a
+# version not on the registry yet. Started by Debrowser's Release workflow, so the
+# package goes out with each Debrowser release: bump "version" here to join the next
+# one (or run this by hand). Signs in with npm Trusted Publishing (OIDC), set up for
+# this file on npmjs.com: no token.
 
 name: Terminal browser npm package
 
 on:
-  push:
-    branches: [claude/headless-debrowser]
-    paths: [terminal/package.json, .github/workflows/terminal-publish.yml]
   workflow_dispatch:
 
 permissions:

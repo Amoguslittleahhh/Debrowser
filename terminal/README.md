@@ -38,14 +38,13 @@ npx terminal-debrowser wikipedia.org   # run without installing
 npm i -g terminal-debrowser            # or install the terminal-debrowser command
 ```
 
-It is not published yet, so for now build the package from this branch and install that:
+To try this branch before its version is on npm, pack and install it from a clone:
 
 ```sh
 git clone --depth 1 -b claude/headless-debrowser https://github.com/Amoguslittleahhh/Debrowser
 cd Debrowser/terminal
-npm pack                               # makes terminal-debrowser-0.1.1.tgz
-npm i -g ./terminal-debrowser-0.1.1.tgz
-terminal-debrowser wikipedia.org
+npm pack                               # makes terminal-debrowser-<version>.tgz
+npm i -g ./terminal-debrowser-*.tgz
 ```
 
 On the first run with no Chromium found, the package downloads `chrome-headless-shell` (stable, about 100 MB) into `~/.cache/puppeteer` once; it uses `HTTPS_PROXY` when set (Node 22.21 or newer). It runs natively on Windows (no WSL) from cmd, Windows PowerShell or PowerShell 7. Running straight from the clone also works with no `npm install` (`node terminal/debrowser-tui.js`), but then nothing is downloaded for you: `npx @puppeteer/browsers install chrome-headless-shell@stable --path ~/.cache/puppeteer` once.
