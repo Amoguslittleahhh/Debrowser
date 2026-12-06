@@ -119,6 +119,7 @@ jobs:
           name: out-${{ matrix.system }}-${{ matrix.walk }}-${{ matrix.job }}
           path: |
             appearance-out/**/summary.json
+            appearance-out/job-*.json
             appearance-out/**/failures.jsonl
             appearance-out/**/restart.jsonl
             appearance-out/**/*.png

@@ -328,7 +328,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
   // DEBROWSER_SMOKE_ONLY=features, optionally DEBROWSER_SMOKE_FEATURE=<name>.
   const featureKit = () => ({ check, waitFor, inTime, sleep, pageUrl: (name) => pageUrl(name), tabs, shell, windowOps,
     prefs, runCommand, context, credentials, vault, bookmarks, history, sitePrefs, readingList, getSync, contextMenu, app,
-    openInternalPage, senderPage, menuModel, getExtensions, getWebApps });
+    openInternalPage, senderPage, menuModel, getExtensions, getWebApps, governor });
   if (process.env.DEBROWSER_SMOKE_ONLY === 'features') {
     await require('./smoke-features').runFeatures(featureKit());
     const failedOnly = results.filter((r) => !r.passed);

@@ -131,6 +131,8 @@ const PROBE = `(() => {
     const title = tab && tab.querySelector('.tab-title');
     if (title) { const base = pageBg || [255, 255, 255]; out.titleContrast = contrast(rgb(getComputedStyle(title).color), bgOf(title, base)); }
     out.titleColor = title ? getComputedStyle(title).color + ' on ' + getComputedStyle(tab).backgroundColor : '';
+    const other = document.querySelector('.tab:not(.active) .tab-title');
+    if (other) out.otherContrast = contrast(rgb(getComputedStyle(other).color), bgOf(other, pageBg || [255, 255, 255]));
     out.tabMotion = tab ? getComputedStyle(tab).transitionDuration : '';
     out.withBookmarks = b.classList.contains('with-bookmarks');
   }
@@ -152,7 +154,10 @@ const PROBE = `(() => {
 module.exports = async function appearanceMatrix(t) {
   // Hours long: never part of a whole run, only when asked for by name.
   if (process.env.DEBROWSER_SMOKE_FEATURE !== 'appearance-matrix') return;
-  const { check, sleep, waitFor, shell, prefs, runCommand, tabs, app, bookmarks } = t;
+  const { check, sleep, waitFor, shell, prefs, runCommand, tabs, app, bookmarks, governor } = t;
+  // Background tabs would freeze under the governor, and a frozen page runs no
+  // script to ask. What each page draws is the question here, not sleep.
+  if (governor) governor.stop();
   const platform = process.platform;
   const outDir = process.env.APPEARANCE_OUT || path.join(app.getPath('userData'), 'appearance-matrix');
   fs.mkdirSync(outDir, { recursive: true });
@@ -203,6 +208,9 @@ module.exports = async function appearanceMatrix(t) {
   const walk = process.env.APPEARANCE_WALK || 'all';
   const AX = axes(platform, systemAccent, walk);
   if (!AX) { console.log(`  no '${walk}' walk on ${platform}`); return; }
+  // APPEARANCE_FIX='{"tabBarColor":"mirror"}': only the combinations with these values.
+  const fixed = JSON.parse(process.env.APPEARANCE_FIX || '{}');
+  for (const axis of AX) if (Object.hasOwn(fixed, axis[0])) axis[1] = [fixed[axis[0]]];
   const radices = AX.map(([, v]) => v.length);
   const total = radices.reduce((a, r) => a * r, 1);
   const [shardI, shardN] = (process.env.APPEARANCE_SHARD || '0/1').split('/').map(Number);
@@ -290,6 +298,7 @@ module.exports = async function appearanceMatrix(t) {
         expect(shell.bookmarksBarVisible() === barWanted, `window: bookmarks bar ${shell.bookmarksBarVisible()}`);
         if (r.tab && c.position === 'top') expect(r.tab[2] - r.tab[0] <= (c.tabWidth === 'compact' ? 171 : 400), `chrome: ${c.tabWidth} tab ${r.tab[2] - r.tab[0]}px`);
         if (r.titleContrast !== undefined && (c.windowOpacity ?? 1) === 1) expect(r.titleContrast >= 3, `chrome: tab title contrast ${r.titleContrast.toFixed(2)}`);
+        if (r.otherContrast !== undefined && (c.windowOpacity ?? 1) === 1) expect(r.otherContrast >= 3, `chrome: other tab title contrast ${r.otherContrast.toFixed(2)}`);
         if (c.reduceMotion && r.tabMotion) expect(r.tabMotion.split(',').every((d) => parseFloat(d) <= 0.001), `chrome: tab still moves (${r.tabMotion})`);
       }
       if (name === 'newtab') {
@@ -360,9 +369,13 @@ module.exports = async function appearanceMatrix(t) {
       const was = bad.join('|');
       bad = verify(c, rep);
       if (process.env.APPEARANCE_DEBUG) fs.writeFileSync(path.join(outDir, `debug-${n}.json`), JSON.stringify(rep, null, 1));
-      // Done when right, or when the same thing is wrong for 300 ms: applied, and wrong.
+      // Done when right, or when the same thing is wrong for a second: applied, and wrong.
       same = bad.join('|') === was ? same + 1 : 0;
-      if (!bad.length || same >= 6 || Date.now() > deadline) break;
+      // What is drawn from a style is there or not by now; what waits on a
+      // request or a page (dark websites, the wallpaper, a page's answer) gets
+      // longer before it counts.
+      const slow = bad.some((b) => /^site:|wallpaper|card|no report|console/.test(b));
+      if (!bad.length || same >= (slow ? 30 : 6) || Date.now() > deadline) break;
       await sleep(50);
     }
     // A picture of the first few failures of each kind, for a person to look at.
@@ -399,7 +412,7 @@ module.exports = async function appearanceMatrix(t) {
     return;
   }
 
-  const counts = { combos: 0, failed: 0, byProblem: {} };
+  const counts = { combos: 0, failed: 0, byProblem: {}, where: {} };
   const started = Date.now();
   let digits = grayAt(from, radices);
   for (const [i, [key]] of AX.entries()) apply(key, AX[i][1][digits[i]]);
@@ -420,8 +433,15 @@ module.exports = async function appearanceMatrix(t) {
       for (const b of bad) {
         const k = b.replace(/[\d.]+(px)?/g, '#').replace(/"[^"]*"/g, '"…"').slice(0, 120);
         counts.byProblem[k] = (counts.byProblem[k] || 0) + 1;
+        // Which values each problem happens with: one that needs a setting
+        // shows it there with every other setting spread across its values.
+        const where = (counts.where[k] ||= {});
+        for (const [axis, value] of Object.entries(c)) {
+          const w = (where[axis] ||= {});
+          w[value] = (w[value] || 0) + 1;
+        }
       }
-      failLog.write(`${JSON.stringify({ n, c, bad })}\n`);
+      if (counts.failed <= 3000) failLog.write(`${JSON.stringify({ n, c, bad })}\n`);
     }
     if (counts.combos % 500 === 0) {
       const rate = counts.combos / ((Date.now() - started) / 1000);

@@ -4,7 +4,7 @@
 //   node tools/appearance-matrix.mjs <binary> <job> <jobs> [walk=all] [out=appearance-out]
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
-import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
+import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const [bin, job, jobs, walk = 'all', out = 'appearance-out'] = process.argv.slice(2);
@@ -33,12 +33,22 @@ const runs = Array.from({ length: per }, async (_, k) => {
 const done = await Promise.all(runs);
 let combos = 0, failed = 0, broken = 0;
 const problems = {};
+const where = {};
 for (const { shard, dir, code } of done) {
   let s;
   try { s = JSON.parse(readFileSync(path.join(dir, 'summary.json'), 'utf8')); } catch { console.log(`[${shard}] no summary, exit ${code}`); broken++; continue; }
   combos += s.combos; failed += s.failed;
   for (const [k, v] of Object.entries(s.byProblem)) problems[k] = (problems[k] || 0) + v;
+  for (const [k, axes] of Object.entries(s.where || {})) {
+    for (const [axis, values] of Object.entries(axes)) {
+      for (const [value, n] of Object.entries(values)) {
+        const w = ((where[k] ||= {})[axis] ||= {});
+        w[value] = (w[value] || 0) + n;
+      }
+    }
+  }
 }
+writeFileSync(path.join(out, `job-${walk}-${job}.json`), JSON.stringify({ walk, job, jobs, combos, failed, broken, problems, where }, null, 1));
 console.log(`\n${walk} walk, job ${job}/${jobs}: ${combos} combinations, ${failed} failing, ${broken} instances without a result`);
 for (const [k, v] of Object.entries(problems).sort((a, b) => b[1] - a[1])) console.log(`  ${v}x ${k}`);
 process.exit(failed || broken ? 1 : 0);
