@@ -31,7 +31,7 @@ Row 1 is the tabs, row 2 the address bar, the last row the status line.
 debrowser --terminal example.com
 ```
 
-**Standalone, without the Debrowser app**, as one npm package on Windows, macOS and Linux. Install [Node 22.12](https://nodejs.org) or newer. Once it is on the npm registry:
+**Standalone, without the Debrowser app**, as one npm package on Windows, macOS and Linux. Install [Node 22.12](https://nodejs.org) or newer. Then:
 
 ```sh
 npx terminal-debrowser wikipedia.org   # run without installing
