@@ -1570,6 +1570,8 @@ function main() {
     // Both the default session (chrome, panel) and the browsing partition that
     // tabs run in, which has a protocol registry of its own.
     pages.serve(log, [BROWSING_PARTITION]);
+    wallpaper = require('./wallpaper').create(app.getPath('userData'));
+    pages.setWallpaper(wallpaper);
 
     prefs = earlyPrefs;
     applyPrefs(cfg, prefs, log);
@@ -5739,7 +5741,7 @@ const PAGE_COMMON_COMMANDS = ['page-dirty', 'zoom'];
  * there cannot be abused, whatever the sender.
  */
 
-const INCOGNITO_REFUSED = new Set([
+const INCOGNITO_REFUSED = new Set(['choose-wallpaper', 'clear-wallpaper',
   'new-window', 'move-tab-to-new-window', 'move-tab-to-window', 'tear-tab', 'tear-preview',
   'extensions-list', 'extension-add', 'extension-remove', 'extension-details', 'extension-dev', 'open-extensions',
   'extension-setting', 'extension-site-permissions', 'extension-icon',
@@ -5797,7 +5799,9 @@ const CHROME_REQUESTS = new Set([
  * surface is the smallest of any page here.
  */
 // `suggest`: the search field's list, the address bar's own (see CHROME_REQUESTS).
-const NEWTAB_REQUESTS = new Set(['top-sites', 'forget-site', 'recent-pages', 'hide-continue-card', 'suggest']);
+/** The new tab wallpaper (wallpaper.js), once the pages are served. */
+let wallpaper = null;
+const NEWTAB_REQUESTS = new Set(['wallpaper', 'top-sites', 'forget-site', 'recent-pages', 'hide-continue-card', 'suggest']);
 
 /**
  * What the history page may ask for - its own list, and nothing else.
@@ -5993,6 +5997,27 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
         }));
         return { items, shown: true };
       }
+
+      case 'wallpaper':
+        return wallpaper ? wallpaper.url(prefs.get('newtabWallpaper')) : null;
+      // Settings: pick an image (checked by its bytes and size in
+      // wallpaper.js), or take it away.
+      case 'choose-wallpaper': {
+        if (!wallpaper) return { ok: false, reason: 'Not available here.' };
+        const { canceled, filePaths: picked } = await dialog.showOpenDialog(shell.window, {
+          title: 'Choose a wallpaper for the new tab page',
+          properties: ['openFile'],
+          filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'svg'] }]
+        });
+        if (canceled || !picked || !picked.length) return { ok: false, cancelled: true };
+        const result = await wallpaper.adopt(picked[0]);
+        if (result.ok) prefs.set('newtabWallpaper', result.stamp);
+        return result;
+      }
+      case 'clear-wallpaper':
+        if (wallpaper) await wallpaper.clear();
+        prefs.set('newtabWallpaper', '');
+        return { ok: true };
 
       case 'hide-continue-card':
         // Settings hears of it on the next state broadcast, like any change.

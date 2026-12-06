@@ -365,8 +365,22 @@ receipt.addEventListener('click', () => api.send('open-receipt'));
 
 // One line of the thing this browser is actually for. It costs nothing to
 // render because the numbers are already in the state message the chrome gets.
+// The user's wallpaper, if they chose one in Settings. Its address carries a
+// per-run token, so it is asked for rather than built here.
+let wallpaperStamp = null;
+async function loadWallpaper(stamp) {
+  wallpaperStamp = stamp;
+  const url = stamp ? await api.request('wallpaper') : null;
+  if (stamp !== wallpaperStamp) return;
+  document.body.classList.toggle('has-wallpaper', Boolean(url));
+  if (url) document.body.style.setProperty('--wallpaper', `url("${url}")`);
+  else document.body.style.removeProperty('--wallpaper');
+}
+
 api.onState((state) => {
   applyThemePrefs(state.prefs);
+  const stamp = (state.prefs && state.prefs.newtabWallpaper) || '';
+  if (stamp !== wallpaperStamp) loadWallpaper(stamp);
   if (typeof state.totalMB !== 'number') return;
   const open = state.tabs ? state.tabs.length : 0;
   const size = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`);

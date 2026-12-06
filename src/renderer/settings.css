@@ -371,6 +371,8 @@ input[type="checkbox"] {
 /* The swatch row: the accent is the one setting where seeing it beats naming
    it, so it is picked from colours rather than from a list of words. */
 .swatches { display: flex; gap: 7px; }
+.wallpaper-control { display: flex; gap: 8px; align-items: center; }
+.wallpaper-control .unit:empty { display: none; }
 
 .swatch {
   /* 24px, not 22, because 24 is the smallest comfortable target and a swatch
