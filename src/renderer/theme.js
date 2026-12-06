@@ -528,10 +528,24 @@ function applyThemePrefs(prefs) {
   // Every preset strip is dark, and so is most accents' mirror. Under the light
   // palette that put dim grey titles on near-black; the strip's own lightness
   // decides which ink its tabs use. See `data-strip-tone` in chrome.css.
-  const tone = strip ? (luminance(strip) < 0.35 ? 'dark' : 'light') : '';
+  // Whichever of the two inks reads better on it: a cut-off in lightness put
+  // pale ink on a mirrored ochre or moss, at 2.6:1.
+  const ratio = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const onDark = strip ? ratio(strip, '#eae7e0') : 0;
+  const onLight = strip ? ratio(strip, '#201f1c') : 0;
+  const tone = strip ? (onDark >= onLight ? 'dark' : 'light') : '';
   if ((body.dataset.stripTone || '') !== tone) {
     if (tone) body.dataset.stripTone = tone;
     else delete body.dataset.stripTone;
+  }
+  // A mid-tone strip, as every accent is mirrored, where the dimmer shade of
+  // either ink falls under 3:1 (1.3:1 at worst) and the full one can miss
+  // 4.5:1: plain white or black instead, undimmed. See `data-strip-ink`.
+  const ink = strip && Math.max(onDark, onLight) < 7
+    ? (ratio(strip, '#ffffff') >= ratio(strip, '#000000') ? '#ffffff' : '#000000') : '';
+  if ((body.dataset.stripInk || '') !== ink) {
+    if (ink) { body.dataset.stripInk = ink; body.style.setProperty('--strip-ink', ink); }
+    else { delete body.dataset.stripInk; body.style.removeProperty('--strip-ink'); }
   }
 
   // Translucency applies to the strip, not the window. See chrome.css; the

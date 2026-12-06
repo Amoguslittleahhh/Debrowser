@@ -281,6 +281,8 @@ body[data-layout="left"] .tabs {
  * toolbar's colour, not the strip's.
  */
 body[data-strip-tone="dark"] .tab:not(.active),
+/* Except Paper down the side, whose open tab is clear, on the strip itself. */
+body[data-strip-tone="dark"][data-design="paper"][data-layout="left"] .tab.active,
 body[data-strip-tone="dark"] .new-tab,
 body[data-strip-tone="dark"] .bookmarks,
 body[data-strip-tone="dark"] .pin,
@@ -290,6 +292,7 @@ body[data-strip-tone="dark"][data-layout="left"] .toolbar > :is(.nav, .icon-btn,
   --border: #3a3a34;
 }
 body[data-strip-tone="light"] .tab:not(.active),
+body[data-strip-tone="light"][data-design="paper"][data-layout="left"] .tab.active,
 body[data-strip-tone="light"] .new-tab,
 body[data-strip-tone="light"] .bookmarks,
 body[data-strip-tone="light"] .pin,
@@ -300,6 +303,29 @@ body[data-strip-tone="light"][data-layout="left"] .toolbar > :is(.nav, .icon-btn
   --text-dim: #4f4a41;
   --border: #cfc9bd;
 }
+/* A mid-tone strip (theme.js): one plain ink, undimmed, as neither shade
+   above reads on it. */
+body[data-strip-ink] .tab:not(.active),
+body[data-strip-ink][data-design="paper"][data-layout="left"] .tab.active,
+body[data-strip-ink] .new-tab,
+body[data-strip-ink] .bookmarks,
+body[data-strip-ink] .pin,
+body[data-strip-ink][data-layout="left"] .toolbar > :is(.nav, .icon-btn, .meter),
+/* Calm's open tab on the dark frame is a wash over the strip, not a card. */
+body[data-strip-ink][data-design="calm"][data-theme="dark"]:not([data-layout="left"]) .tab.active {
+  --text: var(--strip-ink);
+  --text-dim: var(--strip-ink);
+}
+@media (prefers-color-scheme: dark) {
+  body[data-strip-ink][data-design="calm"][data-theme="system"]:not([data-layout="left"]) .tab.active {
+    --text: var(--strip-ink);
+    --text-dim: var(--strip-ink);
+  }
+}
+/* Its wash goes the other way from the ink, or it pales the tab under white
+   text: darker under white, lighter under black. */
+body[data-strip-ink="#ffffff"][data-design="calm"]:is([data-theme="dark"], [data-theme="system"]):not([data-layout="left"]) .tab.active { --wash: rgb(0 0 0 / 0.18); }
+body[data-strip-ink="#000000"][data-design="calm"]:is([data-theme="dark"], [data-theme="system"]):not([data-layout="left"]) .tab.active { --wash: rgb(255 255 255 / 0.3); }
 
 body[data-tabs="compact"] .tab {
   flex-basis: 150px; max-width: 170px; gap: 6px;
@@ -2540,6 +2566,23 @@ body[data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 body[data-band="true"][data-layout="left"]:not([data-design="legacy"]) .toolbar .meter { color: var(--text-dim); }
+/* That wash is over the band, and the band is the strip's colour: the address
+   takes the strip's ink until it is typed in, when it is a field again. */
+body[data-strip-tone="dark"][data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data-design="grid"]) .omnibox:not(:has(#url:focus)) {
+  --text: #eae7e0;
+  --text-dim: #aaa69c;
+}
+body[data-strip-tone="light"][data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data-design="grid"]) .omnibox:not(:has(#url:focus)) {
+  --text: #201f1c;
+  --text-dim: #4f4a41;
+}
+body[data-strip-ink][data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data-design="grid"]) .omnibox:not(:has(#url:focus)) {
+  --text: var(--strip-ink);
+  --text-dim: var(--strip-ink);
+}
+/* Its wash the other way from the ink, as Calm's open tab (above). */
+body[data-strip-ink="#ffffff"][data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data-design="grid"]) .omnibox:not(:has(#url:focus)) { background: rgb(0 0 0 / 0.14); }
+body[data-strip-ink="#000000"][data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data-design="grid"]) .omnibox:not(:has(#url:focus)) { background: rgb(255 255 255 / 0.22); }
 
 /* Calm's floating sidebar is a raised panel in the frame's own tint, rather
    than the near-black step-down the other designs use. */
@@ -2666,15 +2709,21 @@ body[data-design="calm"][data-theme="dark"]:not([data-layout="left"]) .omnibox:n
     background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 }
+/* On a mirrored accent the half-clear field let the frame's colour through
+   under the address: nearly solid there. After the
+   washes above, which it overrides. */
+body[data-strip-ink][data-design="calm"]:not([data-layout="left"]) .omnibox:not(:focus-within) {
+  background: color-mix(in srgb, var(--bg-raised) 88%, transparent);
+}
 /* The open tab on the dark frame: the card colour is too near the frame to
    read, so it is a lighter wash instead, as Arc marks it. */
 body[data-design="calm"][data-theme="dark"]:not([data-layout="left"]) .tab.active {
-  background: color-mix(in srgb, var(--text) 13%, transparent);
+  background: var(--wash, color-mix(in srgb, var(--text) 13%, transparent));
   box-shadow: none;
 }
 @media (prefers-color-scheme: dark) {
   body[data-design="calm"]:not([data-theme="light"]):not([data-layout="left"]) .tab.active {
-    background: color-mix(in srgb, var(--text) 13%, transparent);
+    background: var(--wash, color-mix(in srgb, var(--text) 13%, transparent));
     box-shadow: none;
   }
 }

@@ -35,6 +35,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Pages no longer hammer blocked requests.** CNN asked for one blocked ad file 15,000 times in 40 seconds, using CPU the whole time. A blocked address asked for again and again now gets a slower answer each time, and the blocked count counts it once.
 - **"Open in usual browser" opens your other browser.** When Debrowser was your default browser, the button on Google's sign-in notice handed the page straight back to Debrowser. It now opens Edge on Windows or Safari on macOS, as the button for protected video does.
 - **Installed web apps and extensions' blocking rules survive a crash while saving.** A crash or power cut at the wrong moment could leave the list of installed web apps, or an extension's own blocking rules, empty.
+- **Tab and address text you can read on every strip colour.** With "Match the accent colour", tabs in the background were barely visible on most accents; with Paper, tabs down the side and a dark strip in the light theme, the open tab's title was dark on dark; and with the tabs tucked away, a dark strip in the light theme hid the address in the bar across the top. Each now uses ink that reads on the strip.
 
 ### Security
 
