@@ -90,15 +90,16 @@ for (let t = 0; t < 16; t++) {
 // Encoded straight into reused byte buffers: building it as JS strings made the garbage
 // collector the biggest cost during video.
 let six = { idx: null, bits: null, buf: Buffer.alloc(1 << 20) };
-function sixel(img, maxH) {
-  const { width: w, bpp, data } = img;
-  const h = Math.min(img.height, maxH);
+function sixel(img, maxH, ox = 0, oy = 0, tileW = img.width) {
+  const { bpp, data } = img;
+  const w = Math.min(tileW, img.width - ox);
+  const h = Math.min(img.height, maxH) - oy;
   if (!six.idx || six.idx.length < w * h) six.idx = new Uint8Array(w * h);
   if (!six.bits || six.bits.length < 256 * w) six.bits = new Uint8Array(256 * w);
   const { idx, bits } = six;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const o = (y * w + x) * bpp, d = (BAYER[(y & 3) * 4 + (x & 3)]) << 8;
+      const o = ((oy + y) * img.width + ox + x) * bpp, d = (BAYER[((oy + y) & 3) * 4 + ((ox + x) & 3)]) << 8;
       idx[y * w + x] = QR[d + data[o]] + QG[d + data[o + 1]] + QB[d + data[o + 2]];
     }
   }
@@ -151,6 +152,27 @@ function sixel(img, maxH) {
   }
   str('\x1b\\');
   return Buffer.from(buf.subarray(0, n)); // a copy: the work buffer is reused next frame
+}
+
+/**
+ * A frame as sixel tiles, each placed at its cell: xterm, out of the box,
+ * drops a sixel image wider or taller than 1000 pixels or longer than about
+ * 600 KB, and showed a blank page instead. One image when it fits, as tiles
+ * placed by cell only when it does not, since a terminal that won't say its
+ * cell size leaves the cells a guess, and a wrong guess shows at the seams.
+ * shortcut: a busy 960-pixel-wide tile can still pass 600 KB in xterm; split
+ * by size rather than pixels if that shows up.
+ */
+function sixelTiles(img, maxH, cellW, cellH, top) {
+  const h = Math.min(img.height, maxH), parts = [];
+  const tw = img.width <= 1000 ? img.width : Math.max(1, Math.floor(960 / cellW)) * cellW;
+  const th = h <= 996 ? h : Math.max(1, Math.floor(996 / (6 * cellH))) * 6 * cellH;
+  for (let y = 0; y < h; y += th) {
+    for (let x = 0; x < img.width; x += tw) {
+      parts.push(Buffer.from(`\x1b[${top + y / cellH};${1 + x / cellW}H`), sixel(img, Math.min(h, y + th), x, y, tw));
+    }
+  }
+  return Buffer.concat(parts);
 }
 
 // ---------- quarter blocks: each cell is 2x2 pixels in two colours, truecolor ----------
@@ -538,4 +560,4 @@ function freeName(dir, name) {
   }
 }
 
-module.exports = { freeName, colorOf, cellWidth, textWidth, safeText, fit, decodePng, kittyImage, kittyDelete, sixel, blocks, textCells, TEXT_STYLES, keyInfo, parseInput, pickMode, findChrome, toUrl };
+module.exports = { freeName, colorOf, cellWidth, textWidth, safeText, fit, decodePng, kittyImage, kittyDelete, sixel, sixelTiles, blocks, textCells, TEXT_STYLES, keyInfo, parseInput, pickMode, findChrome, toUrl };

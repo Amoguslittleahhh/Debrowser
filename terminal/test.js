@@ -36,6 +36,12 @@ assert.deepStrictEqual([...img.data], px);
 const six = L.sixel(img, 2).toString('latin1');
 assert.ok(six.startsWith('\x1bP0;1;0q"1;1;2;2') && six.endsWith('-\x1b\\'), 'sixel framing');
 assert.ok(/#\d+[?-~!]/.test(six), 'sixel has pixel data');
+// A frame wider than xterm's 1000-pixel limit goes out as tiles, each at its cell.
+const big = { width: 2000, height: 1200, bpp: 4, data: Buffer.alloc(2000 * 1200 * 4, 200) };
+const tiles = L.sixelTiles(big, 1152, 10, 16, 3).toString('latin1');
+assert.deepStrictEqual(tiles.match(/\x1b\[\d+;\d+H/g), ['\x1b[3;1H', '\x1b[3;97H', '\x1b[3;193H', '\x1b[63;1H', '\x1b[63;97H', '\x1b[63;193H']);
+assert.ok(tiles.includes('"1;1;960;960') && tiles.includes('"1;1;80;192'), 'sixel tiles are at most 960 pixels wide and tall');
+assert.strictEqual(L.sixelTiles(L.decodePng(png(2, 2, px)), 2, 8, 16, 3).toString('latin1').match(/\x1bP/g).length, 1, 'a small frame is one image');
 
 const prev = new Int32Array(3).fill(-1);
 const blk = L.blocks(img, 1, 1, 3, prev);

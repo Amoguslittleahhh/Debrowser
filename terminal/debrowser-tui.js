@@ -355,7 +355,7 @@ function draw(png, again) {
       const old = imgId; imgId = imgId === 1 ? 2 : 1;
       seq = `\x1b[${TOP};1H` + L.kittyImage(png, imgId, cols, pageRows()) + L.kittyDelete(old);
     } else if (mode === 'sixel') {
-      seq = Buffer.concat([Buffer.from(`\x1b[${TOP};1H`), L.sixel(L.decodePng(png), Math.floor((pageRows() * cellH) / 6) * 6)]);
+      seq = L.sixelTiles(L.decodePng(png), Math.floor((pageRows() * cellH) / 6) * 6, cellW, cellH, TOP);
     } else {
       prevCells ||= new Int32Array(cols * pageRows() * 3).fill(-1);
       seq = L.blocks(L.decodePng(png), cols, pageRows(), TOP, prevCells, textMap);
