@@ -108,12 +108,15 @@ const PROBE = `(() => {
   // Any CSS colour (oklch, color-mix, color(srgb ...)) as [r, g, b, alpha 0-1], by painting it.
   const cx = (window.__amCx ||= new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true }));
   const rgb = (c) => { if (!c) return null; cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1);
-    const d = cx.getImageData(0, 0, 1, 1).data; return d[3] ? [d[0] * 255 / d[3], d[1] * 255 / d[3], d[2] * 255 / d[3], d[3] / 255].map((v, i) => i < 3 ? Math.round(v) : v) : [0, 0, 0, 0]; };
+    const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
   const lum = (c) => { if (!c) return null; const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
     return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const contrast = (a, c) => { if (a && a.length > 3) a = over(a, c); const x = lum(a), y = lum(c); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   const over = (top, base) => { const a = top[3]; return [0, 1, 2].map((i) => top[i] * a + base[i] * (1 - a)); };
-  const bgOf = (el, base) => { const stack = []; for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { stack.push(c); if (c[3] >= 1) break; } }
+  const bgOf = (el, base, stop = null) => { const stack = []; for (let e = el; e && e !== stop; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { stack.push(c); if (c[3] >= 1) break; }
+      // A tab drawn by its ::before (Paper's slanted tab) sits under the title too.
+      const p = getComputedStyle(e, '::before'); const pc = p.content !== 'none' && p.position === 'absolute' && parseFloat(p.width) >= e.offsetWidth * 0.8 && parseFloat(p.height) >= e.offsetHeight * 0.8 ? rgb(p.backgroundColor) : null;
+      if (pc && pc[3] > 0) { stack.push(pc); if (pc[3] >= 1) break; } }
     return stack.reverse().reduce((acc, c) => over(c, acc), base); };
   const pageBg = rgb(cs.getPropertyValue('--bg').trim()) || rgb(cs.backgroundColor);
   const box = (el) => { if (!el) return null; const s = getComputedStyle(el); const r = el.getBoundingClientRect();
@@ -129,10 +132,14 @@ const PROBE = `(() => {
     const tab = document.querySelector('.tab.active');
     out.tab = box(tab);
     const title = tab && tab.querySelector('.tab-title');
-    if (title) { const base = pageBg || [255, 255, 255]; out.titleContrast = contrast(rgb(getComputedStyle(title).color), bgOf(title, base)); }
-    out.titleColor = title ? getComputedStyle(title).color + ' on ' + getComputedStyle(tab).backgroundColor : '';
+    if (title && out.tab) { const base = pageBg || [255, 255, 255]; out.titleContrast = contrast(rgb(getComputedStyle(title).color), bgOf(title, base)); }
+    out.titleColor = title ? getComputedStyle(title).color + ' on ' + getComputedStyle(tab).backgroundColor + ' / ' + bgOf(title, pageBg || [255, 255, 255]) : '';
     const other = document.querySelector('.tab:not(.active) .tab-title');
-    if (other) out.otherContrast = contrast(rgb(getComputedStyle(other).color), bgOf(other, pageBg || [255, 255, 255]));
+    if (other && box(other)) out.otherContrast = contrast(rgb(getComputedStyle(other).color), bgOf(other, pageBg || [255, 255, 255]));
+    const url = box(document.getElementById('url')) ? document.getElementById('url') : null;
+    // The band across the top (tabs tucked away) is painted under the toolbar by the body's ::before, in the strip's colour.
+    const under = b.dataset.band === 'true' ? rgb(out.strip || cs.getPropertyValue('--side').trim()) : null;
+    if (url) out.urlContrast = contrast(rgb(getComputedStyle(url).color), under && under[3] ? bgOf(url, under, b) : bgOf(url, pageBg || [255, 255, 255]));
     out.tabMotion = tab ? getComputedStyle(tab).transitionDuration : '';
     out.withBookmarks = b.classList.contains('with-bookmarks');
   }
@@ -299,6 +306,7 @@ module.exports = async function appearanceMatrix(t) {
         if (r.tab && c.position === 'top') expect(r.tab[2] - r.tab[0] <= (c.tabWidth === 'compact' ? 171 : 400), `chrome: ${c.tabWidth} tab ${r.tab[2] - r.tab[0]}px`);
         if (r.titleContrast !== undefined && (c.windowOpacity ?? 1) === 1) expect(r.titleContrast >= 3, `chrome: tab title contrast ${r.titleContrast.toFixed(2)}`);
         if (r.otherContrast !== undefined && (c.windowOpacity ?? 1) === 1) expect(r.otherContrast >= 3, `chrome: other tab title contrast ${r.otherContrast.toFixed(2)}`);
+        if (r.urlContrast !== undefined && (c.windowOpacity ?? 1) === 1) expect(r.urlContrast >= 4.5, `chrome: address text contrast ${r.urlContrast.toFixed(2)}`);
         if (c.reduceMotion && r.tabMotion) expect(r.tabMotion.split(',').every((d) => parseFloat(d) <= 0.001), `chrome: tab still moves (${r.tabMotion})`);
       }
       if (name === 'newtab') {
@@ -375,7 +383,7 @@ module.exports = async function appearanceMatrix(t) {
       // request or a page (dark websites, the wallpaper, a page's answer) gets
       // longer before it counts.
       const slow = bad.some((b) => /^site:|wallpaper|card|no report|console/.test(b));
-      if (!bad.length || same >= (slow ? 30 : 6) || Date.now() > deadline) break;
+      if (!bad.length || same >= (slow ? 30 : 12) || Date.now() > deadline) break;
       await sleep(50);
     }
     // A picture of the first few failures of each kind, for a person to look at.
@@ -427,6 +435,11 @@ module.exports = async function appearanceMatrix(t) {
     }
     const c = comboOf(digits);
     const bad = await settle(c, n);
+    // APPEARANCE_SHOTS=1: the toolbar and tabs of every combination walked (with APPEARANCE_FIX, a few).
+    if (process.env.APPEARANCE_SHOTS) {
+      const name = AX.filter(([, v]) => v.length > 1).map(([k]) => String(c[k]).replace('#', '')).join('-') || String(n);
+      fs.writeFileSync(path.join(outDir, `${name}.png`), (await shell.chromeView.webContents.capturePage()).toPNG());
+    }
     counts.combos++;
     if (bad.length) {
       counts.failed++;
