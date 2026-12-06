@@ -561,3 +561,20 @@ body.with-continue:is([data-design="ledger"], [data-design="paper"], [data-desig
    2026-10-18). The group is centred on its own measured height (--fit), so
    the mark and the field come down into the room the row took. */
 body[data-look] .tiles:not([hidden]) { display: none; }
+
+/* The user's wallpaper (Settings > Appearance), under a veil of the page's own
+   colour so the mark, the line under the field and the tiles stay readable
+   over any picture, light or dark. The field and the card keep their fills. */
+html body.has-wallpaper {
+  background:
+    linear-gradient(color-mix(in srgb, var(--bg) 45%, transparent), color-mix(in srgb, var(--bg) 45%, transparent)),
+    var(--wallpaper) center / cover no-repeat fixed,
+    var(--bg);
+  min-height: 100%;
+}
+/* Text drawn straight on the picture - the mark, today's line, the tiles -
+   gets a halo of the page colour; the veil alone loses to a busy picture. */
+.has-wallpaper main { text-shadow: 0 0 2px var(--bg), 0 0 8px var(--bg), 0 0 16px var(--bg); }
+.has-wallpaper :is(.stat, .receipt, #wordmark, .brand) { color: var(--text); }
+/* Grid's card is drawn in lines only; over a picture it needs a fill. */
+html body.has-wallpaper .continue:not([hidden]) { background: var(--bg); }

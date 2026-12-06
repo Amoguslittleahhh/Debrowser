@@ -2571,6 +2571,26 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     check('the card\'s own menu hides it, and the preference remembers',
       off, `continueCard=${prefs.get('continueCard')}`);
 
+    // A wallpaper chosen in Settings shows behind the page, served from the
+    // profile through the bridge's token. A 1x1 WebP stands in for a picture.
+    {
+      const wp = require('../wallpaper').create(app.getPath('userData'));
+      fs.writeFileSync(wp.file, Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAgA0JaQAA3AA/vuUAAA=', 'base64'));
+      runCommand('set-pref', { key: 'newtabWallpaper', value: 'smoke' });
+      const shown = tabs.create({ url: pages.NEW_TAB_URL, activate: true, realise: true });
+      await waitFor(() => shown.isLive && !shown.loading, { timeoutMs: 10_000 });
+      let got = null;
+      await waitFor(async () => (got = await shown.wc.executeJavaScript(`new Promise((done) => {
+        const m = /url\\("(.+)"\\)/.exec(document.body.style.getPropertyValue('--wallpaper'));
+        if (!document.body.classList.contains('has-wallpaper') || !m) return done(null);
+        const img = new Image(); img.onload = () => done(img.naturalWidth); img.onerror = () => done(0); img.src = m[1];
+      })`).catch(() => null)) === 1, { timeoutMs: 5000 });
+      tabs.close(shown.id);
+      runCommand('set-pref', { key: 'newtabWallpaper', value: '' });
+      fs.rmSync(wp.file, { force: true });
+      check('a chosen wallpaper shows on the new tab page, WebP included', got === 1, `image width ${got}`);
+    }
+
     runCommand('set-pref', { key: 'continueCard', value: true });
     history.items = history.items.filter((e) => e !== planted);
     runCommand('set-pref', { key: 'accent', value: accentBefore });
@@ -2859,6 +2879,22 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       icons.allowed('file:///etc/passwd') === false &&
       icons.allowed('https://a.test/favicon.ico?x=1') === false,
       'default path and reported addresses only');
+  }
+
+  // The new tab wallpaper: its type is read from the bytes, and it is served
+  // only behind the run's token, which a website cannot know.
+  {
+    const { sniff } = require('../wallpaper');
+    const b = (s) => Buffer.from(s, 'latin1');
+    const kinds = [
+      sniff(b('\x89PNG\r\n\x1a\n0000')), sniff(b('\xff\xd8\xff\xe000000000')), sniff(b('GIF89a000000')),
+      sniff(b('RIFF0000WEBPVP8 ')), sniff(b('0000ftypavif0000')), sniff(b('<?xml version="1.0"?>\n<svg xmlns="x"></svg>'))
+    ].join(',');
+    const refused = [sniff(b('<html><svg></svg></html>')), sniff(b('MZ\x90\x00000000000')), sniff(b('RIFF0000WAVEfmt '))];
+    check('the new tab wallpaper accepts images by their bytes and nothing else',
+      kinds === 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml' && refused.every((t) => t === null), kinds);
+    const res = await require('electron').net.fetch(`${pages.SCHEME}://wallpaper/not-the-token`);
+    check('the wallpaper route refuses an address without the run\'s token', res.status === 404, `status ${res.status}`);
   }
 
   /* ---------------------------------------------------------------- */
@@ -6647,7 +6683,8 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       'vault-set', 'vault-remove', 'vault-unlock', 'import-logins-file', 'import-bookmark-file', 'import-from-profile',
       'make-default', 'forget-site', 'site-clear-data', 'safety-revoke', 'check-passwords', 'update-restart',
       'save-payment', 'fill-payment', 'remove-bookmark', 'forget-bookmark', 'toggle-bookmark', 'delete-space',
-      'site-style-set', 'hide-element', 'show-hidden', 'screenshot-page', 'report-problem', 'extension-add']);
+      'site-style-set', 'hide-element', 'show-hidden', 'screenshot-page', 'report-problem', 'extension-add',
+      'choose-wallpaper']);
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'preload', 'chrome-preload.js'), 'utf8');
     const list = src.slice(src.indexOf('const COMMANDS = new Set(['), src.indexOf(']);', src.indexOf('const COMMANDS = new Set([')));
     const names = [...list.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]).filter((c) => !skipRequests.has(c));
