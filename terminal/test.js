@@ -187,7 +187,7 @@ function launch(mode, extraArgs = '', label = mode, shell = null) {
   const r = { out: '' };
   if (process.env.DEBROWSER_TEST_OUT) process.env.DEBROWSER_TUI_LOG = `${process.env.DEBROWSER_TEST_OUT}.${label}.cdp.txt`; // what was said to Chromium, for a failed run
   if (pty) {
-    const t = pty.spawn(shell ? shell.exe : process.execPath, shell ? shell.line([process.execPath, ...args]) : args, { cols: 100, rows: 30, cwd: dir, env: process.env, name: process.env.DEBROWSER_TEST_TERM || 'xterm-256color' });
+    const t = pty.spawn(shell ? shell.exe : process.execPath, shell ? shell.line([process.execPath, ...args]) : args, { cols: 100, rows: 30, cwd: dir, env: process.env, name: process.env.DEBROWSER_TEST_TERM || 'xterm-256color', useConptyDll: mode !== 'blocks' });
     t.onData((d) => { r.out += d; });
     r.write = (s) => t.write(s); r.kill = () => t.kill(); r.resize = (c, h) => t.resize(c, h);
     r.exited = new Promise((res) => t.onExit((e) => res(e.exitCode)));
@@ -327,9 +327,8 @@ let current = null;
 (async () => {
   try {
     for (const mode of ['blocks', 'kitty', 'sixel']) {
-      // ConPTY keeps graphics sequences to itself instead of passing them to the test's end of
-      // the terminal, so on Windows the picture modes can only be checked by eye.
-      if (mode !== 'blocks' && process.platform === 'win32') { console.log(`  ${mode}: skipped (ConPTY)`); continue; }
+      // Windows' own ConPTY keeps picture sequences to itself; the picture modes run through the
+      // one Windows Terminal ships (useConptyDll, above), which passes them on as Windows Terminal does.
       current = launch(mode);
       await (mode === 'blocks' ? full(current) : pictures(current, mode));
     }
