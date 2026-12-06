@@ -221,6 +221,8 @@ module.exports = async function appearanceMatrix(t) {
   const radices = AX.map(([, v]) => v.length);
   const total = radices.reduce((a, r) => a * r, 1);
   const [shardI, shardN] = (process.env.APPEARANCE_SHARD || '0/1').split('/').map(Number);
+  // APPEARANCE_LIST=n1,n2,...: only these positions of the walk, each set from scratch (re-checking failures).
+  const list = (process.env.APPEARANCE_LIST || '').split(',').filter(Boolean).map(Number);
   const from = Math.floor(total * shardI / shardN);
   const to = Math.min(Math.floor(total * (shardI + 1) / shardN), from + (Number(process.env.APPEARANCE_LIMIT) || Infinity));
   console.log(`  ${platform} '${walk}' walk: ${total} combinations over ${AX.length} settings; this shard ${from}..${to - 1}`);
@@ -344,7 +346,8 @@ module.exports = async function appearanceMatrix(t) {
     if (platform !== 'linux') {
       // Translucent across the top: the window clears its background for the strip to show through.
       const winBg = shell.window.getBackgroundColor();
-      const clear = /^#00/.test(winBg) || /^#[0-9a-f]{8}$/i.test(winBg) && winBg.slice(1, 3).toLowerCase() !== 'ff';
+      // #AARRGGBB when it has an alpha; #RRGGBB (which may well start 00, as Windows' blue does) when opaque.
+      const clear = /^#[0-9a-f]{8}$/i.test(winBg) && winBg.slice(1, 3).toLowerCase() !== 'ff';
       if (c.position === 'top' && (c.windowOpacity ?? 1) < 1 && shell.translucentNow()) expect(clear, `window: background ${winBg} while translucent`);
       if ((c.windowOpacity ?? 1) === 1) expect(!clear, `window: background ${winBg} while solid`);
     }
@@ -422,11 +425,19 @@ module.exports = async function appearanceMatrix(t) {
 
   const counts = { combos: 0, failed: 0, byProblem: {}, where: {} };
   const started = Date.now();
-  let digits = grayAt(from, radices);
+  let digits = grayAt(list.length ? list[0] : from, radices);
   for (const [i, [key]] of AX.entries()) apply(key, AX[i][1][digits[i]]);
   await reloadNewTab();
-  for (let n = from; n < to; n++) {
-    if (n > from) {
+  const positions = list.length ? list : null;
+  for (let k = 0, n = positions ? positions[0] : from; positions ? k < positions.length : n < to; k++, n = positions ? positions[k] : n + 1) {
+    if (positions) {
+      if (k > 0) {
+        const next = grayAt(n, radices);
+        for (const [i, [key, vals]] of AX.entries()) if (next[i] !== digits[i]) apply(key, vals[next[i]]);
+        if (next[0] !== digits[0]) await reloadNewTab();
+        digits = next;
+      }
+    } else if (n > from) {
       const next = grayAt(n, radices);
       const i = next.findIndex((d, k) => d !== digits[k]);
       digits = next;
@@ -458,7 +469,7 @@ module.exports = async function appearanceMatrix(t) {
     }
     if (counts.combos % 500 === 0) {
       const rate = counts.combos / ((Date.now() - started) / 1000);
-      console.log(`  ${counts.combos}/${to - from} done, ${counts.failed} failing, ${rate.toFixed(1)}/s`);
+      console.log(`  ${counts.combos}/${list.length || to - from} done, ${counts.failed} failing, ${rate.toFixed(1)}/s`);
       // So a slice cut short by a time limit still leaves what it found.
       fs.writeFileSync(path.join(outDir, 'summary.json'), JSON.stringify({ ...counts, partial: true, walk, range: [from, n] }, null, 1));
       watch();

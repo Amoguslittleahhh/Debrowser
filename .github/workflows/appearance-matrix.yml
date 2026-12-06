@@ -8,7 +8,7 @@ name: Appearance matrix
 on:
   push:
     branches: [claude/research-build]
-    paths: [.github/workflows/appearance-matrix.yml]
+    paths: [.github/workflows/appearance-matrix.yml, .github/appearance-recheck.json]
   workflow_dispatch:
     inputs:
       linux:
@@ -30,6 +30,9 @@ jobs:
     outputs:
       runs: ${{ steps.plan.outputs.runs }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
       - id: plan
         shell: python
         run: |
@@ -37,6 +40,14 @@ jobs:
           n = {'linux': int('${{ inputs.linux || 8 }}'), 'windows': int('${{ inputs.windows || 40 }}'), 'macos': int('${{ inputs.macos || 10 }}')}
           os_name = {'linux': 'ubuntu-latest', 'windows': 'windows-latest', 'macos': 'macos-latest'}
           runs = []
+          # A re-check instead of the whole walk, while this file exists:
+          # [{"system": "windows", "walk": "all", "fix": {...}, "jobs": 4} or {..., "list": [n, ...]}]
+          if os.path.exists('.github/appearance-recheck.json'):
+            for r in json.load(open('.github/appearance-recheck.json')):
+              for j in range(r.get('jobs', 1)):
+                runs.append({'system': r['system'], 'os': os_name[r['system']], 'walk': r['walk'], 'job': j, 'jobs': r.get('jobs', 1),
+                  'fix': json.dumps(r.get('fix', {})), 'list': ','.join(map(str, r.get('list', []))), 'instances': '1' if r.get('list') else ''})
+            n = {}
           for system, jobs in n.items():
             if not jobs: continue
             runs += [{'system': system, 'os': os_name[system], 'walk': 'all', 'job': j, 'jobs': jobs} for j in range(jobs)]
@@ -103,6 +114,10 @@ jobs:
         run: mkdir dist && tar -xf app.tar -C dist && ls dist
       - name: Walk
         shell: bash
+        env:
+          APPEARANCE_FIX: ${{ matrix.fix }}
+          APPEARANCE_LIST: ${{ matrix.list }}
+          APPEARANCE_INSTANCES: ${{ matrix.instances }}
         run: |
           case "${{ matrix.system }}" in
             windows) bin=dist/win-unpacked/Debrowser.exe ;;
