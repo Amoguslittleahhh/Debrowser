@@ -574,7 +574,9 @@ async function queryTerminal() {
   const replies = [];
   await new Promise((done) => {
     const timer = setTimeout(done, 800);
-    replyWait = (seq) => { replies.push(seq); if (/c$/.test(seq)) { clearTimeout(timer); done(); } };
+    // On Windows the console (ConPTY) answers DA1 itself, at once; the cell size comes after, if at all.
+    const last = process.platform === 'win32' ? /^\x1b\[6;\d+;\d+t/ : /c$/;
+    replyWait = (seq) => { replies.push(seq); if (last.test(seq)) { clearTimeout(timer); done(); } };
     out.write('\x1b[16t\x1b[14t\x1b[c'); // cell size, window size, then DA1 (everyone answers DA1)
   });
   replyWait = null;
@@ -586,7 +588,8 @@ async function queryTerminal() {
   const forced = /^(\d+)x(\d+)$/.exec(opt('cell') || '');
   if (forced) { cellW = +forced[1]; cellH = +forced[2]; }
   if (!cellW || !cellH) { cellW = 8; cellH = 16; } // the usual cell when the terminal won't say
-  mode ||= L.pickMode(process.env, replies.find((r) => /c$/.test(r)));
+  const sized = replies.some((r) => /^\x1b\[[46];\d+;\d+t/.test(r));
+  mode ||= L.pickMode(process.env, replies.find((r) => /c$/.test(r)), sized);
   // Blocks draw one character per cell, and 16px monospace is 9.6 CSS px per letter.
   if (mode === 'blocks' && !opt('zoom')) zoom = cellW / 9.6;
   if (process.env.DEBROWSER_TUI_LOG) fs.appendFileSync(process.env.DEBROWSER_TUI_LOG, `${mode} ${cols}x${rows} cell ${cellW}x${cellH} ${JSON.stringify(replies)}\n`);

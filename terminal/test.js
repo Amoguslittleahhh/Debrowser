@@ -120,9 +120,12 @@ assert.strictEqual(L.toUrl('/tmp/a b.html'), 'file:///tmp/a%20b.html');
   assert.deepStrictEqual(['a.zip', '../../x.txt', '..', 'b'].map((n) => path.relative(d, L.freeName(d, n))), ['a (1).zip', '.._.._x.txt', 'download', 'b']);
   fs.rmSync(d, { recursive: true }); }
 
-assert.strictEqual(L.pickMode({ TERM_PROGRAM: 'WezTerm' }), 'kitty');
-assert.strictEqual(L.pickMode({}, '\x1b[?61;4;6;22c'), 'sixel');
-assert.strictEqual(L.pickMode({}, '\x1b[?62;c'), 'blocks');
+assert.strictEqual(L.pickMode({ TERM_PROGRAM: 'WezTerm' }, '', true, 'linux'), 'kitty');
+assert.strictEqual(L.pickMode({}, '\x1b[?61;4;6;22c', false, 'linux'), 'sixel');
+assert.strictEqual(L.pickMode({}, '\x1b[?62;c', false, 'linux'), 'blocks');
+assert.strictEqual(L.pickMode({ WT_SESSION: 'x' }, '\x1b[?61;6;7;22c', true, 'win32'), 'sixel'); // Windows Terminal 1.22+
+assert.strictEqual(L.pickMode({ WT_SESSION: 'x' }, '\x1b[?61;6;7;22c', false, 'win32'), 'blocks'); // older
+assert.strictEqual(L.pickMode({ TERM: 'xterm-kitty' }, '', true, 'win32'), 'blocks');
 assert.strictEqual(L.pickMode({ TMUX: '1', KITTY_WINDOW_ID: '1' }), 'blocks');
 console.log('unit: ok');
 

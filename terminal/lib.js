@@ -496,9 +496,13 @@ function parseInput(str, state = {}, final = false) {
 }
 
 // ---------- which picture protocol the terminal speaks ----------
-function pickMode(env, da1) {
+// On Windows the console in between (ConPTY) answers DA1 itself, without the 4 that means
+// sixel, so the terminal is known by name: Windows Terminal (WT_SESSION) or WezTerm that
+// also passes on the cell-size question (only Windows Terminal 1.22+, which added sixel, does).
+function pickMode(env, da1, sized = false, platform = process.platform) {
   if (['kitty', 'sixel', 'blocks'].includes(env.DEBROWSER_MODE)) return env.DEBROWSER_MODE;
   if (env.TMUX) return 'blocks'; // tmux would need passthrough wrapping
+  if (platform === 'win32') return sized && (env.WT_SESSION || env.TERM_PROGRAM === 'WezTerm') ? 'sixel' : 'blocks';
   if (env.KITTY_WINDOW_ID || env.TERM === 'xterm-kitty' || env.GHOSTTY_RESOURCES_DIR ||
       ['WezTerm', 'ghostty'].includes(env.TERM_PROGRAM)) return 'kitty';
   if (da1 && /^\x1b\[\?[\d;]*c$/.test(da1) && da1.slice(3, -1).split(';').includes('4')) return 'sixel';
