@@ -6822,6 +6822,18 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
         shownMany.includes(15) && shownMany.length === 9 && Math.max(...many.tabs.map((t) => t.to)) < many.plus && many.plus <= 80 &&
         lit[0].ch === 'x' && lit[0].bg.join() === '255,150,50' && lit[0].fg.join() === '0,0,0',
       `cells ${JSON.stringify(cells.map((c) => c.ch))}; keys ${kinds.join(' ')}; rest ${JSON.stringify(events.rest)}`);
+    // Pictures where the terminal shows them: Kitty by name, sixel by its answer, else blocks;
+    // a frame xterm would drop goes out in tiles; Kitty gets the PNG as it is, on the page's cells.
+    const g = require('../../terminal/graphics');
+    const big = { width: 1920, height: 960, bpp: 4, data: Buffer.alloc(1920 * 960 * 4, 128) };
+    const tiles = g.sixelTiles(big, 960, 8, 16, 3).toString('latin1');
+    check('in a terminal that shows pictures, the page is a picture: Kitty as its PNG on the page\'s cells, sixel in tiles xterm takes',
+      g.pick({ TERM: 'xterm-kitty' }) === 'kitty' && g.pick({ TERM_PROGRAM: 'WezTerm' }) === 'kitty' && g.pick({}, '\x1b[?63;1;4c') === 'sixel' &&
+        g.pick({}, '\x1b[?62;22c') === 'blocks' && g.pick({ TERM: 'xterm-kitty', TMUX: '1' }) === 'blocks' &&
+        g.pick({ DEBROWSER_TERMINAL_GRAPHICS: 'blocks', TERM: 'xterm-kitty' }) === 'blocks' &&
+        g.kittyImage(Buffer.from('png'), 1, 80, 20).startsWith('\x1b_Ga=T,f=100,i=1,q=2,C=1,c=80,r=20,m=0;') &&
+        (tiles.match(/\x1bP/g) || []).length === 2 && tiles.includes('"1;1;960;960'),
+      `${(tiles.match(/\x1bP/g) || []).length} sixel tiles`);
     // Text under an opaque banner is not drawn over the banner; text under a
     // card's transparent stretched link still is.
     const tw = new (require('electron').BrowserWindow)({ show: false, width: 600, height: 400 });

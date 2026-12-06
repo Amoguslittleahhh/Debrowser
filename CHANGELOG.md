@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New
+
+- **Debrowser in a terminal shows pages as they really look.** In Kitty, WezTerm, Ghostty and terminals with sixel graphics, `debrowser --terminal` now draws each page as a picture at your screen's full resolution, with the site's own fonts and images, instead of coloured blocks. Other terminals keep the block view. Set `DEBROWSER_TERMINAL_GRAPHICS=blocks` to always use blocks.
+
 ### Improved
 
 - **Tabs down the side move smoothly in Calm.** With tabs down the side, Calm's tabs now fold in and out and slide into place, and the tucked-away tab panel slides in, instead of popping. Tabs across the top stay still, and Reduce motion still turns it all off.
