@@ -148,7 +148,7 @@ handlers['Target.targetCreated'] = async ({ targetInfo: ti }) => {
   send('Fetch.enable', { handleAuthRequests: true, patterns: [{ urlPattern: '*', resourceType: 'Document' }] }, t.session).catch(() => {});
   // A person is reading this page, so it says Chrome rather than HeadlessChrome (same engine, same version);
   // some sites refuse to serve "headless" visitors at all.
-  if (userAgent) send('Emulation.setUserAgentOverride', { userAgent }, t.session).catch(() => {});
+  if (userAgent) send('Emulation.setUserAgentOverride', { userAgent, userAgentMetadata: L.uaMetadata(userAgent) }, t.session).catch(() => {});
   if (mode === 'blocks') {
     // Characters are drawn from the layout, so pages are laid out in a monospace font one cell
     // wide per letter, and the pixel copy of the text is hidden instead of smudging the cells.

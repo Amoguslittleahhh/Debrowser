@@ -36,6 +36,10 @@ assert.deepStrictEqual([...img.data], px);
 const six = L.sixel(img, 2).toString('latin1');
 assert.ok(six.startsWith('\x1bP0;1;0q"1;1;2;2') && six.endsWith('-\x1b\\'), 'sixel framing');
 assert.ok(/#\d+[?-~!]/.test(six), 'sixel has pixel data');
+// Client hints carry the engine's own brands, as real Chromium 156 and 158 report them.
+const hint = (v) => L.uaMetadata(`Mozilla/5.0 Chrome/${v}.0.1.2 Safari/537.36`, 'linux', 'x64').brands.map((b) => `${b.brand} ${b.version}`).join(', ');
+assert.strictEqual(hint(156), 'Not:A-Brand 8, Chromium 156');
+assert.strictEqual(hint(158), 'Not.A/Brand 24, Chromium 158');
 // A frame wider than xterm's 1000-pixel limit goes out as tiles, each at its cell.
 const big = { width: 2000, height: 1200, bpp: 4, data: Buffer.alloc(2000 * 1200 * 4, 200) };
 const tiles = L.sixelTiles(big, 1152, 10, 16, 3).toString('latin1');

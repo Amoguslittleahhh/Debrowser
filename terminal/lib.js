@@ -575,4 +575,18 @@ function freeName(dir, name) {
   }
 }
 
-module.exports = { freeName, colorOf, cellWidth, textWidth, safeText, fit, decodePng, kittyImage, kittyDelete, sixel, sixelTiles, blocks, textCells, TEXT_STYLES, keyInfo, parseInput, pickMode, findChrome, toUrl };
+// Client hints to go with the Chrome user agent: an override without them sends no Sec-CH-UA at all, and
+// bot walls (Akamai on microsoft.com, outlook.live.com) take a Chrome without them for a script. The
+// engine's own brands, GREASE chosen by major version as Chromium chooses it - never another browser's.
+const GREASE_CHARS = [' ', '(', ':', '-', '.', '/', ')', ';', '=', '?', '_'];
+function uaMetadata(userAgent, platform = process.platform, arch = process.arch) {
+  const full = (/Chrome\/([\d.]+)/.exec(userAgent) || [])[1] || '0';
+  const major = Number(full.split('.')[0]);
+  const grease = { brand: `Not${GREASE_CHARS[major % 11]}A${GREASE_CHARS[(major + 1) % 11]}Brand`, version: ['8', '99', '24'][major % 3] };
+  const list = (v) => { const c = { brand: 'Chromium', version: v }, g = { ...grease, version: v === full ? `${grease.version}.0.0.0` : grease.version }; return major % 2 ? [c, g] : [g, c]; };
+  return { brands: list(String(major)), fullVersionList: list(full), fullVersion: full, mobile: false, model: '',
+    platform: { win32: 'Windows', darwin: 'macOS' }[platform] || 'Linux', platformVersion: '',
+    architecture: /arm/.test(arch) ? 'arm' : 'x86', bitness: /64/.test(arch) ? '64' : '32', wow64: false };
+}
+
+module.exports = { freeName, uaMetadata, colorOf, cellWidth, textWidth, safeText, fit, decodePng, kittyImage, kittyDelete, sixel, sixelTiles, blocks, textCells, TEXT_STYLES, keyInfo, parseInput, pickMode, findChrome, toUrl };
