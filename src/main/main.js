@@ -1530,8 +1530,9 @@ function main() {
   const widevine = !INCOGNITO && (!OFFLINE_MODE || SMOKE_TEST) ? startWidevine(log) : null;
 
   // Say Chrome, as the engine is, without the `Electron/…` and app tokens:
-  // streaming sites (and Google's sign-in) turn away a browser they do not
-  // recognise before DRM is even tried. A private window sets its own, uniform
+  // streaming sites turn away a browser they do not recognise before DRM is
+  // even tried. Google's sign-in is the opposite, and gets the full string
+  // (client-hints.js). A private window sets its own, uniform
   // string (incognito/fingerprint.js).
   if (!INCOGNITO) {
     app.userAgentFallback = app.userAgentFallback.replace(/ (?:Electron|debrowser|Debrowser)\/\S+/g, '');
