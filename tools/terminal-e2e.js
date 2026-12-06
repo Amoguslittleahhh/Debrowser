@@ -11,10 +11,12 @@
  * resources\bin\debrowser.cmd run through cmd.exe, so a prompt that does not
  * wait for it fails here: the terminal closes before anything is drawn.
  *
- * Then, except on Windows (ConPTY keeps picture sequences to itself), the
- * same again as a Kitty terminal with 10x20-pixel cells: the page must come as
- * a lossless PNG exactly the size of the page's cells in pixels - never scaled
- * down, so never blurry - and without the block mode's monospace text.
+ * Then the same again as a picture terminal with 10x20-pixel cells: Kitty and
+ * sixel on Linux and macOS, sixel on Windows (Windows Terminal's own), through the
+ * ConPTY that Windows Terminal ships (node-pty's useConptyDll), which passes
+ * pictures on where Windows' built-in one keeps them. The page must come
+ * exactly the size of the page's cells in pixels - never scaled down, so
+ * never blurry - and without the block mode's monospace text.
  * Used by .github/workflows/terminal-mode.yml.
  */
 
@@ -39,11 +41,14 @@ const server = http.createServer((req, res) => {
     `<script>setInterval(() => { document.title = getComputedStyle(document.querySelector('h1')).fontFamily.includes('monospace') ? 'mono' : '${TITLE}'; }, 200)</script>`);
 });
 
-/** One run in a terminal. `kitty`: pretend to be Kitty, and answer its questions. */
-function session(url, kitty) {
+/**
+ * One run in a terminal. `kind`: '' for a plain one, or 'kitty' / 'sixel' to
+ * pretend to be that and answer its questions.
+ */
+function session(url, kind) {
   return new Promise((resolve) => {
     const args = [...extra, '--terminal', url];
-    const env = { ...process.env, TERM: kitty ? 'xterm-kitty' : 'xterm-256color' };
+    const env = { ...process.env, TERM: kind === 'kitty' ? 'xterm-kitty' : 'xterm-256color' };
     delete env.KITTY_WINDOW_ID;
     delete env.TMUX;
     let out = '';
@@ -55,7 +60,7 @@ function session(url, kitty) {
     if (pty) {
       const win = process.platform === 'win32';
       const t = pty.spawn(win ? 'cmd.exe' : program, win ? ['/d', '/c', program, ...args] : args,
-        { cols: COLS, rows: ROWS, env, name: env.TERM });
+        { cols: COLS, rows: ROWS, env, name: env.TERM, useConptyDll: !!kind });
       t.onData((d) => { out += d; });
       t.onExit(({ exitCode }) => { exited = exitCode; });
       write = (s) => t.write(s); kill = () => t.kill();
@@ -69,23 +74,23 @@ function session(url, kitty) {
       write = (s) => p.stdin.write(s); kill = () => p.kill();
     }
     const fail = (why) => {
-      console.error(`FAIL${kitty ? ' (kitty)' : ''}: ${why}\n--- screen text (last 3000 chars) ---\n${strip(out).slice(-3000)}`);
+      console.error(`FAIL${kind ? ` (${kind})` : ''}: ${why}\n--- screen text (last 3000 chars) ---\n${strip(out).slice(-3000)}`);
       try { kill(); } catch { /* gone */ }
       resolve(false);
     };
     const started = Date.now();
     let answered = false;
     const tick = setInterval(() => {
-      if (kitty && !answered && out.includes('\x1b[c')) {
+      if (kind && !answered && out.includes('\x1b[c')) {
         answered = true;
-        write(`\x1b[6;${CELL[1]};${CELL[0]}t\x1b[?62;22c`);
+        write(`\x1b[6;${CELL[1]};${CELL[0]}t\x1b[?62;${kind === 'sixel' ? '4;' : ''}22c`);
       }
       const text = strip(out);
       if (exited !== null) { clearInterval(tick); return fail(`exited (${exited}) before drawing the page`); }
-      const why = kitty ? sharp(out, text) : ((text.includes(TITLE) || text.includes('mono')) && text.includes(WORD) ? '' : 'waiting');
+      const why = kind ? sharp(out, text, kind) : ((text.includes(TITLE) || text.includes('mono')) && text.includes(WORD) ? '' : 'waiting');
       if (!why) {
         clearInterval(tick);
-        console.log(`${kitty ? 'kitty: ' : ''}drawn in ${Date.now() - started} ms: ${kitty ? `a ${PAGE.join('x')} PNG, one page pixel to one screen pixel, the page's own font` : 'title and page text are on screen'}`);
+        console.log(`${kind ? `${kind}: ` : ''}drawn in ${Date.now() - started} ms: ${kind ? `a ${PAGE.join('x')} picture, one page pixel to one screen pixel, the page's own font` : 'title and page text are on screen'}`);
         write('\x11');   // Ctrl+Q
         const asked = Date.now();
         const wait = setInterval(() => {
@@ -94,19 +99,25 @@ function session(url, kitty) {
             // ConPTY's exit can come without a code (node-pty): then the restore below is the proof.
             if (exited !== 0 && exited !== undefined) return fail(`Ctrl+Q exited with ${exited}`);
             if (!out.includes('\x1b[?1049l')) return fail('the terminal was not restored');
-            console.log(`PASS${kitty ? ' (kitty)' : ''}: Ctrl+Q quit cleanly and restored the terminal`);
+            console.log(`PASS${kind ? ` (${kind})` : ''}: Ctrl+Q quit cleanly and restored the terminal`);
             resolve(true);
           } else if (Date.now() - asked > 15000) { clearInterval(wait); fail('Ctrl+Q did not quit within 15 s (keys not reaching it?)'); }
         }, 100);
-      } else if (Date.now() - started > 90000) { clearInterval(tick); fail(`page not drawn within 90 s${kitty ? `: ${why}` : ''}`); }
+      } else if (Date.now() - started > 90000) { clearInterval(tick); fail(`page not drawn within 90 s${kind ? `: ${why}` : ''}`); }
     }, 200);
   });
 }
 
-/** '' when the last whole Kitty picture is the page, sharp; else what is wrong. */
-function sharp(out, text) {
+/** '' when the last whole picture is the page, sharp; else what is wrong. */
+function sharp(out, text, kind) {
   if (text.includes('mono')) return 'the page was given the block mode\'s monospace font';
   if (!text.includes(TITLE)) return 'waiting for the title';
+  if (kind === 'sixel') {
+    // One sixel image (the page fits xterm's limits): its raster size is the page's.
+    const sizes = [...out.matchAll(/\x1bP0;1;0q"1;1;(\d+);(\d+)/g)].map((m) => `${m[1]}x${m[2]}`);
+    if (!sizes.length) return 'no sixel picture yet';
+    return sizes.includes(PAGE.join('x')) ? '' : `the sixel pictures are ${[...new Set(sizes)].join(', ')}, not the page's ${PAGE.join('x')} pixels`;
+  }
   const pictures = [...out.matchAll(/\x1b_G(a=T[^;]*);([^\x1b]*)\x1b\\((?:\x1b_Gm=[01];[^\x1b]*\x1b\\)*)/g)];
   const last = pictures.filter((m) => /m=0;[^\x1b]*\x1b\\$/.test(m[0]) || /m=0/.test(m[1])).pop();
   if (!last) return 'no Kitty picture yet';
@@ -138,8 +149,8 @@ function chunks(png, type) {
 
 server.listen(0, '127.0.0.1', async () => {
   const url = `http://127.0.0.1:${server.address().port}/`;
-  let ok = await session(url, false);
-  if (ok && process.platform !== 'win32') ok = await session(url, true);
+  let ok = await session(url, '');
+  for (const kind of process.platform === 'win32' ? ['sixel'] : ['kitty', 'sixel']) if (ok) ok = await session(url, kind);
   server.close();
   setTimeout(() => process.exit(ok ? 0 : 1), 200).unref();
 });
