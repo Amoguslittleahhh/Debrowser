@@ -335,19 +335,24 @@ class TerminalBrowser {
         this.input.removeListener('data', listen);
         const da1 = (/\x1b\[\?[\d;]*c/.exec(got) || [])[0];
         let m;
+        let sized = true;
         if ((m = /\x1b\[6;(\d+);(\d+)t/.exec(got))) { this.cellH = +m[1]; this.cellW = +m[2]; }
         else if ((m = /\x1b\[4;(\d+);(\d+)t/.exec(got))) { this.cellH = Math.floor(m[1] / this.rows); this.cellW = Math.floor(m[2] / this.cols); }
+        else sized = false;
         // shortcut: a terminal that won't say its cell size (xterm, by default)
         // gets the usual 8x16 guessed; a wrong guess draws the page a little
         // large or small. Upgrade by reading TIOCGWINSZ's pixel size.
         if (!(this.cellW > 0 && this.cellH > 0)) { this.cellW = CELL_W; this.cellH = CELL_H; }
-        this.graphics = graphics.pick(this.env, da1);
+        this.graphics = graphics.pick(this.env, da1, sized && this.cellW > 0 && this.cellH > 0);
         process.stderr.write(`terminal: ${this.graphics}, cell ${this.cellW}x${this.cellH}, answers ${JSON.stringify(got)}\n`);
         // What came in after the answers is typing.
         const rest = got.replace(/\x1b\[\?[\d;]*c|\x1b\[[46];\d+;\d+t/g, '');
         done(rest);
       };
-      const listen = (chunk) => { got += chunk.toString('latin1'); if (/\x1b\[\?[\d;]*c/.test(got)) finish(); };
+      // On Windows the console answers "what are you" itself, at once, and the
+      // terminal's cell size comes after it, if at all.
+      const last = process.platform === 'win32' ? /\x1b\[6;\d+;\d+t/ : /\x1b\[\?[\d;]*c/;
+      const listen = (chunk) => { got += chunk.toString('latin1'); if (last.test(got)) finish(); };
       const timer = setTimeout(finish, 800);
       this.input.on('data', listen);
       this.out.write('\x1b[16t\x1b[14t\x1b[c');

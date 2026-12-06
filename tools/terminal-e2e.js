@@ -49,6 +49,9 @@ function session(url, kind) {
   return new Promise((resolve) => {
     const args = [...extra, '--terminal', url];
     const env = { ...process.env, TERM: kind === 'kitty' ? 'xterm-kitty' : 'xterm-256color' };
+    // Windows Terminal is known by name there (graphics.js pick).
+    if (kind === 'sixel' && process.platform === 'win32') env.WT_SESSION = 'e2e';
+    else delete env.WT_SESSION;
     delete env.KITTY_WINDOW_ID;
     delete env.TMUX;
     let out = '';

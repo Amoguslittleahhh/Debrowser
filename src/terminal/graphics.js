@@ -16,12 +16,20 @@
 /**
  * Which pictures this terminal shows: "kitty", "sixel" or "blocks".
  * DEBROWSER_TERMINAL_GRAPHICS forces one. `da1` is the terminal's answer to
- * "what are you" (CSI c); a 4 in it means sixel.
+ * "what are you" (CSI c); a 4 in it means sixel. `sized`: the terminal said
+ * how big a cell is in pixels (CSI 16t or 14t).
+ *
+ * On Windows the console in between (ConPTY) answers "what are you" itself,
+ * without the 4, so the terminal is known by name instead: Windows Terminal
+ * (WT_SESSION) and WezTerm draw sixel, and passing on the cell-size question
+ * is something only Windows Terminal 1.22+ does, the version that added
+ * sixel. Kitty's pictures don't get through ConPTY, so never Kitty there.
  */
-function pick(env, da1) {
+function pick(env, da1, sized = false, platform = process.platform) {
   const forced = String(env.DEBROWSER_TERMINAL_GRAPHICS || '').toLowerCase();
   if (['kitty', 'sixel', 'blocks'].includes(forced)) return forced;
   if (env.TMUX) return 'blocks'; // tmux would need passthrough wrapping
+  if (platform === 'win32') return sized && (env.WT_SESSION || env.TERM_PROGRAM === 'WezTerm') ? 'sixel' : 'blocks';
   if (env.KITTY_WINDOW_ID || env.TERM === 'xterm-kitty' || env.GHOSTTY_RESOURCES_DIR ||
       ['WezTerm', 'ghostty'].includes(env.TERM_PROGRAM)) return 'kitty';
   if (da1 && /^\x1b\[\?[\d;]*c$/.test(da1) && da1.slice(3, -1).split(';').includes('4')) return 'sixel';
