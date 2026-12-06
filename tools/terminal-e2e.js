@@ -10,10 +10,16 @@
  * drawn, presses Ctrl+Q, and wants a clean exit. On Windows <program> is
  * resources\bin\debrowser.cmd run through cmd.exe, so a prompt that does not
  * wait for it fails here: the terminal closes before anything is drawn.
+ *
+ * Then, except on Windows (ConPTY keeps picture sequences to itself), the
+ * same again as a Kitty terminal with 10x20-pixel cells: the page must come as
+ * a lossless PNG exactly the size of the page's cells in pixels - never scaled
+ * down, so never blurry - and without the block mode's monospace text.
  * Used by .github/workflows/terminal-mode.yml.
  */
 
 const http = require('http');
+const zlib = require('zlib');
 const { spawn } = require('child_process');
 
 const [program, ...extra] = process.argv.slice(2);
@@ -21,64 +27,119 @@ if (!program) { console.error('usage: node tools/terminal-e2e.js <program> [args
 
 const TITLE = 'e2etitle';
 const WORD = 'terminalcheck';
-const strip = (s) => s.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '').replace(/\x1b\[[0-9;?<>=]*[ -/]*[@-~]/g, '').replace(/\x1b[()][0-9A-Za-z]|\x1b[=>78]/g, '');
+const COLS = 100;
+const ROWS = 30;
+const CELL = [10, 20];                         // what the pretend Kitty says a cell is
+const PAGE = [COLS * CELL[0], (ROWS - 3) * CELL[1]];
+const strip = (s) => s.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '').replace(/\x1b_G[^\x1b]*\x1b\\/g, '').replace(/\x1b\[[0-9;?<>=]*[ -/]*[@-~]/g, '').replace(/\x1b[()][0-9A-Za-z]|\x1b[=>78]/g, '');
 
 const server = http.createServer((req, res) => {
   res.setHeader('content-type', 'text/html');
-  res.end(`<title>${TITLE}</title><body style="background:#fff;color:#000"><h1>${WORD}</h1>`);
+  res.end(`<title>${TITLE}</title><body style="background:#fff;color:#000;font:24px serif"><h1>${WORD}</h1>` +
+    `<script>setInterval(() => { document.title = getComputedStyle(document.querySelector('h1')).fontFamily.includes('monospace') ? 'mono' : '${TITLE}'; }, 200)</script>`);
 });
 
-server.listen(0, '127.0.0.1', () => {
-  const url = `http://127.0.0.1:${server.address().port}/`;
-  const args = [...extra, '--terminal', url];
-  let out = '';
-  let exited = null;
-  let write;
-  let kill;
-  let pty = null;
-  try { pty = require('node-pty'); } catch { /* script(1) instead */ }
-  if (pty) {
-    const win = process.platform === 'win32';
-    const t = pty.spawn(win ? 'cmd.exe' : program, win ? ['/d', '/c', program, ...args] : args,
-      { cols: 100, rows: 30, env: process.env, name: 'xterm-256color' });
-    t.onData((d) => { out += d; });
-    t.onExit(({ exitCode }) => { exited = exitCode; });
-    write = (s) => t.write(s); kill = () => t.kill();
-  } else {
-    const q = (a) => `'${String(a).replace(/'/g, "'\\''")}'`;
-    const p = spawn('script', ['-qfec', `stty cols 100 rows 30; ${[program, ...args].map(q).join(' ')}`, '/dev/null'],
-      { stdio: ['pipe', 'pipe', 'inherit'] });
-    p.stdout.on('data', (d) => { out += d; });
-    p.on('exit', (code) => { exited = code; });
-    write = (s) => p.stdin.write(s); kill = () => p.kill();
-  }
+/** One run in a terminal. `kitty`: pretend to be Kitty, and answer its questions. */
+function session(url, kitty) {
+  return new Promise((resolve) => {
+    const args = [...extra, '--terminal', url];
+    const env = { ...process.env, TERM: kitty ? 'xterm-kitty' : 'xterm-256color' };
+    delete env.KITTY_WINDOW_ID;
+    delete env.TMUX;
+    let out = '';
+    let exited = null;
+    let write;
+    let kill;
+    let pty = null;
+    try { pty = require('node-pty'); } catch { /* script(1) instead */ }
+    if (pty) {
+      const win = process.platform === 'win32';
+      const t = pty.spawn(win ? 'cmd.exe' : program, win ? ['/d', '/c', program, ...args] : args,
+        { cols: COLS, rows: ROWS, env, name: env.TERM });
+      t.onData((d) => { out += d; });
+      t.onExit(({ exitCode }) => { exited = exitCode; });
+      write = (s) => t.write(s); kill = () => t.kill();
+    } else {
+      const q = (a) => `'${String(a).replace(/'/g, "'\\''")}'`;
+      const p = spawn('script', ['-qfec', `stty cols ${COLS} rows ${ROWS}; ${[program, ...args].map(q).join(' ')}`, '/dev/null'],
+        { stdio: ['pipe', 'pipe', 'inherit'], env });
+      p.stdout.setEncoding('latin1');
+      p.stdout.on('data', (d) => { out += d; });
+      p.on('exit', (code) => { exited = code; });
+      write = (s) => p.stdin.write(s); kill = () => p.kill();
+    }
+    const fail = (why) => {
+      console.error(`FAIL${kitty ? ' (kitty)' : ''}: ${why}\n--- screen text (last 3000 chars) ---\n${strip(out).slice(-3000)}`);
+      try { kill(); } catch { /* gone */ }
+      resolve(false);
+    };
+    const started = Date.now();
+    let answered = false;
+    const tick = setInterval(() => {
+      if (kitty && !answered && out.includes('\x1b[c')) {
+        answered = true;
+        write(`\x1b[6;${CELL[1]};${CELL[0]}t\x1b[?62;22c`);
+      }
+      const text = strip(out);
+      if (exited !== null) { clearInterval(tick); return fail(`exited (${exited}) before drawing the page`); }
+      const why = kitty ? sharp(out, text) : ((text.includes(TITLE) || text.includes('mono')) && text.includes(WORD) ? '' : 'waiting');
+      if (!why) {
+        clearInterval(tick);
+        console.log(`${kitty ? 'kitty: ' : ''}drawn in ${Date.now() - started} ms: ${kitty ? `a ${PAGE.join('x')} PNG, one page pixel to one screen pixel, the page's own font` : 'title and page text are on screen'}`);
+        write('\x11');   // Ctrl+Q
+        const asked = Date.now();
+        const wait = setInterval(() => {
+          if (exited !== null) {
+            clearInterval(wait);
+            // ConPTY's exit can come without a code (node-pty): then the restore below is the proof.
+            if (exited !== 0 && exited !== undefined) return fail(`Ctrl+Q exited with ${exited}`);
+            if (!out.includes('\x1b[?1049l')) return fail('the terminal was not restored');
+            console.log(`PASS${kitty ? ' (kitty)' : ''}: Ctrl+Q quit cleanly and restored the terminal`);
+            resolve(true);
+          } else if (Date.now() - asked > 15000) { clearInterval(wait); fail('Ctrl+Q did not quit within 15 s (keys not reaching it?)'); }
+        }, 100);
+      } else if (Date.now() - started > 90000) { clearInterval(tick); fail(`page not drawn within 90 s${kitty ? `: ${why}` : ''}`); }
+    }, 200);
+  });
+}
 
-  const started = Date.now();
-  const fail = (why) => {
-    console.error(`FAIL: ${why}\n--- screen text (last 3000 chars) ---\n${strip(out).slice(-3000)}`);
-    try { kill(); } catch { /* gone */ }
-    setTimeout(() => process.exit(1), 500).unref();
-    process.exitCode = 1;
-  };
-  const tick = setInterval(() => {
-    const text = strip(out);
-    if (exited !== null) { clearInterval(tick); return fail(`exited (${exited}) before drawing the page`); }
-    if (text.includes(TITLE) && text.includes(WORD)) {
-      clearInterval(tick);
-      console.log(`drawn in ${Date.now() - started} ms: title and page text are on screen`);
-      write('\x11');   // Ctrl+Q
-      const asked = Date.now();
-      const wait = setInterval(() => {
-        if (exited !== null) {
-          clearInterval(wait);
-          // ConPTY's exit can come without a code (node-pty): then the restore below is the proof.
-          if (exited !== 0 && exited !== undefined) return fail(`Ctrl+Q exited with ${exited}`);
-          if (!out.includes('\x1b[?1049l')) return fail('the terminal was not restored');
-          console.log('PASS: Ctrl+Q quit cleanly and restored the terminal');
-          server.close();
-          setTimeout(() => process.exit(0), 200).unref();
-        } else if (Date.now() - asked > 15000) { clearInterval(wait); fail('Ctrl+Q did not quit within 15 s (keys not reaching it?)'); }
-      }, 100);
-    } else if (Date.now() - started > 90000) { clearInterval(tick); fail('page not drawn within 90 s'); }
-  }, 200);
+/** '' when the last whole Kitty picture is the page, sharp; else what is wrong. */
+function sharp(out, text) {
+  if (text.includes('mono')) return 'the page was given the block mode\'s monospace font';
+  if (!text.includes(TITLE)) return 'waiting for the title';
+  const pictures = [...out.matchAll(/\x1b_G(a=T[^;]*);([^\x1b]*)\x1b\\((?:\x1b_Gm=[01];[^\x1b]*\x1b\\)*)/g)];
+  const last = pictures.filter((m) => /m=0;[^\x1b]*\x1b\\$/.test(m[0]) || /m=0/.test(m[1])).pop();
+  if (!last) return 'no Kitty picture yet';
+  const head = last[1];
+  if (!/f=100/.test(head)) return `not a PNG: ${head}`;
+  if (!head.includes(`c=${COLS},r=${ROWS - 3}`)) return `not placed on the page's cells: ${head}`;
+  const b64 = last[2] + [...last[3].matchAll(/m=[01];([^\x1b]*)/g)].map((m) => m[1]).join('');
+  const png = Buffer.from(b64, 'base64');
+  if (png.toString('latin1', 12, 16) !== 'IHDR') return 'not a PNG';
+  const size = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  if (size.join() !== PAGE.join()) return `the picture is ${size.join('x')}, not the page's ${PAGE.join('x')} pixels`;
+  // Not a blank frame: some dark pixels (the heading) on the white.
+  try {
+    const raw = zlib.inflateSync(Buffer.concat(chunks(png, 'IDAT')));
+    if (!raw.some((v) => v < 64)) return 'the picture is blank';
+  } catch (err) { return `PNG unreadable: ${err.message}`; }
+  return '';
+}
+
+function chunks(png, type) {
+  const out = [];
+  for (let i = 8; i + 8 <= png.length;) {
+    const len = png.readUInt32BE(i);
+    if (png.toString('latin1', i + 4, i + 8) === type) out.push(png.subarray(i + 8, i + 8 + len));
+    i += 12 + len;
+  }
+  return out;
+}
+
+server.listen(0, '127.0.0.1', async () => {
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  let ok = await session(url, false);
+  if (ok && process.platform !== 'win32') ok = await session(url, true);
+  server.close();
+  setTimeout(() => process.exit(ok ? 0 : 1), 200).unref();
 });
