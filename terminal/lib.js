@@ -157,20 +157,31 @@ function sixel(img, maxH, ox = 0, oy = 0, tileW = img.width) {
 /**
  * A frame as sixel tiles, each placed at its cell: xterm, out of the box,
  * drops a sixel image wider or taller than 1000 pixels or longer than about
- * 600 KB, and showed a blank page instead. One image when it fits, as tiles
- * placed by cell only when it does not, since a terminal that won't say its
- * cell size leaves the cells a guess, and a wrong guess shows at the seams.
- * shortcut: a busy 960-pixel-wide tile can still pass 600 KB in xterm; split
- * by size rather than pixels if that shows up.
+ * 600 KB, and showed a blank page instead. One image when it fits; else
+ * tiles at most 960 pixels square, and a tile whose sixels still come to
+ * more than 500 KB (dense text) split in half, by whole groups of 6 cell
+ * rows, until each fits. Placed by cell, so a terminal that won't say its
+ * cell size leaves the cells a guess, and a wrong guess shows at the seams:
+ * the fewer tiles the better.
  */
+const SIXEL_MAX = 500000;
 function sixelTiles(img, maxH, cellW, cellH, top) {
   const h = Math.min(img.height, maxH), parts = [];
   const tw = img.width <= 1000 ? img.width : Math.max(1, Math.floor(960 / cellW)) * cellW;
-  const th = h <= 996 ? h : Math.max(1, Math.floor(996 / (6 * cellH))) * 6 * cellH;
-  for (let y = 0; y < h; y += th) {
-    for (let x = 0; x < img.width; x += tw) {
-      parts.push(Buffer.from(`\x1b[${top + y / cellH};${1 + x / cellW}H`), sixel(img, Math.min(h, y + th), x, y, tw));
+  const unit = 6 * cellH;   // a whole number of cell rows and of sixel bands
+  const th = h <= 996 ? h : Math.max(1, Math.floor(996 / unit)) * unit;
+  const tile = (x, y, height) => {
+    const seq = sixel(img, y + height, x, y, tw);
+    if (seq.length > SIXEL_MAX && height > unit) {
+      const half = Math.max(1, Math.floor(height / unit / 2)) * unit;
+      tile(x, y, half);
+      tile(x, y + half, height - half);
+      return;
     }
+    parts.push(Buffer.from(`\x1b[${top + y / cellH};${1 + x / cellW}H`), seq);
+  };
+  for (let y = 0; y < h; y += th) {
+    for (let x = 0; x < img.width; x += tw) tile(x, y, Math.min(th, h - y));
   }
   return Buffer.concat(parts);
 }
