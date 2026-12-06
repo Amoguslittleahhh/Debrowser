@@ -342,6 +342,7 @@ class TerminalBrowser {
         // large or small. Upgrade by reading TIOCGWINSZ's pixel size.
         if (!(this.cellW > 0 && this.cellH > 0)) { this.cellW = CELL_W; this.cellH = CELL_H; }
         this.graphics = graphics.pick(this.env, da1);
+        process.stderr.write(`terminal: ${this.graphics}, cell ${this.cellW}x${this.cellH}, answers ${JSON.stringify(got)}\n`);
         // What came in after the answers is typing.
         const rest = got.replace(/\x1b\[\?[\d;]*c|\x1b\[[46];\d+;\d+t/g, '');
         done(rest);

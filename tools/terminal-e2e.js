@@ -74,6 +74,7 @@ function session(url, kind) {
       write = (s) => p.stdin.write(s); kill = () => p.kill();
     }
     const fail = (why) => {
+      if (kind) console.error(`asked: ${answered}; terminal.log: ${log()}`);
       console.error(`FAIL${kind ? ` (${kind})` : ''}: ${why}\n--- screen text (last 3000 chars) ---\n${strip(out).slice(-3000)}`);
       try { kill(); } catch { /* gone */ }
       resolve(false);
@@ -106,6 +107,15 @@ function session(url, kind) {
       } else if (Date.now() - started > 90000) { clearInterval(tick); fail(`page not drawn within 90 s${kind ? `: ${why}` : ''}`); }
     }, 200);
   });
+}
+
+/** The end of debrowser --terminal's log, which says what it took the terminal for. */
+function log() {
+  const os = require('os');
+  const path = require('path');
+  const base = process.platform === 'win32' ? process.env.APPDATA : process.platform === 'darwin'
+    ? path.join(os.homedir(), 'Library', 'Application Support') : (process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'));
+  try { return require('fs').readFileSync(path.join(base, 'Debrowser', 'Terminal', 'terminal.log'), 'utf8').split('\n').filter((l) => l.startsWith('terminal:')).slice(-2).join(' | '); } catch (err) { return err.message; }
 }
 
 /** '' when the last whole picture is the page, sharp; else what is wrong. */
