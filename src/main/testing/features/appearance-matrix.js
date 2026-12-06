@@ -426,6 +426,8 @@ module.exports = async function appearanceMatrix(t) {
     if (counts.combos % 500 === 0) {
       const rate = counts.combos / ((Date.now() - started) / 1000);
       console.log(`  ${counts.combos}/${to - from} done, ${counts.failed} failing, ${rate.toFixed(1)}/s`);
+      // So a slice cut short by a time limit still leaves what it found.
+      fs.writeFileSync(path.join(outDir, 'summary.json'), JSON.stringify({ ...counts, partial: true, walk, range: [from, n] }, null, 1));
       watch();
     }
   }
