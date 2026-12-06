@@ -818,7 +818,10 @@ class Tab {
     wc.on('did-finish-load', () => this.emit('loaded'));
     // Each document, as soon as it is parsed: when a site's own style goes in (site-styles.js).
     wc.on('dom-ready', () => this.emit('dom-ready'));
-    wc.on('did-navigate', (_e, url) => { if (isGoogleRefusal(url)) this.emit('sign-in-refused', { url }); });
+    // Google's sign-in is one page: the refusal usually arrives in-page.
+    for (const ev of ['did-navigate', 'did-navigate-in-page']) {
+      wc.on(ev, (_e, url) => { if (isGoogleRefusal(url)) this.emit('sign-in-refused', { url }); });
+    }
 
     // New windows open as tabs rather than popups.
     // A shift-click, or a page's own pop-up, asks for a new window: that is a
@@ -840,7 +843,9 @@ class Tab {
         return { action: 'deny' };
       });
       popup.on('will-navigate', (event, to) => { if (pages.isInternal(to)) event.preventDefault(); });
-      popup.on('did-navigate', (_e, to) => { if (isGoogleRefusal(to)) this.emit('sign-in-refused', { url: to }); });
+      for (const ev of ['did-navigate', 'did-navigate-in-page']) {
+        popup.on(ev, (_e, to) => { if (isGoogleRefusal(to)) this.emit('sign-in-refused', { url: to }); });
+      }
       popup.on('will-redirect', (event, to) => { if (pages.isInternal(to)) event.preventDefault(); });
     };
     // At most a few at once, so a page cannot bury the screen in them; the
