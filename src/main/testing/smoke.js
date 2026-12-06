@@ -6822,6 +6822,16 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
         shownMany.includes(15) && shownMany.length === 9 && Math.max(...many.tabs.map((t) => t.to)) < many.plus && many.plus <= 80 &&
         lit[0].ch === 'x' && lit[0].bg.join() === '255,150,50' && lit[0].fg.join() === '0,0,0',
       `cells ${JSON.stringify(cells.map((c) => c.ch))}; keys ${kinds.join(' ')}; rest ${JSON.stringify(events.rest)}`);
+    // Text under an opaque banner is not drawn over the banner; text under a
+    // card's transparent stretched link still is.
+    const tw = new (require('electron').BrowserWindow)({ show: false, width: 600, height: 400 });
+    await tw.loadURL('data:text/html,' + encodeURIComponent('<body style="margin:0;font:16px monospace"><p>seenone</p>' +
+      '<div style="position:relative"><p>cardtwo</p><a href="#" style="position:absolute;inset:0"></a></div>' +
+      '<p style="margin-top:60px">underthree</p><div style="position:fixed;top:100px;left:0;right:0;height:60px;background:#222;color:#fff">bannerfour</div>'));
+    const words = ((await tw.webContents.executeJavaScript(require('../../terminal').COLLECT_TEXT, true)) || []).map((t) => t[2]).join('');
+    tw.destroy();
+    check('in a terminal, text under an opaque banner is left out, and text under a transparent link is kept',
+      words.includes('seenone') && words.includes('cardtwo') && words.includes('bannerfour') && !words.includes('underthree'), words);
   }
 
   /* ---------------------------------------------------------------- */

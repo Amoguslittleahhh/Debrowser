@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Debrowser in a terminal no longer writes page text over cookie banners.** Words under a banner or a bar laid over the page were drawn on top of it. Text hidden under something solid is now left out, as it is in a window.
 - **No white flash when opening a tab.** A new tab showed a plain white page for a moment before taking on your theme, which flashed beside a dark tab bar. It now opens in your theme from the first frame.
 - **No coloured outline round pages.** With Calm, tabs across the top and a see-through tab bar, the window's Mica or Acrylic showed as a thin outline round every page. The page now sits flush under the toolbar, so the glass stays on the tab and address bars.
 
