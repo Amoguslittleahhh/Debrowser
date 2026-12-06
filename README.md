@@ -1,67 +1,4 @@
-# Debrowser
-
-> [!IMPORTANT]
-> **Windows 11: if Smart App Control blocks the installer or uninstaller, run it again a minute later.**
-> Debrowser is not code-signed yet, so Windows checks each new file with Microsoft first, and the first
-> run can be blocked while that check finishes. If SmartScreen says "Windows protected your PC" instead,
-> choose More info → Run anyway. [Why the builds are unsigned](#code-signing-policy)
-
-![Debrowser in its default design, Ledger, on a new tab](docs/screenshots/hero.png)
-
-A web browser built around one idea: **a tab should hold the least memory and
-CPU it can get away with, and you should never be able to tell.** Built on
-Chromium (through Electron 44), so real websites work. The current release is
-**2.6.0**; see [what's new](CHANGELOG.md).
-
-- **Tabs that cost almost nothing in the background:** they sleep when you
-  leave them, on a schedule you choose, and wake as you come back.
-- **A task manager and memory meter** that show what each tab really costs.
-- **Ads, trackers and dangerous sites blocked** by the browser itself.
-- **Private windows through Tor**, with nothing kept after they close.
-- **Chrome and Firefox extensions**, beside the address bar, each with its own
-  page of settings as in Chrome, and a developer mode.
-- **Install any site as an app**, in its own window with a Start menu or
-  applications-menu shortcut.
-- **Sync between your computers** through a folder you already sync, encrypted
-  with a passphrase you choose.
-- **Passwords, passkeys, addresses and cards**, filled only when you choose.
-- **Search suggestions as you type** from your search engine, never sent from
-  private windows, and sign-in pop-ups (Google, Microsoft, Apple) in a window of
-  their own, as in Chrome.
-- **Translate a page or a selection**, and **dark versions of light websites**.
-- **Import from other browsers**, Safari included on macOS.
-- **Spaces, split view, reader view and a command bar (Ctrl+K).**
-- **Battery mode** that puts background tabs in your system's efficiency mode.
-- **Five designs** (Ledger, Paper, Grid, Legacy and the quieter Calm), light
-  and dark, with Release Notes laid out to match after every update.
-
-## Download
-
-**[Download Debrowser](https://amoguslittleahhh.github.io/Debrowser/download.html)** - the page works out which file your computer needs.
-
-Or pick it yourself from [the latest release](https://github.com/Amoguslittleahhh/Debrowser/releases/latest):
-
-| | Download | Then |
-|---|---|---|
-| **Windows** | `Debrowser-Windows-Setup.exe` | Run it. It installs for you alone and opens Debrowser. |
-| **macOS** | `Debrowser-macOS-arm64.dmg` (Apple silicon) or `Debrowser-macOS-x64.dmg` (Intel) | Drag Debrowser into Applications. The first launch needs System Settings → Privacy & Security → **Open Anyway**. |
-| **Ubuntu, Debian, Mint** | `Debrowser-Linux.deb` | Open it to install it in your software centre, or `sudo apt install ./Debrowser-Linux.deb` |
-| **Fedora, RHEL, openSUSE** | `Debrowser-Linux.rpm` | Open it to install it in your software centre, or `sudo dnf install ./Debrowser-Linux.rpm` (`sudo zypper install` on openSUSE) |
-| **Any other Linux** | `Debrowser-Linux.AppImage` | `chmod +x` and run. It offers to add itself to your apps. |
-
-**On Linux, from a terminal** - Ubuntu, Debian, Mint, Fedora, openSUSE, Arch, Manjaro and the rest:
-
-```sh
-curl -fsSL https://amoguslittleahhh.github.io/Debrowser/install.sh | sh
-```
-
-It installs the right package for your system (on Arch, a `debrowser-bin` package built with makepkg), checks it against the release first, and updates it when run again.
-
-**With no desktop at all** - over SSH, on a server, on the console - `debrowser --terminal` opens it inside the terminal: pages drawn in coloured blocks with their words as real text, in tabs, with find on the page, the keyboard and the mouse working as on a screen. See [In a terminal](docs/GUIDE.md#in-a-terminal). For the standalone terminal browser on this branch, which runs on Windows, macOS and Linux without the app, see [Debrowser in a terminal](#debrowser-in-a-terminal) below.
-
-The release's other files are for updates and package managers.
-
-## Debrowser in a terminal
+# Debrowser in a terminal
 
 There are two ways to use Debrowser inside a terminal. Both run a real, current Chromium, so sites, scripts, sign-ins and video work as they do on a desktop; only the drawing is different.
 
@@ -72,7 +9,7 @@ There are two ways to use Debrowser inside a terminal. Both run a real, current 
 | Where the code is | `src/terminal/` on `claude/master-build` | `terminal/` on this branch (not in a release yet) |
 | Systems | Linux | Windows, macOS and Linux |
 
-### How it works
+## How it works
 
 **Built in.** `debrowser --terminal` starts the same Electron engine as the desktop browser, but on Chromium's headless platform, so no display is needed (the process restarts itself with `--ozone-platform=headless` before anything else loads). Each page is rendered off-screen at the terminal's size and turned into character cells: the picture as coloured half blocks, two pixels to a character, and the page's words laid over it as real characters, so they read sharply and can be copied. It keeps its own profile (`Debrowser/Terminal` in the config folder), so it can run while the desktop browser is open, and Chromium's log goes to `terminal.log` there rather than over the page. Pages get only clipboard writing and fullscreen without asking, because there is no one to ask.
 
@@ -86,7 +23,7 @@ There are two ways to use Debrowser inside a terminal. Both run a real, current 
 
 Row 1 is the tabs, row 2 the address bar, the last row the status line.
 
-### Install and run
+## Install and run
 
 **Built in** (Linux): install Debrowser from [the latest release](https://github.com/Amoguslittleahhh/Debrowser/releases/latest), then
 
@@ -116,7 +53,7 @@ It finds `chrome-headless-shell` in the Puppeteer or Playwright caches, then `ch
 
 Options: `--mode=kitty|sixel|blocks` (normally detected), `--zoom=1.25` (0.25 to 4), `--fps=15` (1 to 60), `--cell=8x16` if the terminal will not report its cell size, `--profile=DIR` to keep cookies and sign-ins (by default a private throwaway profile is used and deleted on quit), `--downloads=DIR` (default: your Downloads folder). `DEBROWSER_CHROME_ARGS` passes extra Chromium flags, for example `--proxy-server=...`.
 
-### Keys
+## Keys
 
 | | Built in | Standalone |
 |---|---|---|
@@ -131,7 +68,7 @@ Options: `--mode=kitty|sixel|blocks` (normally detected), `--zoom=1.25` (0.25 to
 
 Every other key goes to the page with its real `key`, `code` and `keyCode`, so site shortcuts, games and `Ctrl+C` inside a page work. The mouse clicks, drags, hovers and scrolls in any terminal with SGR mouse reporting (almost all of them; the Linux console needs `gpm`). Pasting types the text into the page. Typing words that are not an address searches DuckDuckGo.
 
-### What to expect
+## What to expect
 
 - **Picture quality.** In kitty, WezTerm, Ghostty and Windows Terminal 1.22+ pages look like pages: real pixels, readable at small font sizes (smaller fonts give more pixels). In block mode the layout and colours are right but images are rough, and text is one character per cell, so proportional text can crowd and clipped text can show through. The built-in mode always uses blocks; colour follows the terminal (`COLORTERM=truecolor` for millions, 256 otherwise, 16 on the Linux console; `DEBROWSER_TERMINAL_COLORS` overrides it).
 - **Windows.** The standalone browser is tested on Windows Server 2022 and 2025 through ConPTY, the layer Windows Terminal uses, with chrome-headless-shell and with Edge. Use WezTerm (kitty graphics) or Windows Terminal 1.22+ (sixel) for pixels; older consoles get blocks. ConPTY hides picture sequences from automated tests, so kitty and sixel output on Windows is unit-tested rather than checked end to end.
@@ -142,7 +79,7 @@ Every other key goes to the page with its real `key`, `code` and `keyCode`, so s
 - **Proxies.** From `HTTPS_PROXY`/`HTTP_PROXY` on Linux and from system settings on Windows and macOS. Behind TLS inspection, the company's root certificate must be trusted the way Chrome trusts it.
 - **Safety.** Titles, addresses, dialog text and download names are cleaned of control characters before drawing, so a page cannot send escape codes to your terminal. Sites keep their Content Security Policy.
 
-### Performance
+## Performance
 
 Measured on Linux with the standalone browser, whole process tree, 1400x812 page area:
 
@@ -164,7 +101,7 @@ About 200 MB on a still page is Chromium's own floor. kitty mode in a window sma
 
 On a slow machine, block mode and a lower `--fps` are the lightest choice.
 
-### Tested
+## Tested
 
 Every change runs `node terminal/test.js`: unit checks plus an end-to-end run in a real pseudo-terminal (script(1) on Linux, node-pty on the Windows CI runners; `.github/workflows/terminal.yml`). It covers:
 
@@ -177,11 +114,11 @@ Every change runs `node terminal/test.js`: unit checks plus an end-to-end run in
 
 Not covered: Windows domain sign-in without typing a password (NTLM or Kerberos) needs a domain controller.
 
-### Compared with Carbonyl
+## Compared with Carbonyl
 
 Carbonyl (0.0.3, Chrome 111, unmaintained since 2023) is the closest existing terminal browser. It is lighter on animated pages (28% CPU against 34% for kitty mode here) because it draws at character resolution inside a patched Chromium, while this sends full-resolution pictures. In exchange this runs a current Chromium, sends pages real `key`, `code` and `keyCode` values (Carbonyl sends empty ones), starts the address bar selected, and shows real pixels where the terminal can.
 
-### Known open items
+## Known open items
 
 - The sign-in prompt shows the server's realm text, which a server could word to look like another site. The origin is shown first, so the risk is small.
 - Terminals without SGR mouse mode (1006) type stray characters into the page on a click. Almost every current terminal has it.
@@ -190,41 +127,6 @@ Carbonyl (0.0.3, Chrome 111, unmaintained since 2023) is the closest existing te
 
 Debugging: `DEBROWSER_TUI_LOG=file` logs the DevTools traffic, with typed text and passwords left out.
 
-## Code signing policy
+## Licence
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate
-by [SignPath Foundation](https://signpath.org), once signing is switched on;
-until then the Windows builds are unsigned and the macOS builds are not
-notarized, which is what the warnings above are about.
-
-- **What is signed:** only the Windows installer that
-  `.github/workflows/release.yml` builds from this repository on GitHub's runners.
-- **Committers and reviewers:** [Amoguslittleahhh](https://github.com/amoguslittleahhh)
-  (owner). Changes from anyone else arrive as reviewed pull requests.
-- **Approvers:** [Amoguslittleahhh](https://github.com/amoguslittleahhh), by hand, for each release.
-- **Privacy:** Debrowser sends nothing about you or your browsing anywhere by
-  itself. On its own it only fetches updates (turn them off in Settings), the
-  blocking lists, and secure DNS from the provider you choose. Private windows
-  connect through Tor. Crash reports are never sent automatically.
-
-## Running from source
-
-```bash
-npm install
-npm start          # run it
-npm run smoke      # the end-to-end test suite, against real pages
-```
-
-Needs Node 22.13 or later, on Windows, macOS or Linux.
-
-## More
-
-- **[Privacy](docs/PRIVACY.md):** every connection the browser makes by itself,
-  what it carries, and how to turn it off.
-- **[The full guide](docs/GUIDE.md):** using it, keyboard shortcuts, private
-  windows, profiles, how it keeps tabs cheap, measurements, and limits worth knowing.
-- [What's new](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) ·
-  [Contributing](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) · [Roadmap](docs/ROADMAP.md)
-- Open source under the [MIT licence](LICENSE). Bundled components (Chromium,
-  Electron, Tor, Readability, the Ghostery engine and the filter lists) keep
-  their own licences.
+Open source under the [MIT licence](LICENSE). Chromium keeps its own licence.
