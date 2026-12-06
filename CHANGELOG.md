@@ -4,7 +4,7 @@
 
 ### New
 
-- **Debrowser in a terminal shows pages as they really look.** In Kitty, WezTerm, Ghostty and terminals with sixel graphics, `debrowser --terminal` now draws each page as a picture at your screen's full resolution, with the site's own fonts and images, instead of coloured blocks. Other terminals keep the block view. Set `DEBROWSER_TERMINAL_GRAPHICS=blocks` to always use blocks.
+- **Debrowser in a terminal shows pages as they really look.** In Kitty, WezTerm, Ghostty, Windows Terminal (1.22 or newer) and terminals with sixel graphics, `debrowser --terminal` now draws each page as a picture at your screen's full resolution, with the site's own fonts and images, instead of coloured blocks. Other terminals keep the block view. Set `DEBROWSER_TERMINAL_GRAPHICS=blocks` to always use blocks.
 - **A wallpaper for the new tab page.** Settings › Appearance › New tab wallpaper puts a picture of your own behind the new tab page: PNG, JPEG, GIF, WebP, AVIF, BMP or SVG, up to 25 MB. The page's text stays readable over it in every design, light or dark, and websites cannot see the picture.
 
 ### Improved

@@ -6865,8 +6865,11 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     const big = { width: 1920, height: 960, bpp: 4, data: Buffer.alloc(1920 * 960 * 4, 128) };
     const tiles = g.sixelTiles(big, 960, 8, 16, 3).toString('latin1');
     check('in a terminal that shows pictures, the page is a picture: Kitty as its PNG on the page\'s cells, sixel in tiles xterm takes',
-      g.pick({ TERM: 'xterm-kitty' }) === 'kitty' && g.pick({ TERM_PROGRAM: 'WezTerm' }) === 'kitty' && g.pick({}, '\x1b[?63;1;4c') === 'sixel' &&
-        g.pick({}, '\x1b[?62;22c') === 'blocks' && g.pick({ TERM: 'xterm-kitty', TMUX: '1' }) === 'blocks' &&
+      g.pick({ TERM: 'xterm-kitty' }, '', true, 'linux') === 'kitty' && g.pick({ TERM_PROGRAM: 'WezTerm' }, '', true, 'linux') === 'kitty' &&
+        g.pick({}, '\x1b[?63;1;4c', false, 'linux') === 'sixel' &&
+        g.pick({ WT_SESSION: 'x' }, '\x1b[?61;6;7;22c', true, 'win32') === 'sixel' && g.pick({ WT_SESSION: 'x' }, '', false, 'win32') === 'blocks' &&
+        g.pick({ TERM: 'xterm-kitty' }, '\x1b[?62;4c', true, 'win32') === 'blocks' &&
+        g.pick({}, '\x1b[?62;22c', false, 'linux') === 'blocks' && g.pick({ TERM: 'xterm-kitty', TMUX: '1' }) === 'blocks' &&
         g.pick({ DEBROWSER_TERMINAL_GRAPHICS: 'blocks', TERM: 'xterm-kitty' }) === 'blocks' &&
         g.kittyImage(Buffer.from('png'), 1, 80, 20).startsWith('\x1b_Ga=T,f=100,i=1,q=2,C=1,c=80,r=20,m=0;') &&
         (tiles.match(/\x1bP/g) || []).length === 2 && tiles.includes('"1;1;960;960'),
