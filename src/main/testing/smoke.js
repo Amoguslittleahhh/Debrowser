@@ -449,6 +449,12 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     const sent = require('../client-hints').headers()['sec-ch-ua'];
     const fromPage = (JSON.parse(pageBrands) || []).map((b) => `"${b.brand}";v="${b.version}"`).join(', ');
     check('requests carry the Sec-CH-UA hints, with the brands the page itself reads', sent === fromPage, `${sent} vs ${fromPage}`);
+    const hints = require('../client-hints');
+    const signInUa = hints.signInHeaders('https://accounts.google.com/v3/signin/identifier', { 'User-Agent': ua });
+    check('Google\'s sign-in, and only it, gets the browser\'s own user agent with its app and Electron tokens',
+      Boolean(signInUa) && /debrowser\/\S+ Chrome\/\S+ Electron\/\S+ Safari/.test(signInUa['User-Agent']) &&
+      !hints.signInHeaders('https://www.google.com/', {}) && !hints.signInHeaders('https://accounts.google.com.evil.test/', {}),
+      signInUa && signInUa['User-Agent']);
   }
 
   await sleep(1500);
