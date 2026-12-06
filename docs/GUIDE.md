@@ -250,7 +250,10 @@ Where the command is:
   `sudo ln -s /Applications/Debrowser.app/Contents/MacOS/Debrowser /usr/local/bin/debrowser`.
   It shows no Dock icon while it runs.
 
-Pages are drawn as well as a terminal can draw them. The picture - layout,
+In kitty, WezTerm, Ghostty and terminals with sixel graphics, each page is
+shown as a real picture at the window's own size, with the site's fonts and
+images (`DEBROWSER_TERMINAL_GRAPHICS=kitty`, `sixel` or `blocks` forces one;
+inside tmux it is always blocks). Elsewhere the picture - layout,
 colours, buttons, images - is in coloured half blocks, two to a character, and
 the words are laid over it as real characters, so they read sharply and can be
 copied (with Shift held as you drag, in most terminals). Every page is shown in the terminal's own
@@ -267,7 +270,7 @@ underneath, so sites work as they do there, scripts and sign-ins included.
 | New tab · close tab | `Ctrl+T` · `Ctrl+W`, or `+` and `×` in the tab row |
 | Next · previous tab · tab 1–8 · last tab | `Ctrl+Page Down` · `Ctrl+Page Up` · `Alt+1`…`Alt+8` · `Alt+9`, or click it |
 | Find on the page | `Ctrl+F`, then `Enter` or `↓` for the next, `↑` for the one before, `Esc` to close |
-| Quit | `Ctrl+Q` |
+| Quit | `Ctrl+Q` or `Ctrl+C` |
 
 Tabs are along the top row, the one in front highlighted; with more than fit,
 the row follows the one in front and the bottom row says which of how many it
