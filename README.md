@@ -18,7 +18,7 @@ There are two ways to use Debrowser inside a terminal. Both run a real, current 
 | Terminal | How it draws |
 |---|---|
 | kitty, WezTerm, Ghostty | kitty graphics: real pixels, rendered at 1920x1080 or more and scaled into the window |
-| Windows Terminal 1.22 or newer, foot, mlterm, xterm started with `-ti vt340` | sixel: real pixels, 252 colours |
+| Windows Terminal 1.22 or newer, foot, mlterm, xterm started with `-ti vt340` | sixel: real pixels, 252 colours (frames too big for stock xterm are sent as tiles) |
 | Any other terminal, and anything inside tmux | quarter blocks, with the page's text drawn as real characters from Chromium's layout |
 
 Row 1 is the tabs, row 2 the address bar, the last row the status line.
@@ -30,6 +30,8 @@ Row 1 is the tabs, row 2 the address bar, the last row the status line.
 ```sh
 debrowser --terminal example.com
 ```
+
+Where the command is: on Linux, `debrowser` as installed. On Windows, `debrowser` in Command Prompt, PowerShell or Windows Terminal; the installer adds a small script to your WindowsApps folder that waits for the browser and gives it the keyboard (starting `Debrowser.exe` itself would not). On macOS, `/Applications/Debrowser.app/Contents/MacOS/Debrowser --terminal`, or link it once with `sudo ln -s /Applications/Debrowser.app/Contents/MacOS/Debrowser /usr/local/bin/debrowser`; it shows no Dock icon while it runs. As root, add `--no-sandbox`.
 
 **Standalone, without the Debrowser app**, as one npm package on Windows, macOS and Linux. Install [Node 22.12](https://nodejs.org) or newer. Then:
 
@@ -64,14 +66,14 @@ Options: `--mode=kitty|sixel|blocks` (normally detected), `--zoom=1.25` (0.25 to
 | Switch tab | `Ctrl+PgUp/PgDn`, `Alt+1`…`Alt+8`, `Alt+9` last, or click | `Ctrl+PgUp/PgDn`, `Alt+1`…`Alt+9`, or click |
 | Find on the page | `Ctrl+F` | none |
 | Zoom | none | `Alt+=` · `Alt+-` · `Alt+0` |
-| Quit | `Ctrl+Q` | `Ctrl+Q` |
+| Quit | `Ctrl+Q` or `Ctrl+C` | `Ctrl+Q` |
 
 Every other key goes to the page with its real `key`, `code` and `keyCode`, so site shortcuts, games and `Ctrl+C` inside a page work. The mouse clicks, drags, hovers and scrolls in any terminal with SGR mouse reporting (almost all of them; the Linux console needs `gpm`). Pasting types the text into the page. Typing words that are not an address searches DuckDuckGo.
 
 ## What to expect
 
-- **Picture quality.** In kitty, WezTerm, Ghostty and Windows Terminal 1.22+ pages look like pages: real pixels, readable at small font sizes (smaller fonts give more pixels). In block mode the layout and colours are right but images are rough, and text is one character per cell, so proportional text can crowd and clipped text can show through. The built-in mode always uses blocks; colour follows the terminal (`COLORTERM=truecolor` for millions, 256 otherwise, 16 on the Linux console; `DEBROWSER_TERMINAL_COLORS` overrides it).
-- **Windows.** The standalone browser is tested on Windows Server 2022 and 2025 through ConPTY, the layer Windows Terminal uses, with chrome-headless-shell and with Edge. Use WezTerm (kitty graphics) or Windows Terminal 1.22+ (sixel) for pixels; older consoles get blocks. ConPTY hides picture sequences from automated tests, so kitty and sixel output on Windows is unit-tested rather than checked end to end.
+- **Picture quality.** In kitty, WezTerm, Ghostty and Windows Terminal 1.22+ pages look like pages: real pixels, readable at small font sizes (smaller fonts give more pixels). In block mode the layout and colours are right but images are rough, and text is one character per cell, so proportional text can crowd and clipped text can show through. The built-in mode draws pictures the same way (kitty or sixel, detected, at the window's own size with the site's fonts) and otherwise half blocks, where colour follows the terminal (`COLORTERM=truecolor` for millions, 256 otherwise, 16 on the Linux console; `DEBROWSER_TERMINAL_COLORS` overrides it).
+- **Windows.** The standalone browser is tested on Windows Server 2022 and 2025 through ConPTY, the layer Windows Terminal uses, with chrome-headless-shell and with Edge. Use WezTerm (kitty graphics) or Windows Terminal 1.22+ (sixel) for pixels; older consoles get blocks. ConPTY hides picture sequences from automated tests, so kitty and sixel output on Windows is unit-tested rather than checked end to end. The built-in mode on Windows runs in Command Prompt, PowerShell and Windows Terminal.
 - **Tested on** Windows Server 2022/2025, Ubuntu 22.04 and 26.04, Rocky Linux 9 and macOS, from cmd, PowerShell, sh, bash, dash, zsh, ksh and fish, over SSH-style sessions (`TERM=screen`, `vt100`, `LANG=C`) and the Linux console in tmux.
 - **Downloads** go to your Downloads folder with progress in the status line, and never replace a file: a taken name gets " (1)".
 - **Dialogs.** `alert` shows in the status line; `confirm`, `prompt` and "leave this page?" wait for `Enter` (OK) or `Esc` (Cancel). Sites and proxies that ask for a user name and password ask in the address bar (password shown as dots).
@@ -111,6 +113,8 @@ Every change runs `node terminal/test.js`: unit checks plus an end-to-end run in
 - **Systems:** Windows Server 2022 and 2025 (Chrome and Edge), Ubuntu 22.04 and 26.04, Rocky Linux 9 (bare server image plus Chromium's libraries), macOS (Chrome and chrome-headless-shell).
 - **Enterprise setups:** a non-admin user with Chromium's sandbox on, `LANG=C`, `TERM=screen`/`vt100`, the Linux console inside tmux, no writable home folder, no usable temp folder, a corporate proxy, and a proxy and an intranet page that ask for a sign-in.
 - **By hand (Linux):** Wikipedia, GitHub, BBC News, The Verge and Bing render with real pixels in kitty 0.32 and xterm 390 sixel; DuckDuckGo search with live suggestions; a GitHub login form; WebGL (Aquarium); VP8 video at about 10 to 15 fps; resize small and back; `chrome://crash` marks the tab crashed and F5 brings it back. No crashes of the app itself in about 40 launches.
+
+The built-in mode has its own end-to-end test (`tools/terminal-e2e.js` on `claude/master-build`, run by `terminal-mode.yml`) against packaged builds on Windows, macOS and Linux: first frame, keys, the address bar, quit and terminal restore, plus a pass as a pretend kitty terminal that checks the picture is the window's exact size in the site's own (not monospace) font.
 
 Not covered: Windows domain sign-in without typing a password (NTLM or Kerberos) needs a domain controller.
 
