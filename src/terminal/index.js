@@ -63,6 +63,25 @@ const COLLECT_TEXT = `(() => {
   const range = document.createRange();
   const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
   let budget = 30000, node;
+  // Text under something opaque drawn over it - a cookie banner, a sticky
+  // bar - is not on screen, and drawn as characters it would sit on top of
+  // the cover. Transparent covers (a card's stretched link) do not hide it.
+  // shortcut: an iframe's own background can't be read, so iframe banners
+  // still let text through; upgrade by checking the frame's pixels.
+  const opaque = new Map();
+  const covers = (hit) => {
+    if (!opaque.has(hit)) {
+      const cs = getComputedStyle(hit);
+      opaque.set(hit, cs.backgroundImage !== 'none' || !/^(transparent|rgba\\(.*,\\s*0\\))$/.test(cs.backgroundColor) || /^(IMG|VIDEO|CANVAS|SVG)$/i.test(hit.tagName));
+    }
+    return opaque.get(hit);
+  };
+  const hidden = (el, x, y) => {
+    let hit = document.elementFromPoint(x, y);
+    if (!hit || el.contains(hit)) return false;
+    for (; hit && !hit.contains(el); hit = hit.parentElement) if (covers(hit)) return true;
+    return false;
+  };
   while ((node = walker.nextNode()) && budget > 0) {
     const t = node.nodeValue;
     if (!t || !t.trim()) continue;
@@ -84,6 +103,7 @@ const COLLECT_TEXT = `(() => {
       if (!r || r.width === 0 || r.bottom < 0 || r.top > H) continue;
       if (lineTop === null || Math.abs(r.top - lineTop) > 2) { lineTop = r.top; lineLeft = r.left; lineCol = Math.round(r.left / ${CELL_W}); }
       const col = lineCol + Math.round((r.left - lineLeft) / ${CELL_W});
+      if (hidden(el, r.left + r.width / 2, r.top + r.height / 2)) continue;
       out.push([col * ${CELL_W} + ${CELL_W / 2}, r.top + r.height / 2, ch, cs.color]);
       budget--;
     }
