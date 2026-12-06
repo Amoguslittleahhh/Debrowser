@@ -347,7 +347,8 @@ module.exports = async function appearanceMatrix(t) {
       // Translucent across the top: the window clears its background for the strip to show through.
       const winBg = shell.window.getBackgroundColor();
       // #AARRGGBB when it has an alpha; #RRGGBB (which may well start 00, as Windows' blue does) when opaque.
-      const clear = /^#[0-9a-f]{8}$/i.test(winBg) && winBg.slice(1, 3).toLowerCase() !== 'ff';
+      // Windows reads a fully clear colour back as #000000, dropping the alpha; no solid surface here is pure black.
+      const clear = winBg.toLowerCase() === '#000000' || /^#[0-9a-f]{8}$/i.test(winBg) && winBg.slice(1, 3).toLowerCase() !== 'ff';
       if (c.position === 'top' && (c.windowOpacity ?? 1) < 1 && shell.translucentNow()) expect(clear, `window: background ${winBg} while translucent`);
       if ((c.windowOpacity ?? 1) === 1) expect(!clear, `window: background ${winBg} while solid`);
     }
