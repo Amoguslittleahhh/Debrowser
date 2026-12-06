@@ -39,6 +39,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Fixed
 
+- **No white flash when opening the task manager.** In dark mode the task manager panel showed white for a moment before it drew; it now opens in your theme's colour.
 - **Pages no longer hammer blocked requests.** CNN asked for one blocked ad file 15,000 times in 40 seconds, using CPU the whole time. A blocked address asked for again and again now gets a slower answer each time, and the blocked count counts it once.
 - **"Open in usual browser" opens your other browser.** When Debrowser was your default browser, the button on Google's sign-in notice handed the page straight back to Debrowser. It now opens Edge on Windows or Safari on macOS, as the button for protected video does.
 - **Installed web apps and extensions' blocking rules survive a crash while saving.** A crash or power cut at the wrong moment could leave the list of installed web apps, or an extension's own blocking rules, empty.
