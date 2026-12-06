@@ -26,6 +26,8 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Fixed
 
+- **microsoft.com and Outlook open again.** Both turned Debrowser away with "Your request has been blocked", taking it for an automated program, because it left out the browser-identifying headers every Chrome-based browser sends. It now sends them, with its own engine's details, in windows and in the terminal.
+- **The notice when Google refuses sign-in shows again.** Google's "This browser or app may not be secure" page arrives without a full page load, so Debrowser missed it and its notice, with the way to open the site in your usual browser, never appeared.
 - **No white flash when opening the task manager.** In dark mode the task manager panel showed white for a moment before it drew; it now opens in your theme's colour.
 - **Debrowser in a terminal no longer writes page text over cookie banners.** Words under a banner or a bar laid over the page were drawn on top of it. Text hidden under something solid is now left out, as it is in a window.
 - **No white flash when opening a tab.** A new tab showed a plain white page for a moment before taking on your theme, which flashed beside a dark tab bar. It now opens in your theme from the first frame.

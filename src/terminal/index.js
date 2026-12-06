@@ -377,6 +377,8 @@ class TerminalBrowser {
     const allowed = (permission) => PERMISSIONS.has(permission);
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback(allowed(permission)));
     session.defaultSession.setPermissionCheckHandler((wc, permission) => allowed(permission));
+    // Chrome's Sec-CH-UA hints, without which bot walls refuse the page.
+    require('../main/client-hints').attach(session.defaultSession);
     // Files go to the Downloads folder, and the status line says so.
     session.defaultSession.on('will-download', (event, item) => {
       const file = freeName(app.getPath('downloads'), item.getFilename());

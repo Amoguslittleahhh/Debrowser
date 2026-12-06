@@ -52,6 +52,7 @@ const { SitePrefs } = require('./data/site-prefs');
 const { ContentBlocker } = require('./protection/blocker');
 const { HttpsFirst } = require('./protection/https-first');
 const { ThirdPartyCookies } = require('./protection/third-party');
+const clientHints = require('./client-hints');
 const { LinkCleaner } = require('./protection/link-cleaner');
 const { Threats } = require('./protection/threats');
 const { Receipts } = require('./data/receipts');
@@ -1824,6 +1825,9 @@ function main() {
         setInterval(() => Threats.current.load(), 6 * 3600 * 1000).unref?.();
       }
     }
+
+    // Chrome's Sec-CH-UA hints, which Electron leaves out (client-hints.js).
+    if (!INCOGNITO) browsingSetup.push((ses) => clientHints.attach(ses));
 
     // Other sites' cookies (third-party.js). A private window gives every tab
     // its own partition and keeps nothing, so it has no need of this.

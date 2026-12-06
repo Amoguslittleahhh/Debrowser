@@ -445,6 +445,10 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     }
     const ua = await home.wc.executeJavaScript('navigator.userAgent');
     check('the user agent says Chrome, without Electron or app tokens', /Chrome\/\d/.test(ua) && !/Electron|debrowser/i.test(ua), ua);
+    const pageBrands = await home.wc.executeJavaScript('JSON.stringify(navigator.userAgentData && navigator.userAgentData.brands)');
+    const sent = require('../client-hints').headers()['sec-ch-ua'];
+    const fromPage = (JSON.parse(pageBrands) || []).map((b) => `"${b.brand}";v="${b.version}"`).join(', ');
+    check('requests carry the Sec-CH-UA hints, with the brands the page itself reads', sent === fromPage, `${sent} vs ${fromPage}`);
   }
 
   await sleep(1500);
