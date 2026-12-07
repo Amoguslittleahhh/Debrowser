@@ -14,7 +14,7 @@
  *   --bridges      the built-in bridges, raced - the browser's default
  *   --obfs4, --snowflake  the built-in bridges of that transport alone
  *   --bridge-line  one bridge of your own, as Settings takes it (the CI job
- *                  passes the line tools/bridge-kit/setup-bridge.sh printed)
+ *                  passes the line tools/tor/bridge-kit/setup-bridge.sh printed)
  *
  * Each run also checks the circuit panel's lookup (Tor.circuitFor): the
  * relays it names for slot 2's request, the exit's address against the one

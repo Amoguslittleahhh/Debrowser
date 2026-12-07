@@ -1,7 +1,7 @@
 // Runs this job's slice of the Settings > Appearance walk
 // (src/main/testing/features/appearance-matrix.js) in parallel instances,
 // one per core, and adds up what they found.
-//   node tools/appearance-matrix.mjs <binary> <job> <jobs> [walk=all] [out=appearance-out]
+//   node experiments/appearance-matrix.mjs <binary> <job> <jobs> [walk=all] [out=appearance-out]
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

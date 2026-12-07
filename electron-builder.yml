@@ -181,15 +181,15 @@ win:
         - net-watch.exe
         - net-watch.c
     # Tor for private windows, fetched and signature-checked by
-    # tools/fetch-tor.js before packaging. Per platform and architecture.
+    # tools/tor/fetch-tor.js before packaging. Per platform and architecture.
     - from: vendor/tor/${platform}-${arch}
       to: tor
-    # Labs: Rust ad blocking (native/adblock), built by tools/build-adblock.js.
+    # Labs: Rust ad blocking (native/adblock), built by tools/build/build-adblock.js.
     # Absent from a build, the Labs setting says so and Ghostery does it all.
     - from: vendor/adblock/${platform}-${arch}
       to: adblock
     # The streaming view: WebView2 for the sites whose DRM needs PlayReady.
-    # Built by tools/build-streamview.js; see src/main/streamview.js.
+    # Built by tools/build/build-streamview.js; see src/main/streamview.js.
     - from: vendor/streamview/${platform}-${arch}
       to: streamview
 
@@ -295,7 +295,7 @@ mac:
         - net-watch.c
     - from: vendor/tor/${platform}-${arch}
       to: tor
-    # Labs: Rust ad blocking (native/adblock), built by tools/build-adblock.js.
+    # Labs: Rust ad blocking (native/adblock), built by tools/build/build-adblock.js.
     # Absent from a build, the Labs setting says so and Ghostery does it all.
     - from: vendor/adblock/${platform}-${arch}
       to: adblock
@@ -306,7 +306,7 @@ mac:
 ## The disk image's window, drawn rather than Finder's blank one: the app and
 ## the Applications folder side by side on the browser's own background, with
 ## the one instruction there is. build/dmg-background.png (and @2x) is made by
-## tools/dmg-background.py from the Ledger palette.
+## tools/build/dmg-background.py from the Ledger palette.
 dmg:
   artifactName: ${productName}-macOS-${arch}.${ext}
   # No .dmg.blockmap: updates come from the .zip, so it was only clutter.
@@ -372,7 +372,7 @@ linux:
         - ksm-launch.c
     - from: vendor/tor/${platform}-${arch}
       to: tor
-    # Labs: Rust ad blocking (native/adblock), built by tools/build-adblock.js.
+    # Labs: Rust ad blocking (native/adblock), built by tools/build/build-adblock.js.
     # Absent from a build, the Labs setting says so and Ghostery does it all.
     - from: vendor/adblock/${platform}-${arch}
       to: adblock
@@ -387,7 +387,7 @@ linux:
       arch: [x64]
     - target: rpm
       arch: [x64]
-  # Every size the hicolor theme lists, drawn by tools/make-icon.js; from one
+  # Every size the hicolor theme lists, drawn by tools/build/make-icon.js; from one
   # 1024 px file only that size was installed, and software centres found none.
   icon: build/linux/icons
   category: Network;WebBrowser

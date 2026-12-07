@@ -67,7 +67,7 @@ function inRpmDatabase() {
   return rpmInstalled;
 }
 
-/** Whether pacman has Arch's package of it, debrowser-bin (tools/pkgbuild.js). */
+/** Whether pacman has Arch's package of it, debrowser-bin (tools/build/pkgbuild.js). */
 function inPacmanDatabase() {
   try {
     return fs.readdirSync('/var/lib/pacman/local').some((name) => name.startsWith('debrowser-bin-'));

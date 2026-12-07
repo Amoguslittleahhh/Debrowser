@@ -5,7 +5,7 @@
 #   lint     eslint over src, tools, bench and test
 #   smoke    the browser started headless and driven through its suite
 #   audit    every page the browser draws itself, against axe-core's WCAG 2.2
-#            A and AA rules and tools/audit-probe.js (tools/audit.sh)
+#            A and AA rules and tools/audit/audit-probe.js (tools/audit/audit.sh)
 #
 # Linux only: it is the fast runner, and the suites are the same on each
 # system. release.yml still runs them on Windows and macOS before a release.
@@ -58,5 +58,5 @@ jobs:
       - name: Accessibility audit
         timeout-minutes: 20
         run: |
-          AUDIT_FLAGS=--no-sandbox xvfb-run -a sh tools/audit.sh
-          AUDIT_FLAGS="--no-sandbox --theme=light" xvfb-run -a sh tools/audit.sh
+          AUDIT_FLAGS=--no-sandbox xvfb-run -a sh tools/audit/audit.sh
+          AUDIT_FLAGS="--no-sandbox --theme=light" xvfb-run -a sh tools/audit/audit.sh

@@ -26,7 +26,7 @@ const path = require('path');
 const yaml = require('js-yaml');
 const { spawnSync } = require('child_process');
 
-const root = path.join(__dirname, '..');
+const root = path.join(__dirname, '..', '..');
 const base = yaml.load(fs.readFileSync(path.join(root, 'electron-builder.yml'), 'utf8'));
 
 // Start from the real configuration so the Intune build cannot drift from the

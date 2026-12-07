@@ -1,11 +1,11 @@
 # Diagnostic: what the chrome draws on Windows with the tabs tucked away
-# (tools/band-probe.mjs). Runs only when the probe itself changes.
+# (experiments/band-probe.mjs). Runs only when the probe itself changes.
 name: Band probe
 
 on:
   push:
     branches: [claude/research-build]
-    paths: [tools/band-probe.mjs, .github/workflows/band-probe.yml]
+    paths: [experiments/band-probe.mjs, .github/workflows/band-probe.yml]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
       - name: Ensure the Electron binary is present
         run: node -e "require('electron')" || npm rebuild electron || node node_modules/electron/install.js
       - name: Probe
-        run: node tools/band-probe.mjs
+        run: node experiments/band-probe.mjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

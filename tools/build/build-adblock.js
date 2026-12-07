@@ -3,7 +3,7 @@
 
 /**
  * Build the Rust ad-blocking module (native/adblock, Brave's adblock-rust)
- * for this platform: `node tools/build-adblock.js`. Needs cargo (rustup).
+ * for this platform: `node tools/build/build-adblock.js`. Needs cargo (rustup).
  * `--arch=x64|arm64` builds for the other architecture of this system (the
  * macOS release builds both from one runner); rustup adds the target.
  *
@@ -16,7 +16,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const CRATE = path.join(ROOT, 'native', 'adblock');
 const arch = (process.argv.find((a) => a.startsWith('--arch=')) || `--arch=${process.arch}`).slice(7);
 const run = (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit', shell: process.platform === 'win32' }).status === 0;

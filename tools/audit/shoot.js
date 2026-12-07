@@ -26,7 +26,7 @@ const fs = require('fs');
 
 // Relative to this file, so it runs from any checkout; screenshots go where
 // SHOOT_OUT says, or a directory under the system's temp folder.
-const R = path.join(__dirname, '..', 'src', 'renderer');
+const R = path.join(__dirname, '..', '..', 'src', 'renderer');
 const OUT = process.env.SHOOT_OUT || path.join(require('os').tmpdir(), 'debrowser-shots');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -62,7 +62,7 @@ const STATE = {
     // Every preference at its real default first, then the photograph's own
     // choices: a fixture listing only some of them showed empty dropdowns for
     // the rest, which would have hidden a real empty-dropdown bug among them.
-    ...Object.fromEntries(Object.entries(require('../src/main/prefs').SCHEMA).map(([key, spec]) => [key, spec.def])),
+    ...Object.fromEntries(Object.entries(require('../../src/main/prefs').SCHEMA).map(([key, spec]) => [key, spec.def])),
     incognitoBridges: 'custom', incognitoJsLevel: 'balanced', incognitoKeepTorState: true,
     incognitoPreferOnion: false, incognitoCamouflage: false, incognitoIdleWipeMinutes: 0,
     incognitoBridgeLines: 'obfs4 203.0.113.5:443 9A1B2C3D4E5F60718293A4B5C6D7E8F901234567 cert=kR3x4mHq9Wn2bV7cZ8yT1uP0sL5fG6hJ iat-mode=1',
@@ -353,7 +353,7 @@ const SHOTS = [
 
 // `--theme=light` photographs the other palette, which nothing else checks.
 const THEME = process.argv.find((a) => a.startsWith('--theme='));
-// `--audit` measures each page against tools/audit-probe.js instead of only
+// `--audit` measures each page against tools/audit/audit-probe.js instead of only
 // photographing it, and exits non-zero when anything fails.
 const AUDIT = process.argv.includes('--audit');
 const AXE_SOURCE = AUDIT ? fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8') : '';
@@ -369,11 +369,11 @@ if (STRIP) STATE.prefs.tabBarColor = STRIP.slice(8);
 if (process.env.SHOOT_WALLPAPER) {
   const buf = fs.readFileSync(process.env.SHOOT_WALLPAPER);
   STATE.prefs.newtabWallpaper = 'shot';
-  ANSWERS.wallpaper = `data:${require('../src/main/wallpaper').sniff(buf)};base64,${buf.toString('base64')}`;
+  ANSWERS.wallpaper = `data:${require('../../src/main/wallpaper').sniff(buf)};base64,${buf.toString('base64')}`;
 }
 
 // `--list`: the shots' names, one a line, for a caller that runs each in its
-// own process (see the note at the top) - tools/audit.sh does.
+// own process (see the note at the top) - tools/audit/audit.sh does.
 if (process.argv.includes('--list')) {
   process.stdout.write(`${SHOTS.map((s) => s.name).join('\n')}\n`);
   app.exit(0);
@@ -505,9 +505,9 @@ app.whenReady().then(async () => {
     // Longer at 2x: software rendering at twice the pixels was caught mid-fade.
     await new Promise((r) => setTimeout(r, process.env.SHOOT_SCALE ? 3000 : 1400));
     if (shot.error) {
-      const palette = require('../src/main/palette');
+      const palette = require('../../src/main/palette');
       palette.useTheme(() => ({ light: STATE.prefs.theme === 'light', accent: STATE.prefs.accent, design: STATE.prefs.design }));
-      const errorPage = require('../src/main/error-page');
+      const errorPage = require('../../src/main/error-page');
       errorPage.useSearch((q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`);
       // A hidden window runs no animations, so the fade-in would be caught
       // part-way: drawn as with reduced motion, which the page honours.

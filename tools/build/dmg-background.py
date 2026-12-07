@@ -9,7 +9,7 @@ electron-builder.yml: the app at (170, 190), Applications at (430, 190), in a
 600 x 400 window. Light, because Finder draws the icons' labels in black on a
 light-appearance Mac, and a dark background would hide them.
 
-    python3 tools/dmg-background.py [path/to/Carlito-Bold.ttf]
+    python3 tools/build/dmg-background.py [path/to/Carlito-Bold.ttf]
 
 Needs Pillow. The font is Carlito, metric-compatible with Calibri, which is the
 browser's own UI face on Windows; any bold sans will do.
@@ -21,7 +21,7 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 BG = (247, 248, 245)        # --bg-raised
 WELL = (228, 232, 225)      # --bg

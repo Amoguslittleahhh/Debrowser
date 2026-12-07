@@ -75,7 +75,7 @@ jobs:
         run: npm run build:netwatch
 
       - name: Fetch and verify Tor
-        run: node tools/fetch-tor.js
+        run: node tools/tor/fetch-tor.js
 
       # The same gate the normal Windows build passes. An Intune deployment is
       # the hardest place to notice a broken browser and the slowest to roll
@@ -165,7 +165,7 @@ jobs:
       # nothing short of decrypting it shows whether the installer is inside -
       # and the failure this guards against is a correctly named, empty bundle.
       - name: Verify the Intune bundle
-        run: python3 tools/verify-intunewin.py artifacts/*.intunewin
+        run: python3 tools/build/verify-intunewin.py artifacts/*.intunewin
 
       # The release body is this version's changelog section, from the same
       # script release.yml uses.

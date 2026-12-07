@@ -206,17 +206,17 @@ jobs:
         run: npm run build:netns
 
       # Tor for private windows. Downloaded from the Tor Project and checked
-      # against its signing key, pinned by fingerprint in tools/tor.json; a
+      # against its signing key, pinned by fingerprint in tools/tor/tor.json; a
       # bundle that does not verify fails the build rather than shipping.
       # macOS builds both architectures from one runner, so it fetches both.
       - name: Fetch and verify Tor
         shell: bash
         run: |
           if [ "${{ matrix.os }}" = "macos-latest" ]; then
-            node tools/fetch-tor.js --arch=x64
-            node tools/fetch-tor.js --arch=arm64
+            node tools/tor/fetch-tor.js --arch=x64
+            node tools/tor/fetch-tor.js --arch=arm64
           else
-            node tools/fetch-tor.js
+            node tools/tor/fetch-tor.js
           fi
 
       # Labs: the Rust ad-blocking engine (native/adblock, Brave's
@@ -228,11 +228,11 @@ jobs:
       # The runner's default shell, not bash: on Windows, Git Bash puts its own
       # `link` ahead of MSVC's link.exe, and Rust's linking then fails.
       - name: Build the Rust ad-blocking engine
-        run: node tools/build-adblock.js
+        run: node tools/build/build-adblock.js
 
       - name: Build the Rust ad-blocking engine (macOS, Intel)
         if: matrix.os == 'macos-latest'
-        run: node tools/build-adblock.js --arch=x64
+        run: node tools/build/build-adblock.js --arch=x64
 
       # Cheap, and it catches the one class of fault this project has shipped
       # twice: a name used in a scope that does not have it. Under 'use strict'
@@ -256,7 +256,7 @@ jobs:
         run: npm run smoke:headless
 
       # Every page measured against the rules that hold on every platform:
-      # text at least 11px, 4.5:1 contrast, 24px targets (tools/audit-probe.js).
+      # text at least 11px, 4.5:1 contrast, 24px targets (tools/audit/audit-probe.js).
       # Both themes of the default design; `npm run audit` locally for any other.
       # Known vulnerabilities in what ships (production dependencies). High or
       # critical fails the build; anything less is printed for the record.
@@ -267,8 +267,8 @@ jobs:
       - name: Design audit
         if: matrix.os == 'ubuntu-latest'
         run: |
-          xvfb-run -a npx electron tools/shoot.js --audit --no-sandbox --disable-gpu
-          xvfb-run -a npx electron tools/shoot.js --audit --theme=light --no-sandbox --disable-gpu
+          xvfb-run -a npx electron tools/audit/shoot.js --audit --no-sandbox --disable-gpu
+          xvfb-run -a npx electron tools/audit/shoot.js --audit --theme=light --no-sandbox --disable-gpu
 
       - name: Smoke test
         if: matrix.os == 'windows-latest'
