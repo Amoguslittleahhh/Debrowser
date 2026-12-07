@@ -333,8 +333,11 @@ async function main() {
 
   // A normal profile with something in it, so "untouched" means something.
   fs.mkdirSync(normalProfile, { recursive: true });
+  // --prefs='{"incognitoCamouflage":true,...}': the private window's settings
+  // for this run (test/private-matrix.js runs every combination).
+  const given = JSON.parse(value('prefs', '{}'));
   fs.writeFileSync(path.join(normalProfile, 'preferences.json'),
-    JSON.stringify({ theme: 'dark', searchEngine: 'mojeek', incognitoJsLevel: 'balanced' }));
+    JSON.stringify({ theme: 'dark', searchEngine: 'mojeek', incognitoJsLevel: 'balanced', ...given }));
   const normalBefore = treeHash(normalProfile);
 
   const env = {
@@ -347,7 +350,12 @@ async function main() {
     TEMP: runtime,
     TMP: runtime,
     APPDATA: path.join(home, 'AppData', 'Roaming'),
-    USERPROFILE: home
+    USERPROFILE: home,
+    // --smoke-test otherwise swaps the normal profile for a temporary one of
+    // its own (main.js), and the private window read neither the settings
+    // written above nor anything else of this profile: the "unchanged"
+    // check below then looked at a directory nothing had opened.
+    DEBROWSER_TEST_PROFILE: normalProfile
   };
   for (const key of Object.keys(env)) if (/_proxy$/i.test(key)) delete env[key];
   delete env.ELECTRON_RUN_AS_NODE;
@@ -622,7 +630,15 @@ async function main() {
     tls.port ? JSON.stringify(cert) : `no test certificate: ${tls.reason}`);
 
   const camo = s.camouflage || {};
-  const decoySlots = slotsOf('decoy');
+  // Only the decoys from the step itself: with the setting on, every page
+  // before it brought its own.
+  // The first decoy can arrive before its own page does, so the step starts
+  // after the last page of the step before it.
+  const camAt = arrivals.findIndex((a) => a.name.startsWith('cam1.test:'));
+  let camFrom = camAt;
+  while (camFrom > 0 && arrivals[camFrom - 1].name.startsWith('decoy.test:')) camFrom--;
+  const decoySlots = [...new Set(arrivals.slice(Math.max(camFrom, 0))
+    .filter((a) => a.name.startsWith('decoy.test:')).map((a) => a.slot))];
   const [cam1, cam2] = ['cam1', 'cam2'].map(slotOf);
   check('camouflage: one decoy per page load, on another circuit - and none when it is off',
     camo.firedWhileOn === 2 && camo.firedWhileOff === 0 && decoySlots.length === 2 &&
@@ -638,6 +654,30 @@ async function main() {
   ];
   check('Onion-Location is followed from HTTPS pages only, and only to an onion address', onionCases.every(Boolean),
     JSON.stringify(onionCases));
+
+  // The settings the run was given are the ones the private window used.
+  if (s.settings) {
+    const { values, jsFlags, wasm, camouflage, search } = s.settings;
+    const { JS_LEVELS } = require('../src/main/incognito/mode');
+    const { SEARCH_ENGINES } = require('../src/main/prefs');
+    const level = given.incognitoJsLevel || 'balanced';
+    const wrong = Object.entries(given).filter(([k, v]) => JSON.stringify(values[k]) !== JSON.stringify(v)).map(([k]) => k);
+    check('the private window read the settings it was given', wrong.length === 0,
+      wrong.length ? `differs: ${wrong.join(', ')}` : JSON.stringify(given));
+    check(`JavaScript level "${level}" is what the pages run with`,
+      // Chromium keeps one --js-flags, so the level's flags share it with the
+      // browser's own (platform.js): each of this level's there, no other level's.
+      Object.entries(JS_LEVELS).every(([name, flags]) => flags.every((f) =>
+        String(jsFlags || '').split(/\s+/).includes(f) === (name === level || JS_LEVELS[level].includes(f)))) &&
+      wasm === (level === 'maximum' ? 'undefined' : 'object'),
+      `js-flags "${jsFlags}", WebAssembly ${wasm}`);
+    check('decoy loads are on exactly when the setting says', camouflage === Boolean(given.incognitoCamouflage),
+      `camouflage ${camouflage}`);
+    const engine = SEARCH_ENGINES[given.incognitoSearchEngine || 'duckduckgo'];
+    check('the address bar searches with the private window\'s own engine', search === engine.url, search);
+  } else if (Object.keys(given).length) {
+    check('the private window reported its settings', false, 'no settings step');
+  }
 
   const exposing = (s.webrtc || []).filter((c) => /^(host|srflx|prflx)$/.test(c));
   check('WebRTC offers no candidate that names this machine', exposing.length === 0,

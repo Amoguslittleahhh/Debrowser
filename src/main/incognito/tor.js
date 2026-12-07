@@ -60,7 +60,10 @@ function baseConfig({ dir, socks, control, controlFile = null, owner, extra = []
     // put one exit in sight of the icons of every site open in every tab -
     // linking the tabs the pool keeps apart. It isolates by destination
     // instead: each site's icon goes over a circuit of that site's own.
-    ...[].concat(socks).map((s, i) => `SocksPort ${s}${i === ICON_SLOT ? ' IsolateDestAddr' : ''}`),
+    // SessionGroup is the slot's own number: the same isolation Tor gives
+    // each port by default, but named, so a stream event says which slot -
+    // and so which tab - it belongs to (the circuit panel, circuitFor).
+    ...[].concat(socks).map((s, i) => `SocksPort ${s} SessionGroup=${i}${i === ICON_SLOT ? ' IsolateDestAddr' : ''}`),
     // Loopback or a Unix socket, authenticated with a cookie only this user
     // can read.
     `ControlPort ${control}`,
@@ -159,6 +162,7 @@ class Tor {
 
   set(patch) {
     Object.assign(this.status, patch);
+    if (this.status.state === 'ready') this.watchStreams();
     this.onStatus({ ...this.status });
   }
 
@@ -467,6 +471,112 @@ class Tor {
     }
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Circuits, for the circuit panel                                   */
+  /* ---------------------------------------------------------------- */
+
+  /**
+   * Which circuits each slot's streams went over, from Tor's STREAM events.
+   * The one control connection held open, and only while Tor is ready: no
+   * GETINFO says which port a stream came in on, only these events do.
+   */
+  watchStreams() {
+    if (this.watcher || this.stopping) return;
+    let cookie;
+    try { cookie = fs.readFileSync(path.join(this.dir, 'control-cookie')).toString('hex'); } catch { return; }
+    let where;
+    if (this.attached) where = { path: path.join(this.dir, 'control') };
+    else if (this.controlPort) where = { port: this.controlPort, host: '127.0.0.1' };
+    else {
+      const port = /PORT=127\.0\.0\.1:(\d+)/.exec(fs.readFileSync(path.join(this.dir, 'control-port'), 'utf8'));
+      if (!port) return;
+      where = { port: Number(port[1]), host: '127.0.0.1' };
+    }
+    /** slot -> { last, byHost: Map(host -> circuit id), circs: Set } */
+    this.streams = this.streams || new Map();
+    const socket = net.connect(where);
+    this.watcher = socket;
+    let buffer = '';
+    socket.on('data', (chunk) => {
+      buffer += chunk.toString();
+      let nl;
+      while ((nl = buffer.indexOf('\r\n')) !== -1) {
+        this.noteStream(buffer.slice(0, nl));
+        buffer = buffer.slice(nl + 2);
+      }
+    });
+    socket.on('error', () => {});
+    socket.on('close', () => {
+      if (this.watcher !== socket) return;
+      this.watcher = null;
+      // Tor restarting, or the connection dropped: look again shortly.
+      if (!this.stopping) setTimeout(() => { if (this.status.state === 'ready') this.watchStreams(); }, 5000).unref?.();
+    });
+    socket.write(`AUTHENTICATE ${cookie}\r\nSETEVENTS STREAM\r\n`);
+  }
+
+  /** One line from the watcher: "650 STREAM id status circ host:port ... SESSION_GROUP=n". */
+  noteStream(line) {
+    const m = /^650 STREAM \d+ (SENTCONNECT|SUCCEEDED) (\d+) (\S+?)(?::\d+)? .*\bSESSION_GROUP=(-?\d+)/.exec(line);
+    if (!m || m[2] === '0') return;
+    const [, , circ, host, group] = m;
+    let seen = this.streams.get(Number(group));
+    if (!seen) this.streams.set(Number(group), seen = { last: null, byHost: new Map(), circs: new Set() });
+    seen.last = circ;
+    seen.circs.add(circ);
+    seen.byHost.delete(host);
+    seen.byHost.set(host, circ);
+    if (seen.byHost.size > 64) seen.byHost.delete(seen.byHost.keys().next().value);
+  }
+
+  /**
+   * The circuit a slot's traffic to `host` last went over, hop by hop:
+   * `{ hops: [{ role, ip, country, transport }] }`, or null when this slot
+   * has sent nothing yet or that circuit has closed. Countries come from the
+   * GeoIP file shipped with Tor, read here; nothing is looked up online.
+   */
+  async circuitFor(slot, host) {
+    const seen = this.streams && this.streams.get(slot);
+    if (!seen) return null;
+    const [status] = await this.control(['GETINFO circuit-status']);
+    const built = new Map();
+    for (const row of status) {
+      const m = /^(?:250[+-]circuit-status=)?(\d+) BUILT (\S+)/.exec(row);
+      if (m) built.set(m[1], m[2]);
+    }
+    // The circuit the site itself last used, else the slot's latest; one
+    // Tor has since closed is no answer.
+    const circ = [seen.byHost.get(host), seen.last].find((c) => c && built.has(c));
+    if (!circ) return null;
+    const names = built.get(circ).split(',');
+    const fps = names.map((n) => n.replace(/^\$/, '').split(/[~=]/)[0]);
+    const replies = await this.control(fps.map((fp) => `GETINFO ns/id/${fp}`));
+    const lines = this.bridgeLines();
+    const { country } = require('./geoip');
+    const hops = fps.map((fp, i) => {
+      const r = (replies[i] || []).map((l) => /^r \S+ \S+ \S+ \S+ \S+ (\d+\.\d+\.\d+\.\d+) /.exec(l)).find(Boolean);
+      const transport = i === 0 ? require('./bridges').transportFor(fp, lines) : null;
+      // A bridge's address is the user's secret, or a placeholder (snowflake,
+      // meek): neither is shown.
+      const ip = transport ? null : r ? r[1] : null;
+      const role = transport ? 'bridge' : i === 0 ? 'guard' : i === fps.length - 1 ? 'exit' : 'middle';
+      return { role, ip, country: ip ? country(ip) : null, transport };
+    });
+    return { hops };
+  }
+
+  /**
+   * Close what a slot's streams used before, so the next request on it builds
+   * a new circuit rather than reusing a ten-minute-old one that carried
+   * another site. Only for a slot no open page holds (circuits.js nextSlot).
+   */
+  async closeSlot(slot) {
+    const seen = this.streams && this.streams.get(slot);
+    if (!seen || !seen.circs.size) return;
+    this.streams.delete(slot);
+    await this.control([...seen.circs].map((c) => `CLOSECIRCUIT ${c}`)).catch(() => {});
+  }
+
   /** New circuits for everything from here on. */
   async newIdentity() {
     const [reply] = await this.control(['SIGNAL NEWNYM']);
@@ -475,6 +585,7 @@ class Tor {
 
   stop() {
     this.stopping = true;
+    if (this.watcher) this.watcher.destroy();
     clearTimeout(this.stallTimer);
     if (this.attached) {
       try { process.kill(this.attached.pid); } catch { /* already gone */ }
@@ -488,6 +599,7 @@ class Tor {
   /** The panic key: no goodbye, no state written. */
   kill() {
     this.stopping = true;
+    if (this.watcher) this.watcher.destroy();
     clearTimeout(this.stallTimer);
     const pid = this.attached ? this.attached.pid : this.child && this.child.pid;
     if (pid) {
