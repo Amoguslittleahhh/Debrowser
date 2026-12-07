@@ -146,7 +146,7 @@ async function main() {
   fs.writeFileSync(path.join(out, 'VERSION'), `${PIN.version}\n`);
   const geoip = path.join(unpacked, 'data', 'geoip');
   if (!fs.existsSync(geoip)) fail('the bundle has no data/geoip');
-  fs.writeFileSync(path.join(out, 'geoip4.bin'), require('../src/main/incognito/geoip').pack(fs.readFileSync(geoip, 'utf8')));
+  fs.writeFileSync(path.join(out, 'geoip4.bin'), require('../../src/main/incognito/geoip').pack(fs.readFileSync(geoip, 'utf8')));
 
   fs.rmSync(work, { recursive: true, force: true });
   const size = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((n, e) =>
