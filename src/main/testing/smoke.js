@@ -6816,6 +6816,26 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       `env ${Object.keys(env).join(',')}; reason ${JSON.stringify(why)}`);
   }
 
+  // Tor's control replies: a "250+" data reply runs to a lone ".", so a
+  // circuit-status row with a three-digit id ("123 BUILT") is data, not the end.
+  {
+    const net = require('net');
+    const { Tor } = require('../incognito/tor');
+    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'debrowser-ctl-'));
+    fs.mkdirSync(path.join(dir, 'tor'));
+    fs.writeFileSync(path.join(dir, 'tor', 'control-cookie'), 'x');
+    const server = net.createServer((s) => s.once('data', () => s.write('250 OK\r\n250+circuit-status=\r\n' +
+      '5 BUILT $A~a PURPOSE=GENERAL\r\n123 BUILT $B~b PURPOSE=GENERAL\r\n.\r\n250 OK\r\n250-version=x\r\n250 OK\r\n')));
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    fs.writeFileSync(path.join(dir, 'tor', 'control-port'), `PORT=127.0.0.1:${server.address().port}`);
+    const replies = await new Tor({ ctx: { sessionDir: dir } }).control(['GETINFO circuit-status', 'GETINFO version']).catch((e) => e.message);
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+    check('a Tor control data reply is read to its end, past a circuit numbered 123',
+      Array.isArray(replies) && replies.length === 2 && replies[0].includes('123 BUILT $B~b PURPOSE=GENERAL') &&
+      replies[1].join() === '250-version=x,250 OK', JSON.stringify(replies));
+  }
+
   // In a terminal, a page is cells: the picture in half blocks, the words laid
   // over it in the colour most of their cell is, and only what changed sent
   // again; what the terminal sends back becomes keys, text and clicks. Tabs

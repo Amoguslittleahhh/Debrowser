@@ -426,6 +426,9 @@ class Tor {
       const replies = [];
       let buffer = '';
       let current = [];
+      // Inside a "250+" data reply, which runs to a lone ".": its lines are
+      // data, and a circuit-status row such as "123 BUILT ..." is not an end.
+      let inData = false;
       const expected = commands.length + 1;          // AUTHENTICATE first
       const timer = setTimeout(() => { socket.destroy(); reject(new Error('control port timed out')); }, 5000);
       socket.on('error', (err) => { clearTimeout(timer); reject(err); });
@@ -436,6 +439,8 @@ class Tor {
           const line = buffer.slice(0, nl);
           buffer = buffer.slice(nl + 2);
           current.push(line);
+          if (inData) { if (line === '.') inData = false; continue; }
+          if (/^\d{3}\+/.test(line)) { inData = true; continue; }
           // A reply ends with "<code> " (space); "<code>-" and "<code>+" continue it.
           if (/^\d{3} /.test(line)) {
             replies.push(current);

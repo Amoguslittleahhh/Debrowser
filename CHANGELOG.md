@@ -21,6 +21,7 @@
 - **No white flash when opening a tab.** A new tab showed a plain white page for a moment before taking on your theme, which flashed beside a dark tab bar. It now opens in your theme from the first frame.
 - **No coloured outline round pages.** With Calm, tabs across the top and a see-through tab bar, the window's Mica or Acrylic showed as a thin outline round every page. The page now sits flush under the toolbar, so the glass stays on the tab and address bars.
 - **Decoy page loads always leave on a circuit of their own.** With decoy loads on in private windows, a decoy could now and then go out on the circuit the previous decoy used, because it started before the switch to its new circuit had finished. It now waits for the switch.
+- **Debrowser in a terminal no longer leaves an empty file after a cancelled download.** A download that was cancelled or failed left a 0-byte file under its name in your Downloads folder.
 
 ### Security
 
