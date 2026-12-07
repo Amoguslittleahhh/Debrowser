@@ -127,8 +127,7 @@ function signInServer() {
       ? `<!doctype html><script>window.opener && window.opener.postMessage({ code: new URLSearchParams(location.search).get('code') }, location.origin); setTimeout(() => window.close(), 300);</script>`
       : `<!doctype html><title>app</title><script>
           addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.code) document.title = 'signed in ' + e.data.code; });
-          window.open('https://idpsso.test:' + location.port + '/oauth/authorize?port=' + location.port, 'signin', 'popup,width=420,height=520');
-        </script>`);
+        </script><button style="position:fixed;inset:0" onclick="window.open('https://idpsso.test:' + location.port + '/oauth/authorize?port=' + location.port, 'signin', 'popup,width=420,height=520')">Sign in</button>`);
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ port: server.address().port, server })));
 }
@@ -493,6 +492,8 @@ async function main() {
     s.localNetwork.length === 4 && s.localNetwork.every((r) => r === 'blocked'), JSON.stringify(s.localNetwork));
   check('plain HTTP is upgraded, and a site without HTTPS is explained rather than loaded',
     s.httpsOnly.explained === true, s.httpsOnly.url || 'no page');
+  check('a page cannot send a private tab to another site by itself (redirect guard)', /guard\.test.*mode=timer/.test(s.redirectGuard?.at || ''),
+    String(s.redirectGuard?.at));
   check('an external protocol link starts nothing', s.externalProtocol.includes('openExternal'),
     `refused: ${JSON.stringify(s.externalProtocol)}`);
 

@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
 napi = { version = "3", default-features = false, features = ["napi6"] }
 napi-derive = "3"
+sha3 = "0.10"
 
 [build-dependencies]
 napi-build = "2"

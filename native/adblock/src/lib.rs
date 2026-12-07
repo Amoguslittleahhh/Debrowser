@@ -6,6 +6,8 @@ use adblock::Engine as Inner;
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
+pub mod redirect;
+
 #[napi]
 pub struct Engine(Inner);
 

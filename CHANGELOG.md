@@ -12,6 +12,8 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Your most-used sites when you click into an empty address bar.** Before you type anything, the address bar lists the sites you visit most, as Firefox and Zen do.
 - **Debrowser in a terminal on Windows and macOS.** `debrowser --terminal` now works on Windows (in Command Prompt, PowerShell or Windows Terminal; the installer adds the `debrowser` command) and on macOS (the program inside the app, with no Dock icon), as well as on Linux. See In a terminal in the guide.
 
+- **Sites can no longer send you somewhere you didn't choose.** Debrowser now blocks pop-ups you didn't ask for and stops a page jumping to another site when you didn't click a link to it, in normal windows, private windows and `debrowser --terminal`. A notice says where the page tried to go, with a button to go there anyway (Ctrl+G in a terminal). Well-known sites, banks, government sites and the sites you have bookmarked or saved passwords for are trusted. Turn it off in Settings › Search and startup › Stop sites sending you elsewhere on their own. Next to it, Follow redirects to other sites can be turned off to be asked before any site sends you to a different one.
+
 ### Improved
 
 - **The address bar fills the toolbar.** It now stretches all the way to the buttons on either side, at any window width, instead of stopping at a fixed width in the middle.

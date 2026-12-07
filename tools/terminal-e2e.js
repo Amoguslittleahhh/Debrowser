@@ -17,6 +17,8 @@
  * pictures on where Windows' built-in one keeps them. The page must come
  * exactly the size of the page's cells in pixels - never scaled down, so
  * never blurry - and without the block mode's monospace text.
+ * Last, the redirect guard: a page that jumps to another site on its own is
+ * stopped with a notice, and Ctrl+G goes there.
  * Used by .github/workflows/terminal-mode.yml.
  */
 
@@ -37,6 +39,9 @@ const strip = (s) => s.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '').replace(/
 
 const server = http.createServer((req, res) => {
   res.setHeader('content-type', 'text/html');
+  // The redirect guard: a page that sends you to another site on a timer, with no click.
+  if (req.url === '/guard') return res.end(`<title>${TITLE}</title><h1>${WORD}</h1><script>setTimeout(() => { location.href = 'http://localhost:${server.address().port}/there'; }, 1500)</script>`);
+  if (req.url === '/there') return res.end('<title>arrived</title><h1>arrived</h1>');
   res.end(`<title>${TITLE}</title><body style="background:#fff;color:#000;font:24px serif"><h1>${WORD}</h1>` +
     `<script>setInterval(() => { document.title = getComputedStyle(document.querySelector('h1')).fontFamily.includes('monospace') ? 'mono' : '${TITLE}'; }, 200)</script>`);
 });
@@ -63,7 +68,7 @@ function session(url, kind) {
     if (pty) {
       const win = process.platform === 'win32';
       const t = pty.spawn(win ? 'cmd.exe' : program, win ? ['/d', '/c', program, ...args] : args,
-        { cols: COLS, rows: ROWS, env, name: env.TERM, useConptyDll: !!kind });
+        { cols: COLS, rows: ROWS, env, name: env.TERM, useConptyDll: kind === 'kitty' || kind === 'sixel' });
       t.onData((d) => { out += d; });
       t.onExit(({ exitCode }) => { exited = exitCode; });
       write = (s) => t.write(s); kill = () => t.kill();
@@ -84,17 +89,24 @@ function session(url, kind) {
     };
     const started = Date.now();
     let answered = false;
+    let pressed = false;
+    const guard = (text) => {
+      if (pressed) return text.includes('arrived') ? '' : 'Ctrl+G did not go there';
+      if (/tried to send you to localhost/.test(text)) { pressed = true; write('\x07'); }   // Ctrl+G
+      return text.includes('arrived') ? 'the page jumped to another site on its own' : 'waiting for the guard notice';
+    };
     const tick = setInterval(() => {
-      if (kind && !answered && out.includes('\x1b[c')) {
+      if ((kind === 'kitty' || kind === 'sixel') && !answered && out.includes('\x1b[c')) {
         answered = true;
         write(`\x1b[6;${CELL[1]};${CELL[0]}t\x1b[?62;${kind === 'sixel' ? '4;' : ''}22c`);
       }
       const text = strip(out);
       if (exited !== null) { clearInterval(tick); return fail(`exited (${exited}) before drawing the page`); }
-      const why = kind ? sharp(out, text, kind) : ((text.includes(TITLE) || text.includes('mono')) && text.includes(WORD) ? '' : 'waiting');
+      if (kind === 'guard' && !pressed && text.includes('arrived')) { clearInterval(tick); return fail('the page jumped to another site on its own'); }
+      const why = kind === 'guard' ? guard(text) : kind ? sharp(out, text, kind) : ((text.includes(TITLE) || text.includes('mono')) && text.includes(WORD) ? '' : 'waiting');
       if (!why) {
         clearInterval(tick);
-        console.log(`${kind ? `${kind}: ` : ''}drawn in ${Date.now() - started} ms: ${kind ? `a ${PAGE.join('x')} picture, one page pixel to one screen pixel, the page's own font` : 'title and page text are on screen'}`);
+        console.log(`${kind ? `${kind}: ` : ''}drawn in ${Date.now() - started} ms: ${kind === 'guard' ? 'the jump was held, Ctrl+G went there' : kind ? `a ${PAGE.join('x')} picture, one page pixel to one screen pixel, the page's own font` : 'title and page text are on screen'}`);
         write('\x11');   // Ctrl+Q
         const asked = Date.now();
         const wait = setInterval(() => {
@@ -164,6 +176,7 @@ server.listen(0, '127.0.0.1', async () => {
   const url = `http://127.0.0.1:${server.address().port}/`;
   let ok = await session(url, '');
   for (const kind of process.platform === 'win32' ? ['sixel'] : ['kitty', 'sixel']) if (ok) ok = await session(url, kind);
+  if (ok) ok = await session(`${url}guard`, 'guard');
   server.close();
   setTimeout(() => process.exit(ok ? 0 : 1), 200).unref();
 });

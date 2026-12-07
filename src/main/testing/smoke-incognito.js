@@ -92,7 +92,7 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
   // way the user does - through the policy's own switch, not a test backdoor.
   // `up.test` is left out on purpose: it is the one that must be upgraded.
   const policy = require('../incognito/policy');
-  for (const host of ['t1', 't2', 'rtc', 'lan', 'link', 'nc', 'ch', 'chx', 'fp', 'fp2', 'fpx', 'up2', 'ref', 'img.ref', 'other', 'cam1', 'cam2', 'cam3', 'decoy', 'hop', 'hop2', 'rot', 'rotb']) policy.allowHttp(url(host, ''));
+  for (const host of ['t1', 't2', 'rtc', 'lan', 'link', 'nc', 'ch', 'chx', 'fp', 'fp2', 'fpx', 'up2', 'ref', 'img.ref', 'other', 'cam1', 'cam2', 'cam3', 'decoy', 'hop', 'hop2', 'rot', 'rotb', 'guard']) policy.allowHttp(url(host, ''));
   const loaded = [];
   const byHost = {};
   for (const host of ['t1', 't2']) {
@@ -427,6 +427,10 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
     siTab.wc.session.setCertificateVerifyProc(trust);
     let sawWindow = false;
     siTab.wc.loadURL(`https://siteapp.test:${signInPort}/app`).catch(() => {});
+    // A real click on its Sign in button: the redirect guard blocks a pop-up nobody asked for.
+    await waitFor(() => siTab.wc.getTitle() === 'app' && !siTab.loading, 15_000);
+    siTab.wc.sendInputEvent({ type: 'mouseDown', x: 50, y: 50, button: 'left', clickCount: 1 });
+    siTab.wc.sendInputEvent({ type: 'mouseUp', x: 50, y: 50, button: 'left', clickCount: 1 });
     await waitFor(() => {
       if (BaseWindow.getAllWindows().some((w) => !before.has(w))) sawWindow = true;
       return siTab.wc.getTitle() === 'signed in private-ok';
@@ -567,6 +571,13 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
     dropped = got ? { drop: judge(got.drop), paste: judge(got.paste) } : null;
   }
   step('dropped', dropped);
+
+  // The redirect guard is on here too: a page that sends you to another site
+  // by itself, with no click, stays where it is.
+  const guardTab = tabs.create({ url: `${url('guard', 'guard.html')}?mode=timer&to=${encodeURIComponent(url('other', 'idle.html'))}` });
+  await waitFor(() => guardTab.isLive && !guardTab.loading && /mode=timer/.test(guardTab.url), 15_000);
+  await sleep(2500);
+  step('redirectGuard', { at: guardTab.isLive ? guardTab.wc.getURL() : null });
 
   // An external protocol starts nothing.
   const deniedBefore = tabs.deniedPermissions.length;

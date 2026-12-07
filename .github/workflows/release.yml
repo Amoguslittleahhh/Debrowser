@@ -219,12 +219,12 @@ jobs:
             node tools/tor/fetch-tor.js
           fi
 
-      # Labs: the Rust ad-blocking engine (native/adblock, Brave's
-      # adblock-rust). Built before the smoke test, so its Labs check runs
-      # against it there, and before packaging, which ships it as
-      # resources/adblock. Every runner has rustup; macOS builds both
-      # architectures, as for Tor. A build without it still works: the Labs
-      # setting says so and Ghostery blocks on its own.
+      # The Rust module (native/adblock): the redirect guard's rules, on by
+      # default, and the Labs ad-blocking engine (Brave's adblock-rust).
+      # Built before the smoke test, so both are checked there, and before
+      # packaging, which ships it as resources/adblock. Every runner has
+      # rustup; macOS builds both architectures, as for Tor. A build without
+      # it has no redirect guard (Settings says so) and Ghostery blocks alone.
       # The runner's default shell, not bash: on Windows, Git Bash puts its own
       # `link` ahead of MSVC's link.exe, and Rust's linking then fails.
       - name: Build the Rust ad-blocking engine
