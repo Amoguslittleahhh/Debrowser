@@ -2077,6 +2077,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
   // Peek: a shift-click (a new-window request) opens the link in a card over
   // the page, not as a tab; "Open as tab" keeps it; closing leaves nothing.
   {
+    prefs.set('redirectGuard', false);   // a scripted pop-up; the guard counts real input only
     const wasActive = tabs.activeTab();
     const base = tabs.create({ url: pageUrl('article.html'), activate: true, realise: true });
     await waitFor(() => base.isLive && !base.wc.isLoading(), { timeoutMs: 8000 });
@@ -2090,6 +2091,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     runCommand('peek-link', { url: target });
     const again = Boolean(shell.peek);
     runCommand('peek-close');
+    prefs.set('redirectGuard', true);
     check('a pop-up opens as a Peek over the page, Open as tab keeps it, and closing leaves nothing',
       opened && noTab && promoted && again && !shell.peek, JSON.stringify({ opened, noTab, promoted, again }));
     for (const t of tabs.all()) if (/idle\.html/.test(t.url) && t !== wasActive) tabs.close(t.id);
@@ -2676,12 +2678,17 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
   // above could not see it - this one drives a real link click.
   const tabsBeforeClick = tabs.all().length;
   const linkTarget = pageUrl('form.html');
+  // A real click (the redirect guard takes only real input as the user's).
   await fresh.wc.executeJavaScript(`
     const a = document.createElement('a');
     a.href = ${JSON.stringify(linkTarget)};
+    a.textContent = 'link';
+    a.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:100px;display:block;z-index:99999;background:#fff';
     document.body.appendChild(a);
-    a.click();
   `).catch(() => {});
+  await sleep(100);
+  fresh.wc.sendInputEvent({ type: 'mouseDown', x: 50, y: 50, button: 'left', clickCount: 1 });
+  fresh.wc.sendInputEvent({ type: 'mouseUp', x: 50, y: 50, button: 'left', clickCount: 1 });
   // Arrived, too - not only "no new tab", which a click cancelled outright, or
   // a script that threw, also satisfied.
   const arrived = await waitFor(() => fresh.url === linkTarget && !fresh.loading, { timeoutMs: 4000 });
@@ -4599,6 +4606,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
   // would open with the command bridge, and not file://, which on Windows
   // hands a remote host the user's sign-in hash.
   {
+    prefs.set('redirectGuard', false);   // scripted pop-ups; the guard counts real input only
     const site = tabs.create({ url: pageUrl('idle.html'), activate: true, realise: true });
     await waitFor(() => site.isLive && !site.loading, { timeoutMs: 8000 });
     const before = tabs.all().length;
@@ -4610,6 +4618,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     await site.wc.executeJavaScript("window.open('https://example.test/'); 1", true).catch(() => {});
     await sleep(400);
     const web = tabs.all().length;
+    prefs.set('redirectGuard', true);
     check('a website can open web pages in new tabs, but not the browser\'s own pages or files',
       after === before && web === before + 1, `tabs ${before} -> ${after} -> ${web}`);
     for (const extra of tabs.all().slice(before)) tabs.close(extra.id);

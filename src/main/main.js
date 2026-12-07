@@ -52,6 +52,7 @@ const { SitePrefs } = require('./data/site-prefs');
 const { ContentBlocker } = require('./protection/blocker');
 const { HttpsFirst } = require('./protection/https-first');
 const redirectHold = require('./redirect-hold');
+const redirectGuard = require('./protection/redirect-guard');
 const { ThirdPartyCookies } = require('./protection/third-party');
 const clientHints = require('./client-hints');
 const { LinkCleaner } = require('./protection/link-cleaner');
@@ -1365,6 +1366,18 @@ function main() {
         });
         bindFind(tab);
         // Settings → "Follow redirects to other sites" off: ask first (redirect-hold.js).
+        // Redirects and pop-ups against the user's will (redirect-guard.js).
+        // With "Follow redirects" off, redirect-hold.js already holds every
+        // move to another site, so the guard only looks at pop-ups then.
+        redirectGuard.configure({ enabled: () => prefs?.get('redirectGuard') !== false });
+        seedRedirectGuard();
+        redirectGuard.bind(tab.wc, {
+          enabled: () => prefs?.get('redirectGuard') !== false && prefs?.get('followRedirects') !== false,
+          held: ({ from, to }, go) => {
+            const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'This site'; } };
+            runCommand.toast(`${host(from)} tried to send you to ${host(to)}`, 'Go there', go);
+          }
+        });
         redirectHold.bind(tab.wc, {
           follow: () => prefs?.get('followRedirects') !== false,
           ask: (from, to, go) => {
@@ -1500,6 +1513,14 @@ function main() {
         } else {
           runCommand.toast('Google doesn’t allow sign-in from Debrowser yet. Your usual browser can sign in to Google');
         }
+        break;
+      }
+      case 'popup-blocked': {
+        const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+        const from = host(tab.wc && !tab.wc.isDestroyed() ? tab.wc.getURL() : tab.url) || 'This site';
+        const to = payload?.url && /^https?:/i.test(payload.url) ? payload.url : null;
+        if (to) runCommand.toast(`Blocked a pop-up from ${from} to ${host(to)}`, 'Open it', () => openLinkTab(tabs, prefs, tab, to));
+        else runCommand.toast(`Blocked a pop-up from ${from}`);
         break;
       }
       case 'peek':
@@ -2332,6 +2353,7 @@ function main() {
     // without seeding them, every row from before today would fall back to its
     // letter until the site was visited again.
     icons.rememberAll(history.all().map((entry) => entry.icon));
+    guardSources = { bookmarks, credentials, history };
 
     // The commands, the requests and the tests act on the window in use.
     const windowOps = {
@@ -7105,6 +7127,26 @@ function openInternalPage(tabs, url) {
  * Placed and focused as Settings says. "After the current tab" also skips the
  * tabs this opener already opened, so links opened in order read left to right.
  */
+/**
+ * The user's own sites, trusted by the redirect guard: bookmarks and saved
+ * passwords (not history - a site visited often is not one the user vouches
+ * for). Onion addresses from bookmarks and history, for its lookalike check.
+ * Read at most once a minute, as tabs are made.
+ */
+let guardSeededAt = 0;
+let guardSources = null;
+function seedRedirectGuard() {
+  if (!guardSources || Date.now() - guardSeededAt < 60_000) return;
+  guardSeededAt = Date.now();
+  try {
+    const { bookmarks, credentials, history } = guardSources;
+    const marks = bookmarks ? bookmarks.all().map((b) => b.url) : [];
+    const logins = credentials ? credentials.list().logins.map((l) => l.origin) : [];
+    redirectGuard.trustUserSites([...marks, ...logins]);
+    redirectGuard.knownOnions([...marks, ...(history ? history.entries().map((e) => e.url) : [])]);
+  } catch { /* a store not ready yet: next time */ }
+}
+
 function openLinkTab(tabs, prefs, opener, url, { foreground = prefs?.get('linkTabsInBackground') === false } = {}) {
   let index = null;
   if (opener && prefs?.get('newTabPosition') === 'after-current') {

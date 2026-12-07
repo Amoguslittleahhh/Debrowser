@@ -184,3 +184,16 @@ module.exports = async function extensionSiteSettingsFeature(t) {
   ext.remove ? await ext.remove(added.id) : null;
   runCommand('set-pref', { key: 'extensions', value: wasOn });
 };
+
+// Pop-ups here are opened by script with a simulated gesture (or none), which
+// the redirect guard rightly refuses - it counts only real input. These checks
+// are about other things, so they run with the guard off; its own lab is
+// features/redirect-guard.js.
+{
+  const run = module.exports;
+  module.exports = async (t) => {
+    const was = t.prefs.get('redirectGuard');
+    t.prefs.set('redirectGuard', false);
+    try { await run(t); } finally { t.prefs.set('redirectGuard', was); }
+  };
+}

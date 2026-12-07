@@ -26,6 +26,7 @@ const pages = require('../pages');
 const errorPage = require('../error-page');
 const { createPopupWindow, isPriorityPopup } = require('../popup-window');
 const { grantPopup } = require('../protection/third-party');
+const redirectGuard = require('../protection/redirect-guard');
 // Google's "Couldn't sign you in - This browser or app may not be secure".
 const isGoogleRefusal = (url) => /^https:\/\/accounts\.google\.com\/(v\d+\/)?signin\/rejected/i.test(String(url || ''));
 const palette = require('../palette');
@@ -889,6 +890,12 @@ class Tab {
       onReject: (to) => this.emit('peek', { url: to })
     }) });
     wc.setWindowOpenHandler(({ url, disposition }) => {
+      // Pop-ups nobody asked for, and a second one on the same click
+      // (protection/redirect-guard.js). Web addresses and blank windows only.
+      if ((/^https?:/i.test(url) || !url || url === 'about:blank') && redirectGuard.popup(wc, url) === 'block') {
+        this.emit('popup-blocked', { url });
+        return { action: 'deny' };
+      }
       const byUser = disposition === 'new-window' && userOpened();
       if (disposition === 'new-window' && signIns.size < 3) {
         if (isPriorityPopup(url, wc.getURL())) return asSignIn(false, url, byUser);

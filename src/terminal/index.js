@@ -26,6 +26,10 @@ const path = require('path');
 const render = require('./render');
 const graphics = require('./graphics');
 const { parse } = require('./input');
+const redirectGuard = require('../main/protection/redirect-guard');
+
+/** What the redirect guard stopped, offered on Ctrl+G. */
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'a site'; } };
 
 const { CELL_W, CELL_H } = render;
 const HELP_KEYS = 'Ctrl+T tab · Ctrl+W close · Ctrl+L address · Ctrl+F find · Ctrl+Q quit';
@@ -220,7 +224,7 @@ class Tab {
       width: browser.pageWidth,
       height: browser.pageHeight,
       useContentSize: true,
-      webPreferences: { offscreen: true, sandbox: true, contextIsolation: true }
+      webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, preload: path.join(__dirname, '..', 'preload', 'terminal-preload.js') }
     });
     this.win.setContentSize(browser.pageWidth, browser.pageHeight);
     const wc = this.wc = this.win.webContents;
@@ -251,8 +255,17 @@ class Tab {
     // A link that would open a window opens a tab beside this one.
     // Web addresses only: the tab is loaded from here, which a page could
     // otherwise use to open file: or other local addresses it may not visit.
+    // Pop-ups nobody asked for, and pages sent elsewhere against the user's
+    // will, are stopped (protection/redirect-guard.js); Ctrl+G goes anyway.
+    const offer = (text, go) => { browser.notice = `${text}  ·  Ctrl+G ${go.label}`; browser.pendingGo = go.run; bars(); };
+    redirectGuard.bind(wc, {
+      held: ({ from, to }, go) => offer(`${hostOf(from)} tried to send you to ${hostOf(to)}`, { label: 'go there', run: go })
+    });
     wc.setWindowOpenHandler(({ url: to }) => {
-      if (/^https?:/i.test(to)) browser.openTab(to, browser.tabs.indexOf(this) + 1);
+      if (!/^https?:/i.test(to)) return { action: 'deny' };
+      const open = () => browser.openTab(to, browser.tabs.indexOf(this) + 1);
+      if (redirectGuard.popup(wc, to) === 'block') offer(`Blocked a pop-up to ${hostOf(to)}`, { label: 'open it', run: open });
+      else open();
       return { action: 'deny' };
     });
     wc.loadURL(url).catch(() => {});
@@ -557,6 +570,7 @@ class TerminalBrowser {
     if (ev.type !== 'key') return false;
     const k = ev.key;
     if (ev.ctrl && (k === 'q' || k === 'c')) { this.quit(); return true; }
+    if (ev.ctrl && k === 'g' && this.pendingGo) { const go = this.pendingGo; this.pendingGo = null; this.notice = ''; go(); return true; }
     if (ev.ctrl && k === 't') { this.openTab(START_PAGE); this.editing = ''; this.drawBars(); return true; }
     if (ev.ctrl && k === 'w') { this.editing = null; this.closeTab(); return true; }
     if (ev.ctrl && (k === 'PageDown' || k === 'PageUp')) { this.step(k === 'PageDown' ? 1 : -1); return true; }
