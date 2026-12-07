@@ -27,6 +27,8 @@ use sha3::{Digest, Sha3_256};
 const GESTURE_MS: f64 = 5000.0;
 /// Sites in a row, with no gesture between, at which a chain is stopped.
 const CHAIN_STOP: usize = 3;
+/// How much earlier than its input-event the probe's press report may be stamped.
+const PRESS_SLACK_MS: f64 = 50.0;
 
 #[derive(Default, Clone)]
 struct Press {
@@ -44,6 +46,8 @@ struct Press {
 #[derive(Default)]
 struct Tab {
   input_at: f64,
+  /// The last input was a key, not a click or tap.
+  key: bool,
   press: Press,
   /// Pop-ups opened since the last gesture began.
   popups: u32,
@@ -93,14 +97,18 @@ impl Guard {
 
   /// Onion addresses the user knows (bookmarks, history), for lookalikes.
   #[napi]
-  pub fn set_onions(&mut self, hosts: Vec<String>) { self.onions = hosts; }
+  pub fn set_onions(&mut self, hosts: Vec<String>) {
+    // Onion keys are ASCII; anything else would only break the byte slicing below.
+    self.onions = hosts.into_iter().filter(|h| h.is_ascii()).collect();
+  }
 
   /// A real click, tap or key in the tab (Electron's input-event, never page script).
   #[napi]
-  pub fn input(&mut self, tab: u32, now: f64) {
+  pub fn input(&mut self, tab: u32, now: f64, key: bool) {
     let t = self.tabs.entry(tab).or_default();
     if now - t.input_at > GESTURE_MS { t.popups = 0; }
     t.input_at = now;
+    t.key = key;
   }
 
   /// What the user pressed, from the page probe: `link` the pressed link's
@@ -140,6 +148,10 @@ impl Guard {
 
   fn gesture(t: &Tab, now: f64) -> bool { t.input_at > 0.0 && now - t.input_at <= GESTURE_MS }
 
+  /// The probe's report belongs to the latest input, not an earlier one: a
+  /// click inside a frame (a video player) reaches no top-frame probe.
+  fn fresh(t: &Tab, now: f64) -> bool { now - t.press.at <= GESTURE_MS && t.press.at + PRESS_SLACK_MS >= t.input_at }
+
   /// A page asks for a pop-up to `to`. "allow" or "block".
   #[napi]
   pub fn popup(&mut self, tab: u32, now: f64, from: String, to: String) -> String {
@@ -147,7 +159,7 @@ impl Guard {
     let trusted_to = self.trusted.contains(&to);
     let t = self.tabs.entry(tab).or_default();
     let gesture = Self::gesture(t, now);
-    let press = if now - t.press.at <= GESTURE_MS { t.press.clone() } else { Press::default() };
+    let press = if Self::fresh(t, now) { t.press.clone() } else { Press::default() };
     let allow = if !gesture {
       false
     } else if trusted_from || trusted_to {
@@ -218,7 +230,7 @@ impl Guard {
     if trusted_from || trusted_to || back_home { return "allow"; }
     if gesture {
       let press = &t.press;
-      let recent = now - press.at <= GESTURE_MS;
+      let recent = Self::fresh(t, now);
       // Its pop-up already spent this gesture: tab-under.
       if t.popups > 0 && !(recent && to == press.link) { return "stop"; }
       if recent {
@@ -233,8 +245,12 @@ impl Guard {
         return "stop";
       }
       // A key (Enter in a field, a shortcut): the user's.
-      t.by_user = true;
-      return if t.onion && !is_onion(to) { "ask" } else { "allow" };
+      if t.key {
+        t.by_user = true;
+        return if t.onion && !is_onion(to) { "ask" } else { "allow" };
+      }
+      // A click the page's probe never saw (inside a frame): the page's own idea.
+      return "stop";
     }
     // No gesture at all.
     if offender || t.chain.len() + 1 >= CHAIN_STOP { return "stop"; }
@@ -245,7 +261,7 @@ impl Guard {
   /// (same first or last six characters of the key, a different key).
   fn lookalike(&self, host: &str) -> bool {
     let label = host.trim_end_matches(".onion").rsplit('.').next().unwrap_or("");
-    if self.onions.iter().any(|k| k.trim_end_matches(".onion").ends_with(label)) { return false; }
+    if self.onions.iter().any(|k| k.trim_end_matches(".onion").rsplit('.').next() == Some(label)) { return false; }
     if !valid_v3(label) { return true; }
     self.onions.iter().any(|known| {
       let k = known.trim_end_matches(".onion").rsplit('.').next().unwrap_or("");
@@ -292,7 +308,7 @@ mod tests {
   fn link_click_goes_where_it_says() {
     let mut g = Guard::new();
     at(&mut g, "a.com");
-    g.input(T, 1000.0);
+    g.input(T, 1000.0, false);
     g.pressed(T, 1000.0, "b.com".into(), false, false, "".into());
     assert_eq!(nav(&mut g, 1100.0, "b.com", "page"), "allow");
   }
@@ -301,7 +317,7 @@ mod tests {
   fn click_on_nothing_is_not_a_reason_to_leave() {
     let mut g = Guard::new();
     at(&mut g, "a.com");
-    g.input(T, 1000.0);
+    g.input(T, 1000.0, false);
     g.pressed(T, 1000.0, "".into(), false, false, "".into());
     assert_eq!(nav(&mut g, 1100.0, "ads.net", "page"), "stop");
   }
@@ -310,10 +326,10 @@ mod tests {
   fn swapped_link_and_overlay_are_stopped() {
     let mut g = Guard::new();
     at(&mut g, "a.com");
-    g.input(T, 1000.0);
+    g.input(T, 1000.0, false);
     g.pressed(T, 1000.0, "a.com".into(), false, false, "ads.net".into());
     assert_eq!(nav(&mut g, 1100.0, "ads.net", "page"), "stop");
-    g.input(T, 9000.0);
+    g.input(T, 9000.0, false);
     g.pressed(T, 9000.0, "b.com".into(), false, true, "".into());
     assert_eq!(nav(&mut g, 9100.0, "b.com", "page"), "stop");
   }
@@ -322,7 +338,7 @@ mod tests {
   fn tab_under_is_stopped_but_its_popup_allowed() {
     let mut g = Guard::new();
     at(&mut g, "a.com");
-    g.input(T, 1000.0);
+    g.input(T, 1000.0, false);
     g.pressed(T, 1000.0, "a.com".into(), false, false, "".into());
     assert_eq!(g.popup(T, 1050.0, "a.com".into(), "a.com".into()), "allow");
     assert_eq!(nav(&mut g, 1200.0, "ads.net", "page"), "stop");
@@ -334,11 +350,11 @@ mod tests {
     let mut g = Guard::new();
     at(&mut g, "a.com");
     assert_eq!(g.popup(T, 500.0, "a.com".into(), "ads.net".into()), "block");
-    g.input(T, 1000.0);
+    g.input(T, 1000.0, false);
     g.pressed(T, 1000.0, "".into(), true, false, "".into());
     assert_eq!(g.popup(T, 1010.0, "a.com".into(), "pay.com".into()), "allow");
     assert_eq!(g.popup(T, 1020.0, "a.com".into(), "ads.net".into()), "block");
-    g.input(T, 9000.0);
+    g.input(T, 9000.0, false);
     g.pressed(T, 9000.0, "".into(), false, false, "".into());
     assert_eq!(g.popup(T, 9010.0, "a.com".into(), "ads.net".into()), "block");
   }
@@ -368,7 +384,7 @@ mod tests {
   fn sign_in_round_trip_is_allowed() {
     let mut g = Guard::new();
     at(&mut g, "shop.com");
-    g.input(T, 1000.0);
+    g.input(T, 1000.0, false);
     g.pressed(T, 1000.0, "".into(), true, false, "".into());
     assert_eq!(nav(&mut g, 1100.0, "idp.com", "page"), "allow");
     assert_eq!(g.navigate(T, 1200.0, "idp.com".into(), "shop.com".into(), "shop.com".into(), "redirect".into()), "allow");
@@ -378,12 +394,28 @@ mod tests {
   fn auto_submitted_return_after_sign_in_is_allowed() {
     let mut g = Guard::new();
     at(&mut g, "shop.com");
-    g.input(T, 1000.0);
+    g.input(T, 1000.0, false);
     g.pressed(T, 1000.0, "".into(), true, false, "".into());
     assert_eq!(nav(&mut g, 1100.0, "idp.com", "page"), "allow");
     at(&mut g, "idp.com");
     assert_eq!(nav(&mut g, 30_000.0, "ads.net", "page"), "ask");
     assert_eq!(nav(&mut g, 30_000.0, "shop.com", "page"), "allow");
+  }
+
+  #[test]
+  fn a_click_inside_a_frame_is_not_a_reason_to_leave() {
+    let mut g = Guard::new();
+    at(&mut g, "a.com");
+    g.input(T, 1000.0, false);
+    g.pressed(T, 1000.0, "b.com".into(), false, false, "".into());
+    // A later click lands in a frame: no press report for it.
+    g.input(T, 3000.0, false);
+    assert_eq!(nav(&mut g, 3100.0, "b.com", "page"), "stop");
+    assert_eq!(nav(&mut g, 3100.0, "ads.net", "page"), "stop");
+    assert_eq!(g.popup(T, 3100.0, "a.com".into(), "ads.net".into()), "block");
+    // A key is still the user's.
+    g.input(T, 4000.0, true);
+    assert_eq!(nav(&mut g, 4100.0, "c.com", "page"), "allow");
   }
 
   #[test]
@@ -396,5 +428,12 @@ mod tests {
     assert_eq!(nav(&mut g, 100.0, "example.com", "redirect"), "ask");
     let fake = format!("{}aaaa{}", &TOR[..6], &TOR[10..]);
     assert_eq!(g.navigate(T, 200.0, "x.com".into(), fake.clone(), fake, "page".into()), "ask");
+    // A short label that is the end of a known key is not that key.
+    let tail = format!("{}.onion", &TOR[50..56]);
+    assert!(g.lookalike(&tail));
+    assert!(!g.lookalike(TOR));
+    // Non-ASCII hosts are dropped, not sliced.
+    g.set_onions(vec!["é".repeat(30), TOR.into()]);
+    assert_eq!(g.onions.len(), 1);
   }
 }

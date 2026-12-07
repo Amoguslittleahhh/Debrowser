@@ -50,6 +50,26 @@
       break;
     }
     case 'top': setTimeout(() => { try { top.location.href = to; } catch { /* blocked */ } }, 200); break;
+    case 'deadframe': {
+      // Starts the jump from a frame, then deletes the frame, so the
+      // navigation arrives with no initiator - as the browser's own loads do.
+      setTimeout(() => {
+        const f = document.createElement('iframe');
+        f.srcdoc = `<script>top.location.href = ${JSON.stringify(to)}; parent.document.querySelector('iframe').remove();<\/script>`;
+        document.body.append(f);
+      }, 200);
+      break;
+    }
+    case 'frameclick': {
+      // A player-like frame over the page: the page jumps soon after load,
+      // riding whatever click lands in the frame meanwhile.
+      const f = document.createElement('iframe');
+      f.src = q.get('frame');
+      f.style.cssText = 'position:absolute;left:600px;top:400px;width:300px;height:150px;border:0';
+      document.body.append(f);
+      setTimeout(() => { location.href = to; }, 1200);
+      break;
+    }
     case 'form-back': {
       // A sign-in page handing the user back by an auto-submitted form.
       const f = document.createElement('form');
