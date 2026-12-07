@@ -58,6 +58,8 @@ class Circuits {
     /** Tabs whose page was still refused after every retry. */
     this.gaveUp = new Set();
     this.watched = new WeakSet();
+    /** Slots handed out with no open page on them, whose old circuits are still to close (freshen). */
+    this.free = new Set();
     /** Per partition: the site its circuit has carried. */
     this.siteOn = new WeakMap();
     /**
@@ -191,14 +193,16 @@ class Circuits {
       if (bestAt !== Infinity) break;
     }
     this.handedOut.set(best, ++this.clock);
-    this.free = held.has(best) ? null : best;
+    // A set, not the last one: a decoy's slot (camouflage.js) handed out
+    // between a new tab's slot and its first page must not cancel that tab's.
+    if (held.has(best)) this.free.delete(best); else this.free.add(best);
     return best;
   }
 
   /** Close a just-handed-out slot's old circuits, if no open page is on it. */
   async freshen(slot) {
-    if (this.free !== slot || !this.onFreshSlot) return;
-    this.free = null;
+    if (!this.free.has(slot) || !this.onFreshSlot) return;
+    this.free.delete(slot);
     try { await this.onFreshSlot(slot); } catch { /* Tor not up: nothing to close */ }
   }
 
