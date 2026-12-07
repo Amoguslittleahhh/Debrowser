@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * What `tools/shoot.js --audit` runs inside each page: the rules every surface
+ * What `tools/audit/shoot.js --audit` runs inside each page: the rules every surface
  * is held to on every platform, measured rather than eyeballed.
  *
  *   text      no visible text under 11px

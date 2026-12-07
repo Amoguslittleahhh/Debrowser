@@ -25,7 +25,7 @@
  *
  * Windows only, C with no runtime beyond the system's: user32, gdi32, shell32,
  * and GDI+ for antialiased shapes (its flat API, declared here, because the
- * SDK's header is C++). Built by tools/build-helper.js.
+ * SDK's header is C++). Built by tools/build/build-helper.js.
  */
 
 #ifndef UNICODE
