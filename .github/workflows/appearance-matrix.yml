@@ -125,9 +125,9 @@ jobs:
             *)       bin=dist/linux-unpacked/debrowser ;;
           esac
           if [ "${{ matrix.walk }}" = restart ]; then
-            node tools/appearance-restart.mjs "$bin" 40 appearance-out/restart
+            node experiments/appearance-restart.mjs "$bin" 40 appearance-out/restart
           else
-            node tools/appearance-matrix.mjs "$bin" ${{ matrix.job }} ${{ matrix.jobs }} ${{ matrix.walk }} appearance-out
+            node experiments/appearance-matrix.mjs "$bin" ${{ matrix.job }} ${{ matrix.jobs }} ${{ matrix.walk }} appearance-out
           fi
       - uses: actions/upload-artifact@v7
         if: always()

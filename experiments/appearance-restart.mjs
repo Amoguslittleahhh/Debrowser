@@ -1,7 +1,7 @@
 // Settings > Appearance kept across restarts (src/main/testing/features/appearance-matrix.js,
 // APPEARANCE_RESTART): one profile, started LAUNCHES times; each launch checks
 // what the one before it chose, then chooses its own.
-//   node tools/appearance-restart.mjs <binary> [launches=40] [outDir]
+//   node experiments/appearance-restart.mjs <binary> [launches=40] [outDir]
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

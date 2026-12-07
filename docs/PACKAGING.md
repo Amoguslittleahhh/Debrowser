@@ -300,7 +300,7 @@ those updates off for good on that machine; installing again does not add it
 back. Uninstalling the package removes it.
 
 Arch, Manjaro and EndeavourOS get a pacman package, `debrowser-bin`, built from
-the release's `.deb` (`tools/pkgbuild.js` writes the PKGBUILD and `.SRCINFO`;
+the release's `.deb` (`tools/build/pkgbuild.js` writes the PKGBUILD and `.SRCINFO`;
 `pages.yml` publishes them for the newest release at `/arch/`). It is not in the
 AUR until someone with an AUR account pushes those two files to
 `ssh://aur@aur.archlinux.org/debrowser-bin.git`; after that, `yay -S
@@ -337,7 +337,7 @@ takes the publisher from the developer name, the licence from the project
 licence and "last updated" from the newest release - so once Debrowser is
 installed, App Center lists it under Manage with all three. The icon is
 installed at every hicolor size from `build/linux/icons/`
-(`electron tools/make-icon.js --linux-only` redraws them). Check the metainfo
+(`electron tools/build/make-icon.js --linux-only` redraws them). Check the metainfo
 with `appstreamcli validate --pedantic`.
 
 A downloaded `.deb` opened in App Center, before it is installed, still shows

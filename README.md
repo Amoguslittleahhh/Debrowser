@@ -46,7 +46,7 @@ releases, still off by default.
 
 ## Testing tools here only
 
-- **Appearance matrix** (`tools/appearance-matrix.mjs`,
+- **Appearance matrix** (`experiments/appearance-matrix.mjs`,
   `.github/workflows/appearance-matrix.yml`): walks every Settings →
   Appearance combination and checks every surface for unreadable text and
   layout problems.
@@ -54,7 +54,7 @@ releases, still off by default.
   `test/private-settings-combos.js`): the leak test under every runtime
   combination, and every combination of private-window settings.
 - **Memory experiments** (`experiments/`) and a Windows layout probe
-  (`tools/band-probe.mjs`): measuring tools, never shipped in the app and
+  (`experiments/band-probe.mjs`): measuring tools, never shipped in the app and
   never moved to master-build.
 
 ## Running from source

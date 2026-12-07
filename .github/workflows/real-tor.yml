@@ -4,7 +4,7 @@
 #
 #   1. plain Tor, and the built-in bridges the browser races by default,
 #      each until check.torproject.org says the request came over Tor;
-#   2. tools/bridge-kit/setup-bridge.sh, run for real on this runner;
+#   2. tools/tor/bridge-kit/setup-bridge.sh, run for real on this runner;
 #   3. Debrowser's Tor through the bridge it just made. The runner cannot be
 #      reached from outside, so the line is pointed at 127.0.0.1 - everything
 #      else about it is exactly what the kit printed.
@@ -17,9 +17,9 @@ on:
     branches: ['claude/**']
     paths:
       - 'test/real-tor.js'
-      - 'tools/bridge-kit/**'
-      - 'tools/tor.json'
-      - 'tools/fetch-tor.js'
+      - 'tools/tor/bridge-kit/**'
+      - 'tools/tor/tor.json'
+      - 'tools/tor/fetch-tor.js'
       - 'src/main/incognito/tor.js'
       - 'src/main/incognito/bridges.js'
       - '.github/workflows/real-tor.yml'
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 22
       - name: Fetch and verify Tor
-        run: node tools/fetch-tor.js
+        run: node tools/tor/fetch-tor.js
       - name: Plain Tor, the built-in bridges, and each transport alone
         timeout-minutes: 30
         run: node test/real-tor.js --direct --bridges --obfs4 --snowflake
@@ -49,7 +49,7 @@ jobs:
         # failed kit surfaced as the next step running with no bridge line.
         run: |
           set -o pipefail
-          sudo bash tools/bridge-kit/setup-bridge.sh --port 8443 | tee kit.txt
+          sudo bash tools/tor/bridge-kit/setup-bridge.sh --port 8443 | tee kit.txt
       - name: Connect through that bridge
         timeout-minutes: 10
         run: |
@@ -72,7 +72,7 @@ jobs:
         with:
           node-version: 22
       - name: Fetch and verify Tor
-        run: node tools/fetch-tor.js
+        run: node tools/tor/fetch-tor.js
       - name: Plain Tor, the built-in bridges, and each transport alone
         timeout-minutes: 30
         run: node test/real-tor.js --direct --bridges --obfs4 --snowflake
