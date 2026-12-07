@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:;">
+        content="default-src 'none'; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data: 'self';">
   <title>About this site</title>
   <link rel="stylesheet" href="theme.css">
   <!-- The menu's sheet, backdrop, shadow and arrival: one treatment for every
@@ -33,6 +33,13 @@
       </header>
       <ul class="kinds rows" id="shield" hidden></ul>
       <ul class="kinds rows" id="perms"></ul>
+      <!-- A private window: the Tor circuit this site is reached through. -->
+      <div class="circuit" id="circuit" hidden>
+        <h3>Tor circuit</h3>
+        <ol class="hops" id="hops"></ol>
+        <p class="note" id="circuit-note" hidden></p>
+        <button class="btn" id="new-circuit" type="button">New circuit for this site</button>
+      </div>
       <p class="note" id="private-note" hidden>Camera, microphone, location and notifications are always blocked in private windows.</p>
       <div class="row zoom" id="zoom-row" hidden>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 3.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/><path d="M9.8 9.8l3 3"/></svg>
@@ -48,6 +55,7 @@
   </div>
 
   <script src="theme.js"></script>
+  <script src="flags.js"></script>
   <script src="site.js"></script>
 </body>
 </html>
