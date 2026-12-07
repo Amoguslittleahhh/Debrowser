@@ -18,7 +18,8 @@ is **2.7.0**; see [what's new](CHANGELOG.md).
 - **A task manager and memory meter** that show what each tab really costs.
 - **Ads, trackers, fingerprinting scripts and dangerous sites blocked** by the
   browser itself, with third-party cookies kept off other sites.
-- **Private windows through Tor**, with nothing kept after they close.
+- **Private windows through Tor**, with nothing kept after they close. The
+  padlock shows the Tor circuit a site uses, and gives it a new one.
 - **Chrome and Firefox extensions**, beside the address bar, each with its own
   page of settings as in Chrome, and a developer mode.
 - **Install any site as an app**, in its own window with a Start menu or
