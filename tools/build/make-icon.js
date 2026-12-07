@@ -13,7 +13,7 @@
 // everywhere else (--private in theme.css), so the taskbar says which window
 // is which before either is looked at.
 //
-//   node_modules/.bin/electron tools/make-icon.js [--linux-only]
+//   node_modules/.bin/electron tools/build/make-icon.js [--linux-only]
 //
 // The mark is the one on the new tab page: a frame - one tab - with a dot in
 // its corner, the one awake. On the icon it sits on a dark tile, the frame in
@@ -23,7 +23,7 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
-const OUT = path.join(__dirname, '..', 'build');
+const OUT = path.join(__dirname, '..', '..', 'build');
 const NORMAL = { tile: '#16171A', frame: '#F4F1EA', dot: '#F2B27A', ring: false };
 const PRIVATE = { tile: '#2C2050', frame: '#F4F1EA', dot: '#B9A0FF', ring: true };
 

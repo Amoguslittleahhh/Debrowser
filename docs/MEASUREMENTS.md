@@ -885,7 +885,7 @@ data channel to those peers then never opened, because this container blocks
 UDP, so bootstrap did not complete. Nothing waited for one transport to time
 out before trying the next.
 
-**The bridge kit, run for real.** `tools/bridge-kit/setup-bridge.sh` was run on
+**The bridge kit, run for real.** `tools/tor/bridge-kit/setup-bridge.sh` was run on
 this container (Ubuntu 24.04, no systemd) and failed four times before it
 worked, each time for a reason a real server could also hit: a nickname one
 character over Tor's 19-character limit; an ORPort that tried IPv6 on an

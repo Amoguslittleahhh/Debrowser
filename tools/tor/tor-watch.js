@@ -3,9 +3,9 @@
 /**
  * Is the Tor we ship the newest stable one?
  *
- *   node tools/tor-watch.js
+ *   node tools/tor/tor-watch.js
  *
- * Reads the pinned version from tools/tor.json and the published ones from the
+ * Reads the pinned version from tools/tor/tor.json and the published ones from the
  * Tor Project's own distribution directory, and exits 1 - saying which is
  * newer - when ours is behind. Alphas ("16.0a12") are not stable releases and
  * are ignored. Run weekly by .github/workflows/tor-watch.yml, which opens an
@@ -50,7 +50,7 @@ async function main() {
   if (!latest) throw new Error('no stable version with a desktop bundle found');
   if (newer(latest, PIN.version)) {
     console.log(`Tor is behind: shipping ${PIN.version}, latest stable is ${latest}.`);
-    console.log(`Update "version" in tools/tor.json to ${latest}, run \`node tools/fetch-tor.js\`, and check the signature step still passes.`);
+    console.log(`Update "version" in tools/tor/tor.json to ${latest}, run \`node tools/tor/fetch-tor.js\`, and check the signature step still passes.`);
     process.exit(1);
   }
   console.log(`Tor is current: shipping ${PIN.version}, latest stable is ${latest}.`);

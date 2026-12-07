@@ -19,7 +19,7 @@ native/helpers/passkeys.exe
 native/helpers/passkeys
 native/helpers/netns-launch
 
-# Tor, fetched and verified by tools/fetch-tor.js - never committed.
+# Tor, fetched and verified by tools/tor/fetch-tor.js - never committed.
 vendor/
 site/
 

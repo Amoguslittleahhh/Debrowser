@@ -15,7 +15,7 @@
  *           all and uses whichever connect, which is the racing: no transport
  *           waits for another to time out first.
  *   custom  the user's own lines - a bridge of their own from the bridge kit
- *           (tools/bridge-kit), which is the only kind no list contains.
+ *           (tools/tor/bridge-kit), which is the only kind no list contains.
  *   none    plain Tor: fastest, and the ISP can see that it is Tor.
  *
  * Built-in bridges are published, so an ISP that matches addresses against the
