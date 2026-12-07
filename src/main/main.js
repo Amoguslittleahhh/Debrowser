@@ -51,6 +51,7 @@ const { SiteZoom } = require('./zoom');
 const { SitePrefs } = require('./data/site-prefs');
 const { ContentBlocker } = require('./protection/blocker');
 const { HttpsFirst } = require('./protection/https-first');
+const redirectHold = require('./redirect-hold');
 const { ThirdPartyCookies } = require('./protection/third-party');
 const clientHints = require('./client-hints');
 const { LinkCleaner } = require('./protection/link-cleaner');
@@ -1363,6 +1364,14 @@ function main() {
           }
         });
         bindFind(tab);
+        // Settings → "Follow redirects to other sites" off: ask first (redirect-hold.js).
+        redirectHold.bind(tab.wc, {
+          follow: () => prefs?.get('followRedirects') !== false,
+          ask: (from, to, go) => {
+            const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'This site'; } };
+            runCommand.toast(`${host(from)} tried to send you to ${host(to)}`, 'Go there', go);
+          }
+        });
         // A page objecting to being left - unsaved work, usually. Chrome's
         // question in Chrome's words; Leave is the default, as there. Answered
         // synchronously, because the event has to be.

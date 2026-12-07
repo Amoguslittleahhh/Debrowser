@@ -301,6 +301,12 @@ const SECTIONS = {
       type: 'checkbox'
     },
     {
+      key: 'followRedirects',
+      label: 'Follow redirects to other sites',
+      hint: 'Turn off to be asked before a site sends you to a different site.',
+      type: 'checkbox'
+    },
+    {
       key: 'httpsMode',
       label: 'Secure connections',
       hint: 'Tries HTTPS first and asks before loading an insecure page.',
