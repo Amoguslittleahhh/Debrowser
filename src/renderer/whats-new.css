@@ -9,7 +9,7 @@
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-ui); line-height: 1; }
 main { width: min(760px, 100% - 32px); margin: 0 auto; padding: 48px 0 72px; }
 header { margin-bottom: var(--s6); }
-h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
 .lead { margin: var(--s2) 0 0; color: var(--text-dim); font-size: var(--fs-lead); line-height: 1; }
 
 .update {

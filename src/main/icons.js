@@ -137,7 +137,7 @@ function rememberAll(list) {
  * until the renderer started trying more than one address. See `showIcon` in
  * theme.js, which decides the order.
  */
-const DEFAULT_PATHS = new Set(['/favicon.ico', '/apple-touch-icon.png']);
+const DEFAULT_PATHS = new Set(['/favicon.ico', '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png']);
 
 /**
  * May this address be fetched? A default path is always allowed; anything
@@ -162,6 +162,12 @@ function allowed(raw) {
  * failure path for "not allowed", "did not answer", "answered with a page
  * instead of an image" and "took too long".
  */
+/** The asking page's origin when it is one of the browser's own, else null. */
+function ownOrigin(request) {
+  const origin = request.headers && request.headers.get && request.headers.get('origin');
+  return /^debrowser(-ui)?:\/\/[a-z0-9-]+$/.test(origin || '') ? origin : null;
+}
+
 async function serve(request, log = () => {}) {
   const target = new URL(request.url).searchParams.get('url');
   if (!allowed(target)) {
@@ -202,7 +208,10 @@ async function serve(request, log = () => {}) {
         'Content-Type': type,
         // A site's icon does not change often, and a redraw of the history list
         // should not be a round trip per row.
-        'Cache-Control': 'public, max-age=86400'
+        'Cache-Control': 'public, max-age=86400',
+        // Readable by the browser's own pages only (and no one else), so the
+        // strip can tell a dark glyph from a logo (markDarkGlyph in theme.js).
+        ...(ownOrigin(request) ? { 'Access-Control-Allow-Origin': ownOrigin(request), Vary: 'Origin' } : {})
       }
     });
   } catch (err) {

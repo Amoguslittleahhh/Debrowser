@@ -121,7 +121,7 @@ const EDGE_NEAR = 160;
  * merely being accepted.
  */
 const CONTENT_GAP = 8;
-const CONTENT_RADIUS = 10;
+const CONTENT_RADIUS = 8;   // Windows 11's own window corner, so page and frame agree
 
 /**
  * How long the sidebar waits before sliding away.
@@ -379,7 +379,7 @@ class BrowserShell {
         ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 13 } }
         : {
             titleBarStyle: 'hidden',
-            titleBarOverlay: { color: this.surface(), symbolColor: this.symbolColour(), height: 40 }
+            titleBarOverlay: { color: this.stripColour(), symbolColor: this.symbolColour(), height: 40 }
           })
     });
 
@@ -801,7 +801,7 @@ class BrowserShell {
     else tab.setBounds(this.contentBounds());
     // A tab realised after the layout ran has never been shaped, so the change
     // guard in `layout` would skip it. Cheap, and once per attach.
-    setRadius(tab.view, this.vertical() && !this.fullScreen() ? CONTENT_RADIUS : 0);
+    setRadius(tab.view, this.carded() ? CONTENT_RADIUS : 0);
     tab.setVisible(tab.visible);
   }
 
@@ -2045,7 +2045,7 @@ class BrowserShell {
       loadUi(view.webContents, 'crashed.html').catch(() => {});
       // Ctrl+R and F5 reload from here, as they would from the page it covers.
       this.bindShortcuts(view.webContents);
-      setRadius(view, this.vertical() && !this.fullScreen() ? CONTENT_RADIUS : 0);
+      setRadius(view, this.carded() ? CONTENT_RADIUS : 0);
       // Above the tabs, below the chrome, as the restore placeholder is.
       const chromeIndex = this.window.contentView.children.indexOf(this.chromeView);
       this.window.contentView.addChildView(view, chromeIndex === -1 ? undefined : chromeIndex);
@@ -2299,20 +2299,25 @@ class BrowserShell {
           additionalArguments: preloadArgs(this.prefs)
         }
       });
-      // Below an open menu, not over it: Ctrl+M with the menu open put the
-      // menu underneath the panel.
-      const root = this.window.contentView;
-      const sheet = this.sheetView ? root.children.indexOf(this.sheetView) : -1;
-      root.addChildView(this.panelView, sheet === -1 ? undefined : sheet);
-      this.bindShortcuts(this.panelView.webContents);
-      loadUi(this.panelView.webContents, 'panel.html');
+      const view = this.panelView;
+      this.bindShortcuts(view.webContents);
+      // Shown only once panel.html has loaded: a fresh renderer's first frame
+      // is white whatever the view's background, a flash on every open in dark mode.
+      view.webContents.once('did-finish-load', () => {
+        if (this.panelView !== view) return;
+        // Below an open menu, not over it: Ctrl+M with the menu open put the
+        // menu underneath the panel.
+        const root = this.window.contentView;
+        const sheet = this.sheetView ? root.children.indexOf(this.sheetView) : -1;
+        root.addChildView(view, sheet === -1 ? undefined : sheet);
+      });
+      loadUi(view.webContents, 'panel.html');
     } else if (this.panelView) {
       // Destroy rather than hide. A task manager that costs a live renderer
       // while closed would be an embarrassing thing for this browser to ship.
-      try {
-        this.window.contentView.removeChildView(this.panelView);
-        this.panelView.webContents.close();
-      } catch { /* already gone */ }
+      // Separate: closed before it loaded, it was never added.
+      try { this.window.contentView.removeChildView(this.panelView); } catch { /* not added */ }
+      try { this.panelView.webContents.close(); } catch { /* already gone */ }
       this.panelView = null;
     }
 
@@ -2477,7 +2482,7 @@ class BrowserShell {
     const opacity = this.prefs.get('windowOpacity');
     // Calm tints the whole frame, so opaque down the side the gutters take the
     // strip's tint rather than the page's neutral.
-    const calmFrame = !translucent && this.vertical() && this.prefs.get('design') === 'calm';
+    const calmFrame = !translucent && this.prefs.get('design') === 'calm';
     const windowBg = calmFrame ? this.stripColour() : !translucent || !this.vertical() ? sheer
       : this.seeThrough() ? withAlpha(this.stripColour(), opacity, 'argb') : this.stripColour();
     try {
@@ -2488,7 +2493,7 @@ class BrowserShell {
       // Down the side the view is clear and the page draws every surface
       // itself: the strip that slides out over the page moves its own
       // background with it, and an opaque view behind would stay put.
-      this.chromeView.setBackgroundColor(this.vertical() ? '#00000000' : sheer);
+      this.chromeView.setBackgroundColor(this.vertical() ? '#00000000' : calmFrame ? windowBg : sheer);
     } catch (err) {
       this.log(`transparent chrome unavailable: ${err.message}`);
     }
@@ -2544,10 +2549,12 @@ class BrowserShell {
     const strip = this.stripColour();
     if (process.platform !== 'darwin' && typeof this.window.setTitleBarOverlay === 'function') {
       try {
-        // Tinted to match when translucent, rather than an opaque box sitting
-        // on a see-through band.
+        // Clear when translucent, so the buttons show the band they sit on.
+        // A tint of the strip never matched it: the band shows the window
+        // material, which the strip colour knows nothing about, and on Windows
+        // each button blends the tint on its own, leaving lines between them.
         const translucent = this.translucentNow() && this.seeThrough();
-        const color = translucent ? withAlpha(strip, this.prefs.get('windowOpacity'), 'rgba') : strip;
+        const color = translucent ? '#00000000' : strip;
         this.window.setTitleBarOverlay({ color, symbolColor: this.symbolColour(), height: 40 });
       } catch { /* no overlay on this platform */ }
     }
@@ -3197,6 +3204,15 @@ class BrowserShell {
    * surface - most obviously on the browser's own pages, which carry the same
    * dark background as the strip.
    */
+  /**
+   * Is the page drawn as a card, inset from a frame with rounded corners?
+   * Down the side only: across the top every design sits the page flush under
+   * the toolbar, as Chrome does.
+   */
+  carded() {
+    return !this.fullScreen() && this.vertical();
+  }
+
   cardInset() {
     return this.vertical() && !this.fullScreen() ? CONTENT_GAP : 0;
   }
@@ -3348,7 +3364,7 @@ class BrowserShell {
 
     const bounds = this.contentBounds();
     // No card, and no corners, while full screen: the page is the window.
-    const radius = this.vertical() && !this.fullScreen() ? CONTENT_RADIUS : 0;
+    const radius = this.carded() ? CONTENT_RADIUS : 0;
     // Applied on a change rather than every layout, which runs on every resize
     // and every tab switch.
     const reshape = this.laidOutCard !== radius;
@@ -3547,6 +3563,6 @@ function send(view, channel, payload) {
 
 module.exports = {
   WAYLAND,
-  BrowserShell, CHROME_HEIGHT, BOOKMARKS_BAR_HEIGHT, PANEL_WIDTH,
+  BrowserShell, preloadArgs, CHROME_HEIGHT, BOOKMARKS_BAR_HEIGHT, PANEL_WIDTH,
   SIDEBAR_WIDTH, SIDEBAR_EDGE, SIDEBAR_SENSE, SIDEBAR_TOP_BAND, CONTENT_GAP, STRIP_VIEW_WIDTH
 };

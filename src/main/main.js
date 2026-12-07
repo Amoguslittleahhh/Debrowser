@@ -43,8 +43,8 @@ const { app, ipcMain, session, Menu, dialog, clipboard, screen, BaseWindow, Brow
 const { loadConfig, isStopped } = require('./config');
 const platform = require('./platform');
 const { TabManager, BROWSING_PARTITION } = require('./tabs/tab-manager');
-const { sweepThumbnails, sweepThumbnailsSync, setLightVideo, setSiteSpare } = require('./tabs/tab');
-const { BrowserShell, WAYLAND } = require('./window');
+const { sweepThumbnails, sweepThumbnailsSync, setLightVideo, setSiteSpare, setFirstPaintArgs } = require('./tabs/tab');
+const { BrowserShell, WAYLAND, preloadArgs } = require('./window');
 const { Prefs, applyPrefs, ZOOM_STEPS, BUDGET_MB, SCHEMA } = require('./prefs');
 const { Updater } = require('./updater');
 const { SiteZoom } = require('./zoom');
@@ -52,6 +52,7 @@ const { SitePrefs } = require('./data/site-prefs');
 const { ContentBlocker } = require('./protection/blocker');
 const { HttpsFirst } = require('./protection/https-first');
 const { ThirdPartyCookies } = require('./protection/third-party');
+const clientHints = require('./client-hints');
 const { LinkCleaner } = require('./protection/link-cleaner');
 const { Threats } = require('./protection/threats');
 const { Receipts } = require('./data/receipts');
@@ -1486,7 +1487,7 @@ function main() {
         const elsewhere = /^https?:/i.test(String(site || '')) && !/^https:\/\/accounts\.google\.com\//i.test(site);
         if (elsewhere) {
           runCommand.toast('Google doesn’t allow sign-in from Debrowser yet. Use another way to sign in, or open this site in your usual browser',
-            'Open in usual browser', () => electronShell.openExternal(site).catch(() => {}));
+            'Open in usual browser', () => openInOtherBrowser(site, log));
         } else {
           runCommand.toast('Google doesn’t allow sign-in from Debrowser yet. Your usual browser can sign in to Google');
         }
@@ -1528,8 +1529,9 @@ function main() {
   const widevine = !INCOGNITO && (!OFFLINE_MODE || SMOKE_TEST) ? startWidevine(log) : null;
 
   // Say Chrome, as the engine is, without the `Electron/…` and app tokens:
-  // streaming sites (and Google's sign-in) turn away a browser they do not
-  // recognise before DRM is even tried. A private window sets its own, uniform
+  // streaming sites turn away a browser they do not recognise before DRM is
+  // even tried. Google's sign-in is the opposite, and gets the full string
+  // (client-hints.js). A private window sets its own, uniform
   // string (incognito/fingerprint.js).
   if (!INCOGNITO) {
     app.userAgentFallback = app.userAgentFallback.replace(/ (?:Electron|debrowser|Debrowser)\/\S+/g, '');
@@ -1569,6 +1571,8 @@ function main() {
     // Both the default session (chrome, panel) and the browsing partition that
     // tabs run in, which has a protocol registry of its own.
     pages.serve(log, [BROWSING_PARTITION]);
+    wallpaper = require('./wallpaper').create(app.getPath('userData'));
+    pages.setWallpaper(wallpaper);
 
     prefs = earlyPrefs;
     applyPrefs(cfg, prefs, log);
@@ -1821,6 +1825,9 @@ function main() {
         setInterval(() => Threats.current.load(), 6 * 3600 * 1000).unref?.();
       }
     }
+
+    // Chrome's Sec-CH-UA hints, which Electron leaves out (client-hints.js).
+    if (!INCOGNITO) browsingSetup.push((ses) => clientHints.attach(ses));
 
     // Other sites' cookies (third-party.js). A private window gives every tab
     // its own partition and keeps nothing, so it has no need of this.
@@ -2099,6 +2106,7 @@ function main() {
     // What the main process paints - an error page, the surface behind a tab -
     // takes the window's palette and accent, as our own pages do.
     palette.useTheme(() => ({ light: shell.lightTheme(), chosen: prefs.get('theme'), accent: prefs.get('accent'), design: prefs.get('design') }));
+    setFirstPaintArgs(() => preloadArgs(prefs));
     // A site the browser cannot find can be searched for instead, with the chosen engine.
     require('./error-page').useSearch((q) => prefs.searchTemplate().replace('%s', encodeURIComponent(q)));
 
@@ -2600,25 +2608,29 @@ function main() {
           const toSettings = () => runCommand('open-settings', { section: 'advanced' });
           if (vmOutcome === 'working' && vmState !== 'working') {
             prefs.set('vmGpuState', 'working');
-            runCommand.toast(`Debrowser now draws with the virtual machine’s 3D graphics (${vmGpu.name})`, null, null, 8000);
+            runCommand.toast('Now drawing with the VM’s 3D graphics', null, null, 8000);
           } else if (vmOutcome === 'no-3d') {
             prefs.set('vmGpuFailed', true);
             prefs.set('vmGpuState', 'no-3d');
             prefs.set('vmGpu', 'off');   // choosing it again is the way to retry
-            runCommand.toast(`This virtual machine gives no 3D through ${vmGpu.name}. To get it, ${vmGpu.how}, then choose Use it under Virtual machine 3D graphics`,
+            // The toast is one line; how to turn 3D on is under the setting (settings.js, vmGpuHint).
+            runCommand.toast('No 3D from this VM yet: see how to turn it on',
               'Settings', toSettings, 15_000);
           } else if (!vmOutcome && graphics.vmGpuWanted(prefs) && (vmState === '' || vmState === 'unsupported')) {
             prefs.set('vmGpuState', 'pending');
-            runCommand.toast(`Found ${vmGpu.name}: Debrowser will draw with it from the next start`, null, null, 10_000);
+            runCommand.toast('VM 3D graphics found: used from the next start', null, null, 10_000);
           } else if (vmGpu && !vmGpu.threeD && vmState !== 'unsupported') {
             prefs.set('vmGpuState', 'unsupported');
-            runCommand.toast(`${vmGpu.name} gives no 3D, so pages are drawn by the processor. To change that, ${vmGpu.how}`,
+            runCommand.toast('This VM’s display has no 3D graphics',
               'Settings', toSettings, 15_000);
           }
           // Said once, the first time it turns itself on.
           if (!wasLight && prefs.light && !prefs.get('graphicsNoteShown') && prefs.get('welcomeDone')) {
             prefs.set('graphicsNoteShown', true);
-            runCommand.toast(`${found.vm ? `In ${found.vm === 'a virtual machine' ? 'a virtual machine' : `a ${found.vm} virtual machine`}` : 'With no graphics card'}, Debrowser uses light graphics: less motion, background tabs asleep sooner, YouTube in H.264`,
+            // One line that fits the toast: what it did and why. What light graphics changes is in Settings.
+            runCommand.toast(found.vm
+              ? `Light graphics on for this ${found.vm === 'a virtual machine' ? 'virtual' : found.vm} machine`
+              : 'Light graphics on: no graphics card found',
               'Settings', () => runCommand('open-settings', { section: 'advanced' }), 15_000);
           }
         }).catch((err) => log('graphics', `could not check the machine: ${err.message}`));
@@ -5732,7 +5744,7 @@ const PAGE_COMMON_COMMANDS = ['page-dirty', 'zoom'];
  * there cannot be abused, whatever the sender.
  */
 
-const INCOGNITO_REFUSED = new Set([
+const INCOGNITO_REFUSED = new Set(['choose-wallpaper', 'clear-wallpaper',
   'new-window', 'move-tab-to-new-window', 'move-tab-to-window', 'tear-tab', 'tear-preview',
   'extensions-list', 'extension-add', 'extension-remove', 'extension-details', 'extension-dev', 'open-extensions',
   'extension-setting', 'extension-site-permissions', 'extension-icon',
@@ -5790,7 +5802,9 @@ const CHROME_REQUESTS = new Set([
  * surface is the smallest of any page here.
  */
 // `suggest`: the search field's list, the address bar's own (see CHROME_REQUESTS).
-const NEWTAB_REQUESTS = new Set(['top-sites', 'forget-site', 'recent-pages', 'hide-continue-card', 'suggest']);
+/** The new tab wallpaper (wallpaper.js), once the pages are served. */
+let wallpaper = null;
+const NEWTAB_REQUESTS = new Set(['wallpaper', 'top-sites', 'forget-site', 'recent-pages', 'hide-continue-card', 'suggest']);
 
 /**
  * What the history page may ask for - its own list, and nothing else.
@@ -5987,6 +6001,27 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
         return { items, shown: true };
       }
 
+      case 'wallpaper':
+        return wallpaper ? wallpaper.url(prefs.get('newtabWallpaper')) : null;
+      // Settings: pick an image (checked by its bytes and size in
+      // wallpaper.js), or take it away.
+      case 'choose-wallpaper': {
+        if (!wallpaper) return { ok: false, reason: 'Not available here.' };
+        const { canceled, filePaths: picked } = await dialog.showOpenDialog(shell.window, {
+          title: 'Choose a wallpaper for the new tab page',
+          properties: ['openFile'],
+          filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'svg'] }]
+        });
+        if (canceled || !picked || !picked.length) return { ok: false, cancelled: true };
+        const result = await wallpaper.adopt(picked[0]);
+        if (result.ok) prefs.set('newtabWallpaper', result.stamp);
+        return result;
+      }
+      case 'clear-wallpaper':
+        if (wallpaper) await wallpaper.clear();
+        prefs.set('newtabWallpaper', '');
+        return { ok: true };
+
       case 'hide-continue-card':
         // Settings hears of it on the next state broadcast, like any change.
         prefs.set('continueCard', false);
@@ -6104,16 +6139,20 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
             danger: true,
             cancelId: 0,
             title: 'Open outside the private window?',
-            message: `${path.basename(file)} would open in another program.`,
-            detail: 'That program is not part of the private window. If it goes online – to fetch a template, an ' +
-              'image or a font, or to check for updates – it does so directly, without Tor, and whoever it ' +
-              'reaches sees your real address. Opening the file can be enough.'
+            message: runsAsProgram(file)
+              ? `${path.basename(file)} is a program.`
+              : `${path.basename(file)} would open in another program.`,
+            detail: (runsAsProgram(file)
+              ? 'Opening it runs it, and it can do anything you can on this computer. Only open it if you trust where it came from. It is not part of the private window either. '
+              : 'That program is not part of the private window. ') +
+              'If it goes online – to fetch a template, an image or a font, or to check for updates – it does so ' +
+              'directly, without Tor, and whoever it reaches sees your real address. Opening the file can be enough.'
           });
           if (response === 1) electronShell.showItemInFolder(file);
           if (response !== 2) return { ok: false, reason: 'not opened' };
         }
         // A program is asked about first, as every browser asks: it can do
-        // anything the user can.
+        // anything the user can. (A private window said so in its own dialog.)
         if (!INCOGNITO && runsAsProgram(file)) {
           const { response } = await ask(shell, {
             buttons: ['Cancel', 'Open'],
@@ -6171,6 +6210,18 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
           shortcut: scoped ? null : resolveShortcut(text, prefs.get('siteShortcuts')),
           answer: scoped || text.trim().startsWith('>') ? null : answer(text)
         });
+        // Clicking into the bar before typing: the sites used most, as the new
+        // tab page's card counts them. An open one is switched to. Not in a
+        // private window, which counts nothing.
+        if (payload?.top === true && !text.trim()) {
+          const open = new Map();
+          for (const t of others) { try { const o = new URL(t.url).origin; if (!open.has(o)) open.set(o, t.id); } catch { /* no page */ } }
+          result.items = history && !INCOGNITO
+            ? topSites(history, null, 8, prefs.get('hiddenTiles'), arrivalsOf).map((site) => open.has(site.origin)
+              ? { kind: 'tab', title: site.title || site.url, url: site.url, tabId: open.get(site.origin) }
+              : { kind: 'history', title: site.title || site.url, url: site.url })
+            : [];
+        }
         // The new tab page's search field asks too; its list hangs under that
         // field, and what the list does comes back to the page.
         const page = sender === 'newtab' ? everyTab().find((t) => t.wc === event.sender && t.view) : null;

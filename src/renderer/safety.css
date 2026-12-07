@@ -7,16 +7,16 @@ body {
   font-family: var(--font-ui);
 }
 main { width: min(720px, 100% - 32px); margin: 0 auto; padding: 48px 0 64px; }
-h1 { margin: 0 0 var(--s2); font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+h1 { margin: 0 0 var(--s2); font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
 body[data-design="paper"] h1 { font-family: var(--font-display); font-weight: 400; }
 .lead { margin: 0 0 var(--s6); color: var(--text-dim); font-size: 15px; }
+/* Plain headings, as in Settings: tracked-out capitals over every card is the
+   label every generated page wears. Grid keeps its own (below). */
 h2 {
   margin: var(--s6) 0 var(--s2);
-  color: var(--text-dim);
-  font-size: 12px;
+  color: var(--text);
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .rows {
   border: 1px solid var(--border);
@@ -56,3 +56,16 @@ button:hover { background: var(--wash-soft); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .note { margin: 0 0 var(--s2); color: var(--text-dim); font-size: 13px; }
 [hidden] { display: none !important; }
+body[data-design="grid"] h2 { color: var(--text-dim); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* Clean: the group is the raised fill; rows split by inset hairlines. Grid keeps its boxes. */
+body:not([data-design="grid"]) .rows { border-color: transparent; }
+body:not([data-design="grid"]) .row { border-top-color: transparent; position: relative; }
+body:not([data-design="grid"]) .row + .row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(var(--s4) + 10px + var(--s3));
+  right: 0;
+  border-top: 1px solid var(--border-soft);
+}

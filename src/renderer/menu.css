@@ -268,3 +268,7 @@ body.closing .backdrop { transition: opacity 90ms var(--ease-in); opacity: 0; }
 .item .chevron { margin-left: auto; width: 12px; height: 12px; opacity: 0.6; }
 /* The way back out of a submenu, which also names it. */
 .item.back { font-weight: var(--fw-bold); }
+
+/* The menu arrives whole: rows cascading in one after another is a demo effect,
+   not how a shipped browser's menu opens. */
+.sheet > * { animation: none; }

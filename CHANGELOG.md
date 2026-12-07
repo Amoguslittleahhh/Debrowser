@@ -1,5 +1,62 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Debrowser in a terminal shows pages as they really look.** In Kitty, WezTerm, Ghostty, Windows Terminal (1.22 or newer) and terminals with sixel graphics, `debrowser --terminal` now draws each page as a picture at your screen's full resolution, with the site's own fonts and images, instead of coloured blocks. Other terminals keep the block view. Set `DEBROWSER_TERMINAL_GRAPHICS=blocks` to always use blocks.
+- **A wallpaper for the new tab page.** Settings › Appearance › New tab wallpaper puts a picture of your own behind the new tab page: PNG, JPEG, GIF, WebP, AVIF, BMP or SVG, up to 25 MB. The page's text stays readable over it in every design, light or dark, and websites cannot see the picture.
+
+### Improved
+
+- **Tabs down the side move smoothly in Calm.** With tabs down the side, Calm's tabs now fold in and out and slide into place, and the tucked-away tab panel slides in, instead of popping. Tabs across the top stay still, and Reduce motion still turns it all off.
+
+### Fixed
+
+- **microsoft.com and Outlook open again.** Both turned Debrowser away with "Your request has been blocked", taking it for an automated program, because it left out the browser-identifying headers every Chrome-based browser sends. It now sends them, with its own engine's details, in windows and in the terminal.
+- **Signing in to Google works again.** Since 1.9.1, Google refused sign-in with "This browser or app may not be secure". Debrowser now tells Google's sign-in pages exactly what it is, its own name and engine, which Google accepts. Every other site still sees the plain Chrome description it saw before. This works in private windows and in the terminal too.
+- **The notice when Google refuses sign-in shows again.** Google's "This browser or app may not be secure" page arrives without a full page load, so Debrowser missed it and its notice, with the way to open the site in your usual browser, never appeared.
+- **Debrowser in a terminal no longer writes page text over cookie banners.** Words under a banner or a bar laid over the page were drawn on top of it. Text hidden under something solid is now left out, as it is in a window.
+- **No white flash when opening a tab.** A new tab showed a plain white page for a moment before taking on your theme, which flashed beside a dark tab bar. It now opens in your theme from the first frame.
+- **No coloured outline round pages.** With Calm, tabs across the top and a see-through tab bar, the window's Mica or Acrylic showed as a thin outline round every page. The page now sits flush under the toolbar, so the glass stays on the tab and address bars.
+
+## 2.7.0
+
+Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm drawn as one frame round the page, tidier addresses, and sleeping tabs and dark logos that stay readable. It also blocks known fingerprinting scripts and cryptominers, lets sign-in pop-ups from any provider work, and closes several security gaps.
+
+### New
+
+- **Your most-used sites when you click into an empty address bar.** Before you type anything, the address bar lists the sites you visit most, as Firefox and Zen do.
+
+### Improved
+
+- **Signing in with any provider works in its pop-up.** When you open a sign-in pop-up yourself and use it (Okta, a school or work account, any provider), that provider keeps its cookies on the site you came from until Debrowser restarts, much as in Firefox. A pop-up you never click or type in, such as an ad that opens when you click anywhere on a page, gets nothing. Before, only Google, Apple, Microsoft and Facebook could.
+- **Known fingerprinting scripts and cryptominers are blocked.** The list Firefox uses by default is now part of the blocker, which adds about 200 fingerprinting domains the ad lists missed. They are blocked only on other companies' sites, not their owner's own.
+- **A calmer, more finished look.** The interface uses IBM Plex Sans, has fewer lines and boxes, quieter buttons, a subtler mark on the open tab, and one shared focus ring.
+- **Calm with tabs across the top is one frame.** The tabs and the toolbar share one tinted surface, the page sits inside it as a rounded card, the open tab is a raised chip, and a soft wash of your accent colour lights the top-left corner.
+- **The address bar shows a tidy address.** It drops "https://" until you click into it (Calm shows just the site), and shows the full address again when you click.
+- **Tab titles fade out instead of ending in "...".**
+- **Sleeping tabs stay readable.** A sleeping tab's title now keeps enough contrast to read in every design; its icon greys out to show it is asleep.
+- **Dark logos show in dark mode.** Black site icons such as GitHub's and X's are drawn light on a dark tab strip instead of disappearing.
+- **Menus, tabs and notices no longer bounce.** They arrive and leave on one smooth curve.
+
+### Fixed
+
+- **No white flash when opening the task manager.** In dark mode the task manager panel showed white for a moment before it drew; it now opens in your theme's colour.
+- **Pages no longer hammer blocked requests.** CNN asked for one blocked ad file 15,000 times in 40 seconds, using CPU the whole time. A blocked address asked for again and again now gets a slower answer each time, and the blocked count counts it once.
+- **"Open in usual browser" opens your other browser.** When Debrowser was your default browser, the button on Google's sign-in notice handed the page straight back to Debrowser. It now opens Edge on Windows or Safari on macOS, as the button for protected video does.
+- **Installed web apps and extensions' blocking rules survive a crash while saving.** A crash or power cut at the wrong moment could leave the list of installed web apps, or an extension's own blocking rules, empty.
+- **Tab and address text you can read on every strip colour.** With "Match the accent colour", tabs in the background were barely visible on most accents; with Paper, tabs down the side and a dark strip in the light theme, the open tab's title was dark on dark; and with the tabs tucked away, a dark strip in the light theme hid the address in the bar across the top. Each now uses ink that reads on the strip.
+
+### Security
+
+- **The address bar no longer shows a user name as if it were the site.** An address such as https://yourbank.example@other.example/ now reads other.example until you click into it, as in Chrome, so it cannot pose as your bank.
+- **A sleeping tab's restored text can no longer run script.** When a tab wakes, text you had typed into a rich editor on it is put back with scripts and event handlers removed, keeping its formatting, links and pictures, instead of being inserted as raw markup.
+- **An extension's blocking rule can no longer freeze the browser.** A pattern in an extension's request rules that could take near-forever to check against an address now matches nothing, as Chrome refuses such patterns outright.
+- **A private window says when a file is a program.** Opening a downloaded program from a private window now says it is a program and can do anything you can, as a normal window does, as well as that it goes online without Tor.
+- **Linux: pages in the terminal browser get no permissions.** In `debrowser --terminal`, a page could use the camera, microphone, location and notifications without being asked, because there was no one to ask. It now gets none of them. Downloads there no longer replace a file of the same name, and a page can no longer open a file from your computer in a new tab.
+- **"Go back" is the main button on the plain-HTTP warning.** The safe choice is now the filled button and continuing is the quieter one, as on the dangerous-site page.
+
 ## 2.6.3
 
 Debrowser 2.6.3 runs on Chromium 156 with its security fixes, and private windows use Tor 16. It does much less work in the background, pages full of animations run smoothly again, and you can bring your open tabs over from Zen, Firefox or Floorp. The menu is shorter, tucked tabs come out at once, and the new tab page lists the sites you use most.

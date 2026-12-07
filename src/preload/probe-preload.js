@@ -457,6 +457,31 @@ ipcRenderer.on('debrowser:capture', (_event, requestId) => {
   ipcRenderer.send('debrowser:capture-result', requestId, captureState());
 });
 
+/**
+ * A rich-text draft's saved markup, as nodes that cannot run script. Markup a
+ * page's own sanitiser let through can parse differently the second time
+ * (mutation XSS), and restoring it skips the page's checks, so it is parsed in
+ * an inert document, cleaned as a tree - scripting elements, `on*` handlers
+ * and script addresses go; formatting, pictures and links stay - and copied in.
+ * Not Element.setHTML: with a config that keeps pictures, Chromium 156 still
+ * ran an <img onerror> it had removed when called from this preload.
+ */
+const SCRIPTING = 'script,iframe,frame,frameset,object,embed,base,meta,link,style,template,noscript,portal,animate,set,animateMotion,animateTransform';
+// (SVG animation can set an href to javascript: from a values list, past the value check below.)
+function cleanMarkup(html) {
+  const doc = new window.DOMParser().parseFromString(`<body>${String(html)}`, 'text/html');
+  for (const n of doc.body.querySelectorAll(SCRIPTING)) n.remove();
+  for (const el of doc.body.querySelectorAll('*')) {
+    for (const { name, value } of [...el.attributes]) {
+      if (/^on/i.test(name) || name === 'srcdoc' ||
+        /^(javascript|vbscript|data:text\/html)/i.test(value.replace(/[\u0000-\u0020]/g, ''))) el.removeAttribute(name);
+    }
+  }
+  // Copied in, not moved: a moved element kept the handler of an attribute
+  // already removed (Chromium 156).
+  return [...doc.body.childNodes].map((n) => document.importNode(n, true));
+}
+
 ipcRenderer.on('debrowser:restore-state', (_event, state) => {
   // Only on the page it was captured from (tab.js checks too).
   if (!state || state.page !== location.origin + location.pathname) return;
@@ -467,7 +492,7 @@ ipcRenderer.on('debrowser:restore-state', (_event, state) => {
         const el = document.querySelector(field.path);
         if (!el) continue;
         if (field.kind === 'html') {
-          el.innerHTML = field.value;
+          el.replaceChildren(...cleanMarkup(field.value));
           // Restored input is still the user's unsubmitted input, exactly as a
           // restored text field's value still differs from its default.
           editedHosts.add(el);

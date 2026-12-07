@@ -71,6 +71,14 @@ function keyOf(filter) {
   return best;
 }
 
+// JS regex backtracks; Chrome runs regexFilter with RE2, which never does and
+// has no backreferences or lookaround. A pattern RE2 would refuse, or a
+// repeated group that itself repeats, could stall every request in the main
+// process, so such a rule matches nothing (Chrome refuses it at install).
+// shortcut: catches nested quantifiers, not overlapping alternation like (a|aa)+; use an RE2 binding if one is ever shipped.
+const RISKY_REGEX = /\\[1-9]|\\k<|\(\?<?[=!]|\((?:[^()\\]|\\.)*[*+}](?:[^()\\]|\\.)*\)[*+{]/;
+const riskyRegex = (src) => String(src).length > 2000 || RISKY_REGEX.test(String(src));
+
 const hostMatches = (host, list) => list.some((d) => host === d || host.endsWith(`.${d}`));
 
 class RuleSet {
@@ -124,7 +132,9 @@ function matches(rule, req) {
   }
   if (c.regexFilter) {
     if (!rule.__re) {
-      try { rule.__re = new RegExp(c.regexFilter, c.isUrlFilterCaseSensitive ? '' : 'i'); } catch { rule.__re = /$^/; }
+      try {
+        rule.__re = riskyRegex(c.regexFilter) ? /$^/ : new RegExp(c.regexFilter, c.isUrlFilterCaseSensitive ? '' : 'i');
+      } catch { rule.__re = /$^/; }
     }
     return rule.__re.test(req.url);
   }
@@ -188,7 +198,9 @@ class ExtensionRules {
 
   save() {
     try {
-      fs.writeFileSync(this.file, JSON.stringify({ enabled: [...this.enabled], disabledRules: this.disabledRules, dynamic: this.dynamic }));
+      // tmp-and-rename: half a file reads back as no dynamic rules at all.
+      fs.writeFileSync(`${this.file}.tmp`, JSON.stringify({ enabled: [...this.enabled], disabledRules: this.disabledRules, dynamic: this.dynamic }));
+      fs.renameSync(`${this.file}.tmp`, this.file);
     } catch { /* read-only: kept for this run */ }
   }
 
@@ -421,4 +433,4 @@ class DeclarativeNetRequest {
   }
 }
 
-module.exports = { DeclarativeNetRequest, ExtensionRules, filterToRegExp, keyOf, matches };
+module.exports = { DeclarativeNetRequest, ExtensionRules, filterToRegExp, keyOf, matches, riskyRegex };

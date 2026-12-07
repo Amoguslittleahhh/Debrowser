@@ -259,15 +259,17 @@ body[data-layout="left"] .tabs {
   color: var(--text);
 }
 
+/* A short nub, not a rule across the whole tab: the tab's surface already says
+   which one is open, the mark only has to catch the eye. */
 .tab.active::before {
   content: '';
   position: absolute;
-  left: 10px;
-  right: 10px;
+  left: calc(50% - 9px);
+  right: calc(50% - 9px);
   top: 0;
   height: 2px;
   border-radius: 0 0 2px 2px;
-  background: var(--accent);
+  background: color-mix(in srgb, var(--accent) 75%, transparent);
 }
 
 /*
@@ -279,6 +281,8 @@ body[data-layout="left"] .tabs {
  * toolbar's colour, not the strip's.
  */
 body[data-strip-tone="dark"] .tab:not(.active),
+/* Except Paper down the side, whose open tab is clear, on the strip itself. */
+body[data-strip-tone="dark"][data-design="paper"][data-layout="left"] .tab.active,
 body[data-strip-tone="dark"] .new-tab,
 body[data-strip-tone="dark"] .bookmarks,
 body[data-strip-tone="dark"] .pin,
@@ -288,6 +292,7 @@ body[data-strip-tone="dark"][data-layout="left"] .toolbar > :is(.nav, .icon-btn,
   --border: #3a3a34;
 }
 body[data-strip-tone="light"] .tab:not(.active),
+body[data-strip-tone="light"][data-design="paper"][data-layout="left"] .tab.active,
 body[data-strip-tone="light"] .new-tab,
 body[data-strip-tone="light"] .bookmarks,
 body[data-strip-tone="light"] .pin,
@@ -298,6 +303,29 @@ body[data-strip-tone="light"][data-layout="left"] .toolbar > :is(.nav, .icon-btn
   --text-dim: #4f4a41;
   --border: #cfc9bd;
 }
+/* A mid-tone strip (theme.js): one plain ink, undimmed, as neither shade
+   above reads on it. */
+body[data-strip-ink] .tab:not(.active),
+body[data-strip-ink][data-design="paper"][data-layout="left"] .tab.active,
+body[data-strip-ink] .new-tab,
+body[data-strip-ink] .bookmarks,
+body[data-strip-ink] .pin,
+body[data-strip-ink][data-layout="left"] .toolbar > :is(.nav, .icon-btn, .meter),
+/* Calm's open tab on the dark frame is a wash over the strip, not a card. */
+body[data-strip-ink][data-design="calm"][data-theme="dark"]:not([data-layout="left"]) .tab.active {
+  --text: var(--strip-ink);
+  --text-dim: var(--strip-ink);
+}
+@media (prefers-color-scheme: dark) {
+  body[data-strip-ink][data-design="calm"][data-theme="system"]:not([data-layout="left"]) .tab.active {
+    --text: var(--strip-ink);
+    --text-dim: var(--strip-ink);
+  }
+}
+/* Its wash goes the other way from the ink, or it pales the tab under white
+   text: darker under white, lighter under black. */
+body[data-strip-ink="#ffffff"][data-design="calm"]:is([data-theme="dark"], [data-theme="system"]):not([data-layout="left"]) .tab.active { --wash: rgb(0 0 0 / 0.18); }
+body[data-strip-ink="#000000"][data-design="calm"]:is([data-theme="dark"], [data-theme="system"]):not([data-layout="left"]) .tab.active { --wash: rgb(255 255 255 / 0.3); }
 
 body[data-tabs="compact"] .tab {
   flex-basis: 150px; max-width: 170px; gap: 6px;
@@ -1122,13 +1150,13 @@ body[data-layout="left"] .tabstrip {
    the row, as a pill: flush with its edge, the bar ran over the row's rounded
    corners and read as a sliver left behind outside it. */
 body[data-layout="left"] .tab.active::before {
-  left: 4px;
+  left: 3px;
   right: auto;
-  top: 9px;
-  bottom: 9px;
-  width: 3px;
+  top: calc(50% - 7px);
+  bottom: calc(50% - 7px);
+  width: 2px;
   height: auto;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 
 body[data-layout="left"] .tab.active { background: var(--bg-input); }
@@ -1863,9 +1891,7 @@ body[data-detached="true"]:not([data-band="true"]).sliding-out {
   from { transform: translateX(calc(-100% - 12px)); opacity: 0.4; }
   to   { transform: none; opacity: 1; }
 }
-body.stays[data-detached="true"][data-floating="true"],
-body.calm[data-detached="true"][data-floating="true"],
-body.calm[data-detached="true"].sliding-out { animation: none; transition: none; }
+body.stays[data-detached="true"][data-floating="true"] { animation: none; transition: none; }
 @media (prefers-reduced-motion: reduce) {
   body[data-detached="true"][data-floating="true"],
   body[data-detached="true"]:not([data-band="true"]).sliding-out { animation: none; transition: none; }
@@ -2228,12 +2254,9 @@ body[data-band="true"][data-layout="left"] .toolbar { grid-area: 1 / 1 / 2 / -1;
    translucency (window.js), as down the side pinned: a coat of its own here
    made the band solid while the margins beside it were glass. */
 body[data-band="true"][data-layout="left"][data-translucent="on"] .toolbar { background: transparent; }
-/* A hairline between the band and the page under it: with both the same dark,
-   the address bar sat on the page with nothing to say where one ended. Inset,
-   so it takes no height from the band. */
-body[data-role="main"][data-band="true"][data-layout="left"] .toolbar {
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--border) 70%, transparent);
-}
+/* No hairline under the band: the page below is an inset card with its own
+   rounded edge, so a rule here only showed in the margins either side of it -
+   two stray lines running out to the window's edges. */
 body[data-band="true"][data-layout="left"] .findbar { grid-area: 2 / 2; margin: 8px 8px 0; }
 body[data-band="true"][data-layout="left"] .tabstrip { grid-area: 3 / 2; padding-top: 10px; }
 body[data-band="true"][data-layout="left"]::before {
@@ -2273,8 +2296,6 @@ body[data-band="true"][data-layout="left"][data-sidebar-open="true"]:not(.slidin
   transition: transform var(--strip-in) var(--strip-in-ease), opacity 120ms ease-out,
               visibility 0s;
 }
-body.calm[data-band="true"][data-layout="left"] :is(.tabstrip, .findbar),
-body.calm[data-band="true"][data-layout="left"]::before { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   body[data-band="true"][data-layout="left"] :is(.tabstrip, .findbar),
   body[data-band="true"][data-layout="left"]::before { transition: none !important; }
@@ -2545,6 +2566,23 @@ body[data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 body[data-band="true"][data-layout="left"]:not([data-design="legacy"]) .toolbar .meter { color: var(--text-dim); }
+/* That wash is over the band, and the band is the strip's colour: the address
+   takes the strip's ink until it is typed in, when it is a field again. */
+body[data-strip-tone="dark"][data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data-design="grid"]) .omnibox:not(:has(#url:focus)) {
+  --text: #eae7e0;
+  --text-dim: #aaa69c;
+}
+body[data-strip-tone="light"][data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data-design="grid"]) .omnibox:not(:has(#url:focus)) {
+  --text: #201f1c;
+  --text-dim: #4f4a41;
+}
+body[data-strip-ink][data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data-design="grid"]) .omnibox:not(:has(#url:focus)) {
+  --text: var(--strip-ink);
+  --text-dim: var(--strip-ink);
+}
+/* Its wash the other way from the ink, as Calm's open tab (above). */
+body[data-strip-ink="#ffffff"][data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data-design="grid"]) .omnibox:not(:has(#url:focus)) { background: rgb(0 0 0 / 0.14); }
+body[data-strip-ink="#000000"][data-band="true"][data-layout="left"]:not([data-design="legacy"]):not([data-design="grid"]) .omnibox:not(:has(#url:focus)) { background: rgb(255 255 255 / 0.22); }
 
 /* Calm's floating sidebar is a raised panel in the frame's own tint, rather
    than the near-black step-down the other designs use. */
@@ -2582,3 +2620,122 @@ body[data-role="main"][data-band="true"][data-layout="left"].with-bookmarks .too
 body[data-role="main"][data-band="true"][data-layout="left"].with-bookmarks .findbar { grid-area: 4 / 2; }
 body[data-role="main"][data-band="true"][data-layout="left"].with-bookmarks .tabstrip { grid-area: 5 / 2; }
 body[data-role="main"][data-band="true"][data-layout="left"].with-bookmarks::before { top: 82px; }
+
+/* Clean: no hairlines between tabs. The open tab's surface and the hover wash
+   already say where one tab ends; Grid keeps its ruled strip. */
+body:not([data-design="grid"]) .tab + .tab::after { content: none; }
+
+/* Product, not demo: the lit dot is a dot - no halo round it and no pulse when
+   a tab changes state - and the focused address bar takes a plain accent edge,
+   as Chrome and Edge draw it, rather than a glow. */
+.tab.active .tier,
+.tab.boosted .tier { box-shadow: none; }
+.tier { animation: none !important; }
+.omnibox:has(#url:focus) { box-shadow: 0 0 0 1px var(--accent); }
+body[data-design="grid"] .omnibox:has(#url:focus) { box-shadow: none; }
+/* Saving a bookmark fills the star; it does not bounce. */
+.star.on svg { animation: none; }
+
+/*
+ * Asleep, shown the way Edge shows a sleeping tab: no dot, the tab itself
+ * quietens - the whole tab fades and its icon loses its colour.
+ * Awake tabs carry no mark at all; the tab you are on is marked by its surface.
+ */
+.tier { display: none; }
+/* 0.85, not lower: at 0.55 a sleeping title fell to about 2.5:1 on every
+   light palette (Edge's fade drew the same complaint). 0.85 keeps it at
+   4.8:1 or better in all ten palettes; the icon carries the rest. */
+.tab:has(.tier:is([data-tier="frozen"], [data-tier="hibernated"], [data-tier="discarded"])):not(.active) {
+  opacity: 0.85;
+  transition: opacity var(--slow) var(--ease);
+}
+.tab:has(.tier:is([data-tier="frozen"], [data-tier="hibernated"], [data-tier="discarded"])):not(.active) .tab-icon { filter: grayscale(1); opacity: 0.6; }
+/* Pointed at, it is a tab like any other: full strength, so it reads clearly before you pick it. */
+.tab:has(.tier:is([data-tier="frozen"], [data-tier="hibernated"], [data-tier="discarded"])):not(.active):hover { opacity: 1; }
+
+/* A dark, colourless site glyph (GitHub, X, Notion) drawn light on a dark
+   strip, as those sites draw it themselves for a dark browser. theme.js marks
+   them; colour logos are never touched. */
+body[data-theme="dark"] img[data-dark-glyph] { filter: invert(1); }
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme="light"]) img[data-dark-glyph] { filter: invert(1); }
+}
+
+/*
+ * Calm across the top: one tinted frame, as Arc and Zen draw it. The tabs and
+ * the toolbar share the strip's tint with no line between them, the page is a
+ * card inset from the frame (window.js, carded), and the open tab is a raised
+ * surface of the card's own colour - not a folder tab joined to a toolbar band.
+ */
+body[data-design="calm"]:not([data-layout="left"]) {
+  --bar: var(--strip);
+}
+body[data-design="calm"]:not([data-layout="left"]) .toolbar {
+  background: var(--strip);
+  border-bottom: none;
+}
+body[data-design="calm"]:not([data-layout="left"]) .tab {
+  height: 30px;
+  margin-top: 5px;
+  border-radius: var(--radius);
+}
+body[data-design="calm"]:not([data-layout="left"]) .tab + .tab::after { display: none; }
+body[data-design="calm"]:not([data-layout="left"]) .tab.active {
+  background: var(--bg-raised);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--text) 10%, transparent), 0 1px 2px color-mix(in srgb, #000 8%, transparent);
+}
+body[data-design="calm"]:not([data-layout="left"]) .tab.active::before { display: none; }
+body[data-design="calm"]:not([data-layout="left"]) .omnibox {
+  background: color-mix(in srgb, var(--bg-raised) 55%, transparent);
+  border-color: transparent;
+}
+body[data-design="calm"]:not([data-layout="left"]) .omnibox:focus-within {
+  background: var(--bg-raised);
+}
+
+/* Titles that run out fade, as Chrome, Safari and Arc end them, rather than
+   stopping on "...": an ellipsis on every tab is the look of a template. */
+.tab-title {
+  text-overflow: clip;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+}
+/* On the dark frame a lighter card colour barely registers; a wash of the
+   text colour gives the field its shape back. */
+body[data-design="calm"][data-theme="dark"]:not([data-layout="left"]) .omnibox:not(:focus-within) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  body[data-design="calm"]:not([data-theme="light"]):not([data-layout="left"]) .omnibox:not(:focus-within) {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+}
+/* On a mirrored accent the half-clear field let the frame's colour through
+   under the address: nearly solid there. After the
+   washes above, which it overrides. */
+body[data-strip-ink][data-design="calm"]:not([data-layout="left"]) .omnibox:not(:focus-within) {
+  background: color-mix(in srgb, var(--bg-raised) 88%, transparent);
+}
+/* The open tab on the dark frame: the card colour is too near the frame to
+   read, so it is a lighter wash instead, as Arc marks it. */
+body[data-design="calm"][data-theme="dark"]:not([data-layout="left"]) .tab.active {
+  background: var(--wash, color-mix(in srgb, var(--text) 13%, transparent));
+  box-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  body[data-design="calm"]:not([data-theme="light"]):not([data-layout="left"]) .tab.active {
+    background: var(--wash, color-mix(in srgb, var(--text) 13%, transparent));
+    box-shadow: none;
+  }
+}
+
+/*
+ * Calm's signature: a soft wash of the accent breaking over the top-left of
+ * the frame, as light through a window, fading out before it reaches the page.
+ * Fixed to the window, so the tab row and the toolbar share one glow; gone by
+ * the frame's bottom edge, so it meets the plain gutters round the card.
+ */
+body[data-design="calm"]:not([data-layout="left"]) :is(.tabstrip, .toolbar) {
+  background:
+    radial-gradient(ellipse 820px 84px at 0 0, color-mix(in srgb, var(--accent) 32%, transparent), transparent) fixed,
+    var(--strip);
+}

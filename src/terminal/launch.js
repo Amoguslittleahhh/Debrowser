@@ -15,13 +15,18 @@ const path = require('path');
  *
  * The replacing is done by sh, to send Chromium's log lines to
  * Debrowser/Terminal/terminal.log in the config folder rather than the
- * terminal, where they would be drawn over the page.
+ * terminal, where they would be drawn over the page. macOS goes through it
+ * too, for its own log lines, but keeps its platform: a Mac always has its
+ * window server. Windows has no execve and logs nothing to the console
+ * unless asked; index.js finds the console there.
  *
  * Returns true when it has taken over, and main.js stops there.
  */
 function launch(argv = process.argv) {
   if (!argv.includes('--terminal')) return false;
-  if (process.platform !== 'linux' || argv.includes('--ozone-platform=headless') || typeof process.execve !== 'function') {
+  const linux = process.platform === 'linux';
+  const replaced = process.env.DEBROWSER_TERMINAL_LOG !== undefined || argv.includes('--ozone-platform=headless');
+  if (process.platform === 'win32' || replaced || typeof process.execve !== 'function') {
     require('./index').run(argv);
     return true;
   }
@@ -37,7 +42,7 @@ function launch(argv = process.argv) {
   delete env.CHROME_DESKTOP;
   delete env.ELECTRON_RUN_AS_NODE;
   process.execve('/bin/sh', ['sh', '-c', 'exec "$@" 2>"$DEBROWSER_TERMINAL_LOG"', 'sh',
-    process.execPath, ...argv.slice(1), '--ozone-platform=headless'], env);
+    process.execPath, ...argv.slice(1), ...(linux ? ['--ozone-platform=headless'] : [])], env);
   return true;
 }
 

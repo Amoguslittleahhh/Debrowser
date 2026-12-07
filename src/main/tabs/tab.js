@@ -25,6 +25,7 @@ const PAGE_PRELOAD = path.join(__dirname, '..', '..', 'preload', 'chrome-preload
 const pages = require('../pages');
 const errorPage = require('../error-page');
 const { createPopupWindow, isPriorityPopup } = require('../popup-window');
+const { grantPopup } = require('../protection/third-party');
 // Google's "Couldn't sign you in - This browser or app may not be secure".
 const isGoogleRefusal = (url) => /^https:\/\/accounts\.google\.com\/(v\d+\/)?signin\/rejected/i.test(String(url || ''));
 const palette = require('../palette');
@@ -122,6 +123,14 @@ async function sweepThumbnails() {
 let lightVideo = false;
 function setLightVideo(on) { lightVideo = on === true; }
 
+/**
+ * The look our own pages paint their first frame in (window.js, preloadArgs).
+ * Without it a new tab page came up for a frame or two in the stylesheet's
+ * default palette - a white flash beside a dark strip on every new tab.
+ */
+let firstPaintArgs = () => [];
+function setFirstPaintArgs(fn) { firstPaintArgs = fn; }
+
 function createTabView({ session, url }) {
   const view = new WebContentsView({
     webPreferences: {
@@ -152,7 +161,8 @@ function createTabView({ session, url }) {
       plugins: true,
       // Tells the page preload it is in a private window: see the end of
       // probe-preload.js, where dropped and pasted files are cleaned.
-      additionalArguments: INCOGNITO ? ['--debrowser-private'] : lightVideo ? ['--debrowser-light-video'] : []
+      additionalArguments: [...(pages.isInternal(url) ? firstPaintArgs() : []),
+        ...(INCOGNITO ? ['--debrowser-private'] : lightVideo ? ['--debrowser-light-video'] : [])]
       // No `zoomFactor` here: Chromium records it against the site the page
       // loads, so a default applied this way pinned every site. The zoom is
       // set per document instead, by the tab - see zoom.js.
@@ -808,7 +818,10 @@ class Tab {
     wc.on('did-finish-load', () => this.emit('loaded'));
     // Each document, as soon as it is parsed: when a site's own style goes in (site-styles.js).
     wc.on('dom-ready', () => this.emit('dom-ready'));
-    wc.on('did-navigate', (_e, url) => { if (isGoogleRefusal(url)) this.emit('sign-in-refused', { url }); });
+    // Google's sign-in is one page: the refusal usually arrives in-page.
+    for (const ev of ['did-navigate', 'did-navigate-in-page']) {
+      wc.on(ev, (_e, url) => { if (isGoogleRefusal(url)) this.emit('sign-in-refused', { url }); });
+    }
 
     // New windows open as tabs rather than popups.
     // A shift-click, or a page's own pop-up, asks for a new window: that is a
@@ -830,7 +843,9 @@ class Tab {
         return { action: 'deny' };
       });
       popup.on('will-navigate', (event, to) => { if (pages.isInternal(to)) event.preventDefault(); });
-      popup.on('did-navigate', (_e, to) => { if (isGoogleRefusal(to)) this.emit('sign-in-refused', { url: to }); });
+      for (const ev of ['did-navigate', 'did-navigate-in-page']) {
+        popup.on(ev, (_e, to) => { if (isGoogleRefusal(to)) this.emit('sign-in-refused', { url: to }); });
+      }
       popup.on('will-redirect', (event, to) => { if (pages.isInternal(to)) event.preventDefault(); });
     };
     // At most a few at once, so a page cannot bury the screen in them; the
@@ -838,22 +853,46 @@ class Tab {
     // window first and saying where afterwards - waits unseen for its first
     // address, and is a Peek after all if that is not a sign-in.
     const signIns = new Set();
-    const asSignIn = (pending, url = '') => ({ action: 'allow', createWindow: (options) => createPopupWindow(options, {
+    // A pop-up the user opened - a click or key in the last 3s - and then
+    // used - clicked or typed in - lets its site's cookies in on this one
+    // (third-party.js grantPopup), and so do the sites it then goes through.
+    // Opening alone is not enough: "click anywhere" ad scripts open pop-ups
+    // on any click, and those get closed, not used. Firefox asks the same.
+    let lastInput = 0;
+    const isUse = (input) => /mouseDown|keyDown|gestureTap/i.test(input.type);
+    wc.on('input-event', (_e, input) => { if (isUse(input)) lastInput = Date.now(); });
+    const userOpened = () => Date.now() - lastInput < 3000;
+    const grantWhenUsed = (popup) => {
+      if (INCOGNITO || !popup || popup.isDestroyed()) return;
+      const page = wc.isDestroyed() ? '' : wc.getURL();
+      let used = false;
+      const grant = (to) => { if (used && /^https:/i.test(String(to || ''))) grantPopup(page, to); };
+      const onInput = (_e, input) => {
+        if (used || !isUse(input)) return;
+        used = true;
+        grant(popup.getURL());
+      };
+      popup.on('input-event', onInput);
+      popup.on('did-navigate', (_e, to) => grant(to));
+    };
+    const asSignIn = (pending, url = '', byUser = false) => ({ action: 'allow', createWindow: (options) => createPopupWindow(options, {
       pending,
       opener: wc.isDestroyed() ? null : wc.getURL(),
       onOpen: (win, popup) => {
         if (INCOGNITO) this.guardPrivatePopup(win, popup, url);
         signIns.add(win);
         this.signingIn = true;
+        if (byUser) grantWhenUsed(popup);
         win.on('closed', () => { signIns.delete(win); this.signingIn = signIns.size > 0; });
         popupRules(win, popup);
       },
       onReject: (to) => this.emit('peek', { url: to })
     }) });
     wc.setWindowOpenHandler(({ url, disposition }) => {
+      const byUser = disposition === 'new-window' && userOpened();
       if (disposition === 'new-window' && signIns.size < 3) {
-        if (isPriorityPopup(url, wc.getURL())) return asSignIn(false, url);
-        if (!url || url === 'about:blank') return asSignIn(true);
+        if (isPriorityPopup(url, wc.getURL())) return asSignIn(false, url, byUser);
+        if (!url || url === 'about:blank') return asSignIn(true, '', byUser);
         // A private window has no Peek to keep an opener in, and a tab would
         // cut it: a pop-up to another site there is a window of its own, so
         // a sign-in on an address no list knows still hears back.
@@ -864,6 +903,7 @@ class Tab {
       // take it (a private window), a tab, as before.
       if (disposition === 'new-window' && /^https?:/i.test(url) && !INCOGNITO) {
         return { action: 'allow', createWindow: (options) => {
+          if (byUser) grantWhenUsed(options.webContents);
           const payload = { url, webContents: options.webContents, adopted: false };
           this.emit('peek', payload);
           if (!payload.adopted) setImmediate(() => { if (!options.webContents.isDestroyed()) options.webContents.close(); });
@@ -1365,4 +1405,4 @@ let takeSiteSpare = null;
 function setSiteSpare(take) { takeSiteSpare = take; }
 
 module.exports = {
-  createTabView, setSiteSpare, Tab, sweepThumbnails, sweepThumbnailsSync, thumbnailDir, setLightVideo };
+  createTabView, setSiteSpare, Tab, sweepThumbnails, sweepThumbnailsSync, thumbnailDir, setLightVideo, setFirstPaintArgs };

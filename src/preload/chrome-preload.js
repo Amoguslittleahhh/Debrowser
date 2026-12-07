@@ -306,7 +306,10 @@ const COMMANDS = new Set([
   'web-app-remove',
   'forget-site',
   'recent-pages',
-  'hide-continue-card'
+  'hide-continue-card',
+  'wallpaper',
+  'choose-wallpaper',
+  'clear-wallpaper'
 ]);
 
 /**

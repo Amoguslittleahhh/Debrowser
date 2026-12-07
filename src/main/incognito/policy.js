@@ -202,7 +202,8 @@ function headersFor({ url, requestHeaders }) {
       delete headers[ref];
     }
   }
-  return { requestHeaders: headers };
+  // Google refuses sign-in to anything but the browser's own user agent.
+  return { requestHeaders: require('../client-hints').signInHeaders(url, headers) || headers };
 }
 
 /**

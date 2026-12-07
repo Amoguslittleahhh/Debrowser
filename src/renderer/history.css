@@ -233,3 +233,9 @@ body[data-design="calm"] .visit + .visit::before {
 }
 body[data-design="calm"] .visit:hover { background: color-mix(in srgb, var(--accent) 7%, var(--bg-raised)); }
 body[data-design="calm"] .visit-url { color: var(--text-dim); opacity: .85; }
+
+/* Skip rendering visits scrolled out of view: years of history stay light. */
+.visit { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+
+/* The visit count as quiet text beside the title, not a badge. */
+body:is([data-design="ledger"], [data-design="paper"], [data-design="calm"]) .visits { padding: 0; background: none; color: var(--text-dim); }

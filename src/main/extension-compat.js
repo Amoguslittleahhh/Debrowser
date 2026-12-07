@@ -361,6 +361,9 @@
     isRegexSupported: (o, cb) => {
       let ok = true;
       try { new RegExp(o && o.regex); } catch { ok = false; }
+      // Patterns extension-dnr.js refuses (RISKY_REGEX there; keep in step).
+      const src = String(o && o.regex);
+      if (src.length > 2000 || /\\[1-9]|\\k<|\(\?<?[=!]|\((?:[^()\\]|\\.)*[*+}](?:[^()\\]|\\.)*\)[*+{]/.test(src)) ok = false;
       return answer(Promise.resolve(ok ? { isSupported: true } : { isSupported: false, reason: 'syntaxError' }), cb);
     },
     getMatchedRules: (_f, cb) => answer(Promise.resolve({ rulesMatchedInfo: [] }), typeof _f === 'function' ? _f : cb),

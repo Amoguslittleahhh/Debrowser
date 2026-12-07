@@ -252,6 +252,16 @@ Var pid
     ExecShellWait "runas" "netsh" 'advfirewall firewall add rule name="${INCOGNITO_RULE} ($INSTDIR)" dir=out action=block program="$INSTDIR\${INCOGNITO_EXE}" remoteip=0.0.0.0-126.255.255.255,128.0.0.0-255.255.255.255,::,::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff profile=any enable=yes' SW_HIDE
   ${EndIf}
 
+  ; `debrowser --terminal` at any prompt: WindowsApps is on every user's PATH
+  ; from Windows 10 on, so a one-line script there is the command, with no
+  ; PATH edit to get wrong. It runs the one in resources\bin, which waits.
+  ClearErrors
+  FileOpen $0 "$LOCALAPPDATA\Microsoft\WindowsApps\debrowser.cmd" w
+  ${IfNot} ${Errors}
+    FileWrite $0 '@call "$INSTDIR\resources\bin\debrowser.cmd" %*$\r$\n'
+    FileClose $0
+  ${EndIf}
+
   ; Uninstalling from Windows' Apps list opens the browser's own window
   ; (src/main/setup/uninstall.js) rather than the uninstaller's message box. The
   ; quiet string, which management tools use, still runs it with /S.
@@ -275,6 +285,7 @@ Var pid
 !macro customUnInstall
   !insertmacro unregisterBrowser
   Delete "$INSTDIR\${INCOGNITO_EXE}"
+  Delete "$LOCALAPPDATA\Microsoft\WindowsApps\debrowser.cmd"
   ; The rule is left: removing it needs elevation, and a rule naming a file
   ; that no longer exists blocks nothing and costs nothing.
 !macroend

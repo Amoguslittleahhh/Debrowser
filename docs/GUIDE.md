@@ -227,15 +227,33 @@ its key.
 
 ### In a terminal
 
-On Linux, `debrowser --terminal` opens Debrowser inside the terminal you are
-in - over SSH, on the console after Ctrl+Alt+F3, on a server with no desktop at
-all. Give it an address or a search to start there:
+`debrowser --terminal` opens Debrowser inside the terminal you are in - on
+Linux, macOS and Windows, and on Linux also over SSH, on the console after
+Ctrl+Alt+F3, or on a server with no desktop at all. Give it an address or a
+search to start there:
 
 ```sh
 debrowser --terminal example.com
 ```
 
-Pages are drawn as well as a terminal can draw them. The picture - layout,
+Where the command is:
+
+- **Linux:** `debrowser`, as installed.
+- **Windows:** `debrowser`, in Command Prompt, PowerShell or Windows Terminal -
+  the installer adds it (a small script in your WindowsApps folder, which is
+  already on your path). It waits for the browser and gives it the keyboard;
+  starting `Debrowser.exe` itself would not, as Windows does not wait for a
+  windowed program.
+- **macOS:** the program inside the app,
+  `/Applications/Debrowser.app/Contents/MacOS/Debrowser --terminal`. To type
+  just `debrowser`, link it once:
+  `sudo ln -s /Applications/Debrowser.app/Contents/MacOS/Debrowser /usr/local/bin/debrowser`.
+  It shows no Dock icon while it runs.
+
+In kitty, WezTerm, Ghostty and terminals with sixel graphics, each page is
+shown as a real picture at the window's own size, with the site's fonts and
+images (`DEBROWSER_TERMINAL_GRAPHICS=kitty`, `sixel` or `blocks` forces one;
+inside tmux it is always blocks). Elsewhere the picture - layout,
 colours, buttons, images - is in coloured half blocks, two to a character, and
 the words are laid over it as real characters, so they read sharply and can be
 copied (with Shift held as you drag, in most terminals). Every page is shown in the terminal's own
@@ -252,7 +270,7 @@ underneath, so sites work as they do there, scripts and sign-ins included.
 | New tab · close tab | `Ctrl+T` · `Ctrl+W`, or `+` and `×` in the tab row |
 | Next · previous tab · tab 1–8 · last tab | `Ctrl+Page Down` · `Ctrl+Page Up` · `Alt+1`…`Alt+8` · `Alt+9`, or click it |
 | Find on the page | `Ctrl+F`, then `Enter` or `↓` for the next, `↑` for the one before, `Esc` to close |
-| Quit | `Ctrl+Q` |
+| Quit | `Ctrl+Q` or `Ctrl+C` |
 
 Tabs are along the top row, the one in front highlighted; with more than fit,
 the row follows the one in front and the bottom row says which of how many it
@@ -952,8 +970,8 @@ tried, measured and removed — live on the `claude/research-build` branch.
   own faces. Secondary text is at least 7:1 against its background (WCAG AAA)
   and nothing is set below 12px. The new tab page keeps its original face and
   colours, as its layout is frozen.
-- **Extensions are a Lab.** Settings → Labs → Chrome and Firefox extensions
-  adds them from the Chrome Web Store, Edge Add-ons or Firefox Add-ons, or from
+- **Extensions are off until you turn them on.** Settings → Extensions →
+  Chrome and Firefox extensions adds them from the Chrome Web Store, Edge Add-ons or Firefox Add-ons, or from
   a file, and the puzzle button by the address bar lists them. A popup opens
   under the button; a side panel - Claude's, for one - opens down the right of
   the window, for the tab it was opened on, and choosing the extension again
