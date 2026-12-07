@@ -73,6 +73,12 @@ function start() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       if ((req.url || '').startsWith('/challenge')) { challenge(req, res, challenges); return; }
+      // A redirect to anywhere, as a link shortener does (redirect-hold.js).
+      if ((req.url || '').startsWith('/away?to=')) {
+        res.writeHead(302, { Location: decodeURIComponent(req.url.slice('/away?to='.length)) });
+        res.end();
+        return;
+      }
       // A redirect to a fixture, as a download link to "latest" is.
       if ((req.url || '').startsWith('/redirect/')) {
         res.writeHead(302, { Location: `/${path.basename(req.url.slice('/redirect/'.length))}` });
