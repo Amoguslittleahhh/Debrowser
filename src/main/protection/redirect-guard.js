@@ -30,17 +30,21 @@ function engine() {
   if (guard !== undefined) return guard;
   const mod = rust.load();
   guard = mod && mod.Guard ? new mod.Guard() : null;
-  if (guard) {
-    guard.setTrusted(TRUSTED);
-    // What the user pressed, from probe-preload.js (and the terminal's preload).
-    ipcMain.on('debrowser:pressed', (event, p) => {
-      if (!p || typeof p !== 'object') return;
-      guard.pressed(event.sender.id, Date.now(), site(p.href) || '', Boolean(p.control), Boolean(p.overlay),
-        p.swapped && p.swapped !== p.href ? site(p.swapped) || '' : '');
-    });
-  }
+  if (guard) guard.setTrusted(TRUSTED);
   return guard;
 }
+
+// What the user pressed, from probe-preload.js (and the terminal's preload).
+// Synchronous, so the press is known before the navigation it causes reaches
+// will-navigate (two pipes, no order between them otherwise). Always answered,
+// with or without the engine, or the page would wait on it.
+ipcMain.on('debrowser:pressed', (event, p) => {
+  event.returnValue = 0;
+  const g = engine();
+  if (!g || !p || typeof p !== 'object') return;
+  g.pressed(event.sender.id, Date.now(), site(String(p.href || '')) || '', Boolean(p.control), Boolean(p.overlay),
+    p.swapped && p.swapped !== p.href ? site(String(p.swapped)) || '' : '');
+});
 
 /** Whether this build has the guard. */
 const available = () => Boolean(engine());
@@ -84,13 +88,12 @@ function bind(wc, { enabled = isOn, held = () => {} } = {}) {
   const id = wc.id;
   let hop = '';
   wc.on('input-event', (_e, input) => {
-    if (isGesture(input.type) && input.key !== 'Escape') g.input(id, Date.now());
+    if (isGesture(input.type) && input.key !== 'Escape') g.input(id, Date.now(), /key/i.test(input.type));
   });
   const stop = (event, from, to, verdict, kind) => {
     event.preventDefault();
     held({ from, to, verdict, kind }, () => {
       if (wc.isDestroyed()) return;
-      g.typed(id, Date.now(), site(to) || '');
       wc.loadURL(to, { httpReferrer: from }).catch(() => {});
     });
   };
@@ -110,12 +113,31 @@ function bind(wc, { enabled = isOn, held = () => {} } = {}) {
     if (verdict === 'allow') return;
     stop(event, from, to, verdict, kind);
   });
+  // The browser's own loads (address bar, bookmark, back/forward, reload,
+  // Go there) are the user's. Marked where the browser starts them - pages
+  // cannot call these - and not from a missing initiator, which a page also
+  // gets by starting the load from a frame it then deletes.
+  const own = (obj, name, url) => {
+    const fn = obj?.[name];
+    if (typeof fn !== 'function') return;
+    obj[name] = function (...args) {
+      if (!wc.isDestroyed()) g.typed(id, Date.now(), site(url(args)) || '');
+      return fn.apply(this, args);
+    };
+  };
+  const entry = (i) => { try { return wc.navigationHistory.getEntryAtIndex(i)?.url; } catch { return ''; } };
+  const at = (offset) => { try { return entry(wc.navigationHistory.getActiveIndex() + offset); } catch { return ''; } };
+  own(wc, 'loadURL', ([u]) => u);
+  for (const h of [wc.navigationHistory, wc]) {
+    own(h, 'goBack', () => at(-1));
+    own(h, 'goForward', () => at(1));
+    own(h, 'goToIndex', ([i]) => entry(i));
+    own(h, 'goToOffset', ([o]) => at(o));
+  }
+  for (const name of ['reload', 'reloadIgnoringCache']) own(wc, name, () => wc.getURL());
   wc.on('did-start-navigation', (event) => {
     if (!event.isMainFrame || event.isSameDocument) return;
     hop = event.url;
-    // No initiating frame: the browser's own load (address bar, bookmark,
-    // back/forward, Go there), which is the user's. Fires before will-navigate.
-    if (!event.initiator) g.typed(id, Date.now(), site(event.url) || '');
   });
   wc.on('will-redirect', (event) => {
     if (!event.isMainFrame || event.isSameDocument || !enabled()) return;

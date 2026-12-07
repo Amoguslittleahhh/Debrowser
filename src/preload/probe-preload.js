@@ -180,17 +180,17 @@ if (window.top === window) {
   window.addEventListener('pointerdown', (event) => {
     if (!event.isTrusted) return;
     down = describe(event);
-    ipcRenderer.send('debrowser:pressed', { href: down.href, control: down.control, overlay: down.overlay });
+    ipcRenderer.sendSync('debrowser:pressed', { href: down.href, control: down.control, overlay: down.overlay });
   }, true);
   window.addEventListener('click', (event) => {
     if (!event.isTrusted || !down || !down.link) return;
-    if (down.link.href !== down.href) ipcRenderer.send('debrowser:pressed', { href: down.href, control: false, overlay: false, swapped: down.link.href });
+    if (down.link.href !== down.href) ipcRenderer.sendSync('debrowser:pressed', { href: down.href, control: false, overlay: false, swapped: down.link.href });
   }, true);
   // Enter on a focused link, or a form sent with the keyboard.
   window.addEventListener('keydown', (event) => {
     if (!event.isTrusted || event.key !== 'Enter') return;
     const link = linkIn(event.composedPath());
-    ipcRenderer.send('debrowser:pressed', { href: link ? link.href : '', control: !link, overlay: false });
+    ipcRenderer.sendSync('debrowser:pressed', { href: link ? link.href : '', control: !link, overlay: false });
   }, true);
 }
 

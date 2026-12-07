@@ -2687,11 +2687,16 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     document.body.appendChild(a);
   `).catch(() => {});
   await sleep(100);
+  // This renderer carries the new tab page's preload, not the page probe that
+  // reports which link was pressed (real tabs get a fresh renderer for a
+  // site), so the redirect guard is left out of this one.
+  prefs.set('redirectGuard', false);
   fresh.wc.sendInputEvent({ type: 'mouseDown', x: 50, y: 50, button: 'left', clickCount: 1 });
   fresh.wc.sendInputEvent({ type: 'mouseUp', x: 50, y: 50, button: 'left', clickCount: 1 });
   // Arrived, too - not only "no new tab", which a click cancelled outright, or
   // a script that threw, also satisfied.
   const arrived = await waitFor(() => fresh.url === linkTarget && !fresh.loading, { timeoutMs: 4000 });
+  prefs.set('redirectGuard', true);
   check('a link on a website navigates in place rather than opening a tab',
     arrived && tabs.all().length === tabsBeforeClick,
     `${tabs.all().length} tabs (was ${tabsBeforeClick}); url=${fresh.url.slice(0, 44)}`);
