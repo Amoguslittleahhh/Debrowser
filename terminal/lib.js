@@ -213,11 +213,10 @@ function blocks(img, cols, rows, top, prev, text) {
       const xs = [0, 1, 2].map((k) => Math.min(w, Math.floor(((c * 2 + k) * w) / (cols * 2))));
       const ys = [0, 1, 2].map((k) => Math.min(h, Math.floor(((r * 2 + k) * h) / (rows * 2))));
       for (let k = 0; k < 2; k++) { if (xs[k + 1] <= xs[k]) xs[k + 1] = Math.min(w, xs[k] + 1); if (ys[k + 1] <= ys[k]) ys[k + 1] = Math.min(h, ys[k] + 1); }
-      const x0 = Math.min(xs[0], w - 1), y0 = Math.min(ys[0], h - 1);
-      avg(x0, Math.max(x0 + 1, xs[1]), y0, Math.max(y0 + 1, ys[1]), 0);
-      avg(Math.min(xs[1], w - 1), Math.max(Math.min(xs[1], w - 1) + 1, xs[2]), y0, Math.max(y0 + 1, ys[1]), 3);
-      avg(x0, Math.max(x0 + 1, xs[1]), Math.min(ys[1], h - 1), Math.max(Math.min(ys[1], h - 1) + 1, ys[2]), 6);
-      avg(Math.min(xs[1], w - 1), Math.max(Math.min(xs[1], w - 1) + 1, xs[2]), Math.min(ys[1], h - 1), Math.max(Math.min(ys[1], h - 1) + 1, ys[2]), 9);
+      for (let k = 0; k < 4; k++) { // top-left, top-right, bottom-left, bottom-right
+        const x = Math.min(xs[k & 1], w - 1), y = Math.min(ys[k >> 1], h - 1);
+        avg(x, Math.max(x + 1, xs[(k & 1) + 1]), y, Math.max(y + 1, ys[(k >> 1) + 1]), k * 3);
+      }
       // Best split of the four into two groups (7 ways), by squared error from group means.
       let best = Infinity, mask = 0, F = 0, B = 0;
       for (let m = 1; m < 15; m++) {
@@ -234,15 +233,13 @@ function blocks(img, cols, rows, top, prev, text) {
           F = pack(sum[3] / cnt[1], sum[4] / cnt[1], sum[5] / cnt[1]); B = pack(sum[0] / cnt[0], sum[1] / cnt[0], sum[2] / cnt[0]);
         }
       }
+      const mean = pack((q[0] + q[3] + q[6] + q[9]) / 4, (q[1] + q[4] + q[7] + q[10]) / 4, (q[2] + q[5] + q[8] + q[11]) / 4);
       let t = F, b2 = B, glyph = QUAD[mask];
-      if (dist(F, B) < 24) { // the two groups look alike: a plain background cell
-        b2 = pack((q[0] + q[3] + q[6] + q[9]) / 4, (q[1] + q[4] + q[7] + q[10]) / 4, (q[2] + q[5] + q[8] + q[11]) / 4);
-        t = b2; glyph = ' ';
-      }
+      if (dist(F, B) < 24) { t = b2 = mean; glyph = ' '; } // the two groups look alike: a plain background cell
       const k = r * cols + c, ch = text && text.get(k);
       if (wideAt === k) { prev[k * 3 + 2] = -1; continue; } // covered by the wide letter before it
       if (ch) { // the page's own character, on the cell's average colour (its pixel text is hidden)
-        b2 = pack((q[0] + q[3] + q[6] + q[9]) / 4, (q[1] + q[4] + q[7] + q[10]) / 4, (q[2] + q[5] + q[8] + q[11]) / 4);
+        b2 = mean;
         t = ch[1] >= 0 ? ch[1] : ((b2 >> 16) * 299 + ((b2 >> 8) & 255) * 587 + (b2 & 255) * 114) / 1000 > 128 ? 0 : 0xffffff;
         glyph = ch[0];
       }

@@ -393,7 +393,6 @@ function draw(png, again) {
 }
 
 // ---------- drawing the bars ----------
-const clip = L.fit; // cuts by terminal cells and strips control characters a page may put in a title
 let tabSpans = [], navSpans = {};
 // Fixed 256-colour greys, so the bars look the same whatever the terminal's own colours are.
 const BAR = '\x1b[0;48;5;236;38;5;250m', ACTIVE = '\x1b[0;1;48;5;254;38;5;16m', FIELD = '\x1b[0;48;5;239;38;5;255m',
@@ -408,7 +407,7 @@ function drawUi() {
   for (const [i, t] of tabs.entries()) {
     if (i < first) continue;
     if (x + w > cols - 3) break;
-    const label = clip(` ${i + 1} ${t.crashed ? '✕ ' : t.loading ? '◌ ' : ''}${t.title || L.displayUrl(t.url) || 'New tab'}`, w - 1);
+    const label = L.fit(` ${i + 1} ${t.crashed ? '✕ ' : t.loading ? '◌ ' : ''}${t.title || L.displayUrl(t.url) || 'New tab'}`, w - 1);
     s += t === cur ? `${ACTIVE}${label}${BAR}│` : `${label}│`;
     tabSpans.push([x, x + w - 1, t]);
     x += w;
@@ -416,12 +415,11 @@ function drawUi() {
   navSpans.plus = x;
   s += ' + ' + ' '.repeat(Math.max(0, cols - x - 2));
   // Address bar: ← → ⟳ then the URL (or what's being typed).
-  const field = urlEdit ? shown(urlEdit, urlEdit.text) : cur ? L.displayUrl(cur.url) : '';
   navSpans.field = 9;
-  s += `\x1b[2;1H${BAR} ← → ${cur && cur.loading ? '✕' : '⟳'}  ${urlEdit ? EDIT : FIELD} ${clip(urlEdit ? shown(urlEdit, urlEdit.text.slice(urlEdit.scroll)) : field, cols - 10)}`;
+  s += `\x1b[2;1H${BAR} ← → ${cur && cur.loading ? '✕' : '⟳'}  ${urlEdit ? EDIT : FIELD} ${L.fit(urlEdit ? shown(urlEdit, urlEdit.text.slice(urlEdit.scroll)) : cur ? L.displayUrl(cur.url) : '', cols - 10)}`;
   const hint = cur && cur.crashed ? 'This tab crashed. Press F5 to reload it.'
     : status || '^L address  ^T tab  ^W close  Alt+←/→ back/fwd  ^Q quit';
-  s += `\x1b[${rows};1H${DIM}${clip(' ' + hint, cols - 1)}\x1b[0m`;
+  s += `\x1b[${rows};1H${DIM}${L.fit(' ' + hint, cols - 1)}\x1b[0m`;
   if (urlEdit) s += cursorAt();
   out.write(s);
 }
@@ -429,8 +427,9 @@ const shown = (e, t) => (e.secret ? '•'.repeat([...t].length) : t);
 function cursorAt() {
   return `\x1b[2;${navSpans.field + 1 + L.textWidth(shown(urlEdit, urlEdit.text.slice(urlEdit.scroll, urlEdit.pos)))}H\x1b[?25h`;
 }
+const kittyClear = () => (mode === 'kitty' ? '\x1b_Ga=d,d=A,q=2\x1b\\' : ''); // deletes every picture
 function clearPage() {
-  let s = mode === 'kitty' ? '\x1b_Ga=d,d=A,q=2\x1b\\' : '';
+  let s = kittyClear();
   for (let r = TOP; r <= rows; r++) s += `\x1b[${r};1H\x1b[2K`;
   out.write(s);
 }
@@ -637,7 +636,7 @@ let quitting = false;
 function quit(msg, code = 0) {
   if (quitting) return;
   quitting = true;
-  out.write((mode === 'kitty' ? '\x1b_Ga=d,d=A,q=2\x1b\\' : '') + '\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l');
+  out.write(kittyClear() + '\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l');
   try { process.stdin.setRawMode(false); } catch { /* already gone */ }
   if (msg) console.error(msg);
   // The throwaway profile (cookies, history) is removed once Chromium has exited and let go of
@@ -649,9 +648,7 @@ function quit(msg, code = 0) {
   if (proc && proc.pid && proc.exitCode === null && proc.signalCode === null) { proc.once('exit', () => setTimeout(done, 100)); setTimeout(done, 5000); proc.kill(); }
   else setTimeout(done, 100);
 }
-process.on('SIGTERM', () => quit());
-process.on('SIGHUP', () => quit());
-process.on('SIGINT', () => quit());
+for (const sig of ['SIGTERM', 'SIGHUP', 'SIGINT']) process.on(sig, () => quit());
 process.on('uncaughtException', (e) => quit(`debrowser-tui: ${e.stack || e}`, 1));
 process.on('unhandledRejection', () => {}); // a closed tab's late replies
 
