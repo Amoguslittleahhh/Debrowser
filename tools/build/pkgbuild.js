@@ -5,7 +5,7 @@
  * The Arch package recipe for a release: a PKGBUILD, and the .SRCINFO the AUR
  * wants beside it.
  *
- *   node tools/pkgbuild.js --version 2.4.0 --sha256 <of Debrowser-Linux.deb> [--out dir]
+ *   node tools/build/pkgbuild.js --version 2.4.0 --sha256 <of Debrowser-Linux.deb> [--out dir]
  *
  * debrowser-bin, as Arch names a package made from a project's own build:
  * makepkg downloads the release's .deb, refuses it unless its SHA-256 is the
@@ -41,7 +41,7 @@ function args(argv) {
 function pkgbuild({ version, sha256, license }) {
   const deb = `https://github.com/${REPO}/releases/download/v\${pkgver}/Debrowser-Linux.deb`;
   return `# Maintainer: Amoguslittleahhh <amoguslittleahhh@users.noreply.github.com>
-# Written by tools/pkgbuild.js for each release; edit that, not this.
+# Written by tools/build/pkgbuild.js for each release; edit that, not this.
 pkgname=debrowser-bin
 pkgver=${version}
 pkgrel=1
@@ -96,7 +96,7 @@ function main() {
   const { version, sha256, out = '.' } = args(process.argv.slice(2));
   if (!/^\d+\.\d+\.\d+$/.test(version || '')) throw new Error('--version must be a plain release version, e.g. 2.4.0');
   if (!/^[0-9a-f]{64}$/.test(sha256 || '')) throw new Error('--sha256 must be the .deb\'s SHA-256, in hex');
-  const license = fs.readFileSync(path.join(__dirname, '..', 'LICENSE'), 'utf8');
+  const license = fs.readFileSync(path.join(__dirname, '..', '..', 'LICENSE'), 'utf8');
   if (/^LICENSE$/m.test(license)) throw new Error('LICENSE contains a line that would end the PKGBUILD\'s heredoc');
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'PKGBUILD'), pkgbuild({ version, sha256, license }));

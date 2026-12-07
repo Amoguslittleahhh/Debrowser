@@ -14,7 +14,7 @@
  *   --bridges      the built-in bridges, raced - the browser's default
  *   --obfs4, --snowflake  the built-in bridges of that transport alone
  *   --bridge-line  one bridge of your own, as Settings takes it (the CI job
- *                  passes the line tools/bridge-kit/setup-bridge.sh printed)
+ *                  passes the line tools/tor/bridge-kit/setup-bridge.sh printed)
  *
  * Needs a network that can reach Tor, so it runs in CI and on real machines,
  * not in the container this project is built in. Exits 1 if any mode failed.

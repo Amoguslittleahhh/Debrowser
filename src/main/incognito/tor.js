@@ -4,7 +4,7 @@
  * Tor, as a child of the incognito process.
  *
  * Incognito's traffic goes to one SOCKS port, and this is what listens on it.
- * Tor is started from the Expert Bundle that `tools/fetch-tor.js` downloaded
+ * Tor is started from the Expert Bundle that `tools/tor/fetch-tor.js` downloaded
  * and verified against the Tor Project's signing key; nothing here fetches or
  * trusts anything on its own.
  *
@@ -151,7 +151,7 @@ class Tor {
         available: false,
         reason: process.resourcesPath && __dirname.includes('app.asar')
           ? `Tor is missing from this build (${binary})`
-          : 'Tor is not unpacked (node tools/fetch-tor.js)'
+          : 'Tor is not unpacked (node tools/tor/fetch-tor.js)'
       };
     }
     return { available: true, reason: null };

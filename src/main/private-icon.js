@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The private window's own icon (tools/make-icon.js draws it): the same frame
+ * The private window's own icon (tools/build/make-icon.js draws it): the same frame
  * as Debrowser's on a violet tile, with a ring where the dot is. It goes on
  * the private window's taskbar button, its Dock tile and the menu entries
  * that open one, so which window is which shows before either is looked at.

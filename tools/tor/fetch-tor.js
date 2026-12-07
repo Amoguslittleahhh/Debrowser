@@ -5,13 +5,13 @@
  * Fetch the Tor Expert Bundle for one platform, verify it, and unpack the
  * parts incognito ships.
  *
- *     node tools/fetch-tor.js                      # this machine
- *     node tools/fetch-tor.js --platform=darwin --arch=arm64
+ *     node tools/tor/fetch-tor.js                      # this machine
+ *     node tools/tor/fetch-tor.js --platform=darwin --arch=arm64
  *
  * Nothing is trusted because of where it came from. The bundle is checked
  * against its detached signature with `gpgv`, using a signing key committed to
- * this repository (tools/tor-signing-key.asc) whose fingerprint is pinned in
- * tools/tor.json - and the committed key is itself checked against that pin
+ * this repository (tools/tor/tor-signing-key.asc) whose fingerprint is pinned in
+ * tools/tor/tor.json - and the committed key is itself checked against that pin
  * before it is used, so replacing the key file without changing the pin
  * fails, and so does the reverse. The pin was checked against
  * support.torproject.org when it was written; see docs/MEASUREMENTS.md.
@@ -30,7 +30,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const PIN = JSON.parse(fs.readFileSync(path.join(__dirname, 'tor.json'), 'utf8'));
 const KEY_FILE = path.join(__dirname, 'tor-signing-key.asc');
 
@@ -121,7 +121,7 @@ async function main() {
   const primaries = shown.split('\n').filter((l) => l.startsWith('pub:')).length;
   const firstFpr = (shown.split('\n').find((l) => l.startsWith('fpr:')) || '').split(':')[9];
   if (primaries !== 1 || firstFpr !== PIN.fingerprint) {
-    fail(`tools/tor-signing-key.asc is not exactly the pinned key ${PIN.fingerprint} (found ${firstFpr}, ${primaries} key(s))`);
+    fail(`tools/tor/tor-signing-key.asc is not exactly the pinned key ${PIN.fingerprint} (found ${firstFpr}, ${primaries} key(s))`);
   }
 
   // 2. The bundle is signed by it.
