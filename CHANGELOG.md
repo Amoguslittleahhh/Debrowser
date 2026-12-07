@@ -6,6 +6,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### New
 
+- **Choose to be asked before a site sends you somewhere else.** Settings › Privacy › Follow redirects to other sites is on by default, as in every browser. Turn it off and, when a site tries to move your tab to a different site by itself, the tab stays put and a notice says where it wanted to go, with a Go there button. Moves within one site always go through.
 - **Debrowser in a terminal shows pages as they really look.** In Kitty, WezTerm, Ghostty, Windows Terminal (1.22 or newer) and terminals with sixel graphics, `debrowser --terminal` now draws each page as a picture at your screen's full resolution, with the site's own fonts and images, instead of coloured blocks. Other terminals keep the block view. Set `DEBROWSER_TERMINAL_GRAPHICS=blocks` to always use blocks.
 - **A wallpaper for the new tab page.** Settings › Appearance › New tab wallpaper puts a picture of your own behind the new tab page: PNG, JPEG, GIF, WebP, AVIF, BMP or SVG, up to 25 MB. The page's text stays readable over it in every design, light or dark, and websites cannot see the picture.
 - **Your most-used sites when you click into an empty address bar.** Before you type anything, the address bar lists the sites you visit most, as Firefox and Zen do.
@@ -41,6 +42,9 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Installed web apps and extensions' blocking rules survive a crash while saving.** A crash or power cut at the wrong moment could leave the list of installed web apps, or an extension's own blocking rules, empty.
 - **Tab and address text you can read on every strip colour.** With "Match the accent colour", tabs in the background were barely visible on most accents; with Paper, tabs down the side and a dark strip in the light theme, the open tab's title was dark on dark; and with the tabs tucked away, a dark strip in the light theme hid the address in the bar across the top. Each now uses ink that reads on the strip.
 - **Decoy page loads always leave on a circuit of their own.** With decoy loads on in private windows, a decoy could now and then go out on the circuit the previous decoy used, because it started before the switch to its new circuit had finished. It now waits for the switch.
+- **Extensions survive a crash while their settings are saved.** Changing an extension's site access, or updating Debrowser, rewrote its files in place, so a crash or power cut at that moment could leave the extension unable to load or lose which sites it was first allowed on. The new file now replaces the old one whole.
+- **A damaged Zen or Firefox session file is turned away at once.** Bringing over open tabs from a session file with a broken size field could make Debrowser try to set aside gigabytes of memory before noticing.
+- **Private windows read Tor's full list of circuits in long sessions.** Once Tor had built a hundred or so circuits, Debrowser stopped reading its circuit list part way, so it could miss which bridge had connected.
 
 ### Security
 

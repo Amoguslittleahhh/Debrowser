@@ -12,7 +12,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const { TabManager } = require(path.join(ROOT, 'src/main/tabs/tab-manager'));
 const { loadConfig } = require(path.join(ROOT, 'src/main/config'));
-const fixtureServer = require(path.join(ROOT, 'src/main/fixture-server'));
+const fixtureServer = require(path.join(ROOT, 'src/main/testing/fixture-server'));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const DWELL = Number(process.env.DWELL || 150);

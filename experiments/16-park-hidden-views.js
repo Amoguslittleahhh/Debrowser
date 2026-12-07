@@ -10,7 +10,7 @@
 const { app, BaseWindow, WebContentsView } = require('electron');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const fx = require(path.join(ROOT, 'src/main/fixture-server'));
+const fx = require(path.join(ROOT, 'src/main/testing/fixture-server'));
 const { footprintMB, unreportedProcessesMB } = require(path.join(ROOT, 'src/main/memory'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const TABS = Number(process.env.TABS || 8);

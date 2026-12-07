@@ -42,7 +42,7 @@
 
 const fs = require('fs');
 const { run, makeWindow, openPage, sleep, arg, app } = require('./lib');
-const fixtureServer = require('../src/main/fixture-server');
+const fixtureServer = require('../src/main/testing/fixture-server');
 
 function pssOf(pid) {
   try {

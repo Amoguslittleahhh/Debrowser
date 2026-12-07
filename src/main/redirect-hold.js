@@ -48,6 +48,8 @@ function bind(wc, { follow, ask }) {
     if (isMainFrame && !isInPlace) hop = url;
   });
   wc.on('did-navigate', () => { passing = false; });
+  // A "Go there" that failed: the next navigation gets asked about again.
+  wc.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => { if (isMainFrame && code !== -3) passing = false; });
   const hold = (event, from, to) => {
     if (passing || follow() || !crossSite(from, to)) return false;
     event.preventDefault();

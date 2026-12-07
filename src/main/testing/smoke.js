@@ -4634,6 +4634,27 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     const { isLocalHost } = require('../incognito/policy');
     check('private windows treat IPv4-mapped IPv6 as the local network in every spelling',
       isLocalHost('[::ffff:7f00:1]') && isLocalHost('::ffff:c0a8:101') && !isLocalHost('::ffff:808:808'));
+
+    // Tor's control replies: a "250+" data block's rows are data, even a
+    // circuit-status row for circuit 100-999, which reads like an end line.
+    const net = require('net');
+    const os = require('os');
+    const sessionDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dbtor-'));
+    fs.mkdirSync(path.join(sessionDir, 'tor'));
+    fs.writeFileSync(path.join(sessionDir, 'tor', 'control-cookie'), Buffer.alloc(32));
+    const server = net.createServer((sock) => {
+      sock.on('data', () => {});
+      sock.write('250 OK\r\n250+circuit-status=\r\n7 BUILT $A~a\r\n123 BUILT $B~b\r\n4567 BUILT $C~c\r\n.\r\n250 OK\r\n250-version=1\r\n250 OK\r\n');
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    fs.writeFileSync(path.join(sessionDir, 'tor', 'control-port'), `PORT=127.0.0.1:${server.address().port}\n`);
+    const { Tor } = require('../incognito/tor');
+    const replies = await new Tor({ ctx: { sessionDir } }).control(['GETINFO circuit-status', 'GETINFO version']).catch((e) => e.message);
+    server.close();
+    fs.rmSync(sessionDir, { recursive: true, force: true });
+    check('Tor control replies keep every circuit-status row and stay in step',
+      Array.isArray(replies) && replies[0].filter((l) => / BUILT /.test(l)).length === 3 &&
+        replies[1][0] === '250-version=1', JSON.stringify(replies));
   }
 
   // An iPhone photo: HEIC, with its location and owner stored as items of

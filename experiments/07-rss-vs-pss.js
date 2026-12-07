@@ -36,7 +36,7 @@
 
 const fs = require('fs');
 const { run, makeWindow, openPage, sleep, arg, app } = require('./lib');
-const fixtureServer = require('../src/main/fixture-server');
+const fixtureServer = require('../src/main/testing/fixture-server');
 
 /** Per-process breakdown straight from the kernel. */
 function smaps(pid) {

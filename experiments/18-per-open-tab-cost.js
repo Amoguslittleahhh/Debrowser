@@ -10,7 +10,7 @@
 const { app, BaseWindow } = require('electron');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const fx = require(path.join(ROOT, 'src/main/fixture-server'));
+const fx = require(path.join(ROOT, 'src/main/testing/fixture-server'));
 const { TabManager } = require(path.join(ROOT, 'src/main/tabs/tab-manager'));
 const { loadConfig } = require(path.join(ROOT, 'src/main/config'));
 const { readProcessMemory } = require(path.join(ROOT, 'src/main/memory'));

@@ -1,6 +1,6 @@
 const { app, BaseWindow, WebContentsView } = require('electron');
 const path=require('path'), fs=require('fs');
-const fx = require(path.join(__dirname, '..', 'src/main/fixture-server'));
+const fx = require(path.join(__dirname, '..', 'src/main/testing/fixture-server'));
 const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 app.commandLine.appendSwitch('host-resolver-rules', fx.HOST_RESOLVER_RULES);
 app.commandLine.appendSwitch('disable-gpu');

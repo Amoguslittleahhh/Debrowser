@@ -9,7 +9,7 @@ const { app, BaseWindow, WebContentsView } = require('electron');
 const path = require('path'); const fs = require('fs');
 const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const fx = require(path.join(ROOT, 'src/main/fixture-server'));
+const fx = require(path.join(ROOT, 'src/main/testing/fixture-server'));
 const { readProcessMemory } = require(path.join(ROOT, 'src/main/memory'));
 const PROBE = process.env.PROBE;
 const MB = process.env.HEAP_MB || '250';

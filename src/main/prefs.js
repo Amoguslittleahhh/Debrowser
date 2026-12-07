@@ -68,12 +68,12 @@ const SCHEMA = {
    * is used to is not something an update should take away.
    */
   design:       { def: 'ledger', ok: (v) => ['ledger', 'paper', 'grid', 'calm', 'legacy'].includes(v) },
-  // "Continue with these tabs" under the new tab page's search. Its own menu
-  // turns it off; Settings turns it back on. Never shown in a private window,
-  // which keeps no history for it to come from.
   // The new tab wallpaper's version: '' for none. The image itself is a file
   // in the profile (wallpaper.js); this changes with each new pick.
   newtabWallpaper: { def: '', ok: (v) => typeof v === 'string' && /^[0-9a-z]{0,16}$/.test(v) },
+  // "Continue with these tabs" under the new tab page's search. Its own menu
+  // turns it off; Settings turns it back on. Never shown in a private window,
+  // which keeps no history for it to come from.
   continueCard: { def: true, ok: (v) => typeof v === 'boolean' },
   // Sites whose new tab tile the user took away. History forgets itself; a
   // bookmark does not, so without this a forgotten tile filled back in from
@@ -303,10 +303,10 @@ const SCHEMA = {
   // system's own DNS where its provider offers it, as Chrome does; a named
   // provider is used for every lookup; 'off' leaves DNS as the system has it.
   secureDns: { def: 'automatic', ok: (v) => ['automatic', 'cloudflare', 'quad9', 'google', 'mullvad', 'off'].includes(v) },
-  // Plain-HTTP addresses are tried over HTTPS first (https-first.js):
-  // 'upgrade' falls back quietly, 'strict' asks first, 'off' does neither.
   // Off: a site sending the tab to another site waits for the user's OK (redirect-hold.js).
   followRedirects: { def: true, ok: (v) => typeof v === 'boolean' },
+  // Plain-HTTP addresses are tried over HTTPS first (https-first.js):
+  // 'upgrade' falls back quietly, 'strict' asks first, 'off' does neither.
   httpsMode: { def: 'upgrade', ok: (v) => v === 'upgrade' || v === 'strict' || v === 'off' },
   // The space links from other apps open in: 'current', or a space's id.
   externalLinksSpace: { def: 'current', ok: (v) => typeof v === 'string' && /^(current|[a-z0-9-]{1,24})$/.test(v) },

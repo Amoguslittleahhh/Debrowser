@@ -426,6 +426,10 @@ class Tor {
       const replies = [];
       let buffer = '';
       let current = [];
+      // Inside a "250+key=" reply's data block, which ends at a lone ".".
+      // Its lines are data even when they look like an end line: a
+      // circuit-status row for circuit 100-999 reads "123 BUILT ...".
+      let inData = false;
       const expected = commands.length + 1;          // AUTHENTICATE first
       const timer = setTimeout(() => { socket.destroy(); reject(new Error('control port timed out')); }, 5000);
       socket.on('error', (err) => { clearTimeout(timer); reject(err); });
@@ -436,6 +440,8 @@ class Tor {
           const line = buffer.slice(0, nl);
           buffer = buffer.slice(nl + 2);
           current.push(line);
+          if (inData) { if (line === '.') inData = false; continue; }
+          if (/^\d{3}\+/.test(line)) { inData = true; continue; }
           // A reply ends with "<code> " (space); "<code>-" and "<code>+" continue it.
           if (/^\d{3} /.test(line)) {
             replies.push(current);
@@ -486,9 +492,10 @@ class Tor {
     try { cookie = fs.readFileSync(path.join(this.dir, 'control-cookie')).toString('hex'); } catch { return; }
     let where;
     if (this.attached) where = { path: path.join(this.dir, 'control') };
-    else if (this.controlPort) where = { port: this.controlPort, host: '127.0.0.1' };
     else {
-      const port = /PORT=127\.0\.0\.1:(\d+)/.exec(fs.readFileSync(path.join(this.dir, 'control-port'), 'utf8'));
+      // Read afresh: a restarted Tor listens on a new port.
+      let port = null;
+      try { port = /PORT=127\.0\.0\.1:(\d+)/.exec(fs.readFileSync(path.join(this.dir, 'control-port'), 'utf8')); } catch { /* not written yet */ }
       if (!port) return;
       where = { port: Number(port[1]), host: '127.0.0.1' };
     }
