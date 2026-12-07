@@ -149,3 +149,77 @@ section { padding: var(--s3) var(--s4) var(--s3); }
 .link:active { background: var(--wash); }
 .link:disabled { color: var(--text-dim); background: transparent; }
 .link.danger { color: var(--crit); }
+
+/* ---------------------------------------------------------------- */
+/* The Tor circuit, in a private window: a line through every hop, as
+   Tor Browser draws it. */
+
+.circuit {
+  margin-top: var(--s2);
+  padding-top: var(--s2);
+  border-top: 1px solid var(--border-soft);
+}
+.circuit h3 {
+  margin: 0 0 var(--s1);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-bold);
+  color: var(--text-dim);
+}
+.hops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hops li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 28px;
+  padding-left: 22px;
+}
+/* The node, and the line down to the next one. */
+.hops li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -5.5px;
+  border: 2px solid var(--text-dim);
+  border-radius: 50%;
+  background: var(--bg-raised);
+  z-index: 1;
+}
+.hops li:not(.end)::after {
+  content: "";
+  position: absolute;
+  left: 6.5px;
+  top: 50%;
+  height: 100%;
+  border-left: 2px solid var(--text-dim);
+}
+.hops .flag {
+  flex: none;
+  width: 20px;
+  height: 15px;
+  border-radius: 2px;
+  background-image: url(flags.png);
+  box-shadow: 0 0 0 1px var(--border-soft);
+}
+.hops .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hops .ip {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+#new-circuit { width: 100%; margin-top: var(--s2); }
+/* Room for "United Kingdom (guard)" beside its address. */
+.site:has(.circuit:not([hidden])) { width: 340px; }
