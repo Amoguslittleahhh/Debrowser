@@ -5,7 +5,7 @@
  * from the database Tor itself ships, so no relay address ever leaves this
  * computer to be looked up.
  *
- * geoip4.bin is Tor's `geoip` text file packed by tools/fetch-tor.js: one
+ * geoip4.bin is Tor's `geoip` text file packed by tools/tor/fetch-tor.js: one
  * 6-byte record per range, its first address (uint32, big-endian) and a
  * two-letter country code, in order, with gaps recorded as "--".
  */
