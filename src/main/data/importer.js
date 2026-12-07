@@ -114,6 +114,9 @@ const MAX_OPEN_TABS = 500;
  * (after their "mozLz40\0" magic and a 4-byte little-endian size).
  */
 function lz4Block(src, size) {
+  // LZ4 expands at most ~255:1; a larger stated size is a corrupt header,
+  // not a reason to allocate gigabytes.
+  if (size > src.length * 255 + 64) throw new Error('corrupt lz4 data');
   const out = Buffer.alloc(size);
   let i = 0, o = 0;
   while (i < src.length) {

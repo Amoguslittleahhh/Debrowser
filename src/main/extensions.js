@@ -41,6 +41,16 @@
 
 const fs = require('fs');
 const path = require('path');
+
+/**
+ * Replace a file whole: a crash mid-write leaves the old file, not half a
+ * manifest (the extension then fails to load) or half a meta file (its
+ * snapshot of the original permissions is lost for good).
+ */
+function writeAtomic(file, data) {
+  fs.writeFileSync(`${file}.tmp`, data);
+  fs.renameSync(`${file}.tmp`, file);
+}
 const zlib = require('zlib');
 const crypto = require('crypto');
 const { DeclarativeNetRequest } = require('./extension-dnr');
@@ -1534,12 +1544,12 @@ class Extensions {
       const now = COMPAT_SOURCE();
       let had = '';
       try { had = fs.readFileSync(layer, 'utf8'); } catch { /* none */ }
-      if (had !== now) fs.writeFileSync(layer, now);
+      if (had !== now) writeAtomic(layer, now);
       const file = path.join(ext.dir, 'manifest.json');
       const before = fs.readFileSync(file, 'utf8');
       const manifest = allowBridgeIn(JSON.parse(before));
       const after = JSON.stringify(manifest, null, 2);
-      if (after !== before) fs.writeFileSync(file, after);
+      if (after !== before) writeAtomic(file, after);
     } catch (err) {
       this.log(`extensions: ${ext.name} could not be updated for this version: ${err.message}`);
     }
@@ -1787,7 +1797,7 @@ class Extensions {
     else if (!['ask', 'allow', 'block'].includes(value) || value === spec[2]) delete site[kind];
     else site[kind] = value;
     meta.settings = { ...settings, site };
-    fs.writeFileSync(file, JSON.stringify(meta));
+    writeAtomic(file, JSON.stringify(meta));
     this.settingCache?.delete(id);
     // Its pages already open: the change ready for their next load, rather
     // than one load late.
@@ -1888,7 +1898,7 @@ class Extensions {
     let meta = {};
     try { meta = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none */ }
     meta.settings = { ...EXT_SETTINGS, ...(meta.settings || {}), [key]: v };
-    fs.writeFileSync(file, JSON.stringify(meta));
+    writeAtomic(file, JSON.stringify(meta));
     this.settingCache?.delete(id);
     if (key === 'collectErrors' && !v) this.logged?.delete(id);
     if ((key === 'pinned' || key === 'enabled') && this.hooks.pinsChanged) this.hooks.pinsChanged();
@@ -1917,10 +1927,10 @@ class Extensions {
       if (!meta.access) {
         meta.access = { host_permissions: manifest.host_permissions, permissions: manifest.permissions,
           content_scripts: manifest.content_scripts };
-        fs.writeFileSync(metaFile, JSON.stringify(meta));
+        writeAtomic(metaFile, JSON.stringify(meta));
       }
       const after = JSON.stringify({ ...manifest, ...restrictAccess(meta.access, settings) }, null, 2);
-      if (after !== before) { fs.writeFileSync(file, after); this.cached = null; }
+      if (after !== before) { writeAtomic(file, after); this.cached = null; }
     } catch (err) {
       this.log(`extensions: ${ext.name}'s site access could not be set: ${err.message}`);
     }

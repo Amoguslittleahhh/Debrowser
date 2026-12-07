@@ -491,9 +491,10 @@ class Tor {
     try { cookie = fs.readFileSync(path.join(this.dir, 'control-cookie')).toString('hex'); } catch { return; }
     let where;
     if (this.attached) where = { path: path.join(this.dir, 'control') };
-    else if (this.controlPort) where = { port: this.controlPort, host: '127.0.0.1' };
     else {
-      const port = /PORT=127\.0\.0\.1:(\d+)/.exec(fs.readFileSync(path.join(this.dir, 'control-port'), 'utf8'));
+      // Read afresh: a restarted Tor listens on a new port.
+      let port = null;
+      try { port = /PORT=127\.0\.0\.1:(\d+)/.exec(fs.readFileSync(path.join(this.dir, 'control-port'), 'utf8')); } catch { /* not written yet */ }
       if (!port) return;
       where = { port: Number(port[1]), host: '127.0.0.1' };
     }
