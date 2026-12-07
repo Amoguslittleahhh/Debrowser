@@ -21,11 +21,27 @@ if (args.includes('--help') || args.includes('-h')) { console.log(HELP); process
 if (!process.stdin.isTTY || !process.stdout.isTTY) { console.error('debrowser-tui needs a terminal.'); process.exit(2); }
 const startUrl = L.toUrl(args.find((a) => !a.startsWith('--')) || 'https://duckduckgo.com');
 let chrome = opt('chrome') || L.findChrome();
-if (!chrome && (() => { try { return require.resolve('@puppeteer/browsers'); } catch { return null; } })()) {
+const installer = (() => { try { return require.resolve('@puppeteer/browsers'); } catch { return null; } })();
+if (!chrome && installer) {
   // Installed from npm (run from source there is no installer): fetch chrome-headless-shell once, look again.
   require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'get-chrome.mjs')],
     { stdio: 'inherit', env: { NODE_USE_ENV_PROXY: '1', ...process.env } }); // honour HTTPS_PROXY (Node 22.21+)
   chrome = L.findChrome();
+}
+// A browser engine kept at its first download would miss every security fix after it: once a
+// day a newer stable is fetched in the background, for the next start (findChrome picks the newest).
+const cache = path.join(os.homedir(), '.cache', 'puppeteer');
+if (chrome && installer && !opt('chrome') && !process.env.DEBROWSER_CHROME && !process.env.DEBROWSER_NO_UPDATE && chrome.startsWith(cache + path.sep)) {
+  const stamp = path.join(cache, '.terminal-debrowser-checked');
+  let age = Infinity;
+  try { age = Date.now() - fs.statSync(stamp).mtimeMs; } catch { /* never checked */ }
+  if (age > 864e5) {
+    try {
+      fs.writeFileSync(stamp, '');
+      spawn(process.execPath, [path.join(__dirname, 'get-chrome.mjs'), '--update', chrome],
+        { detached: true, windowsHide: true, stdio: 'ignore', env: { NODE_USE_ENV_PROXY: '1', ...process.env } }).unref();
+    } catch { /* next start */ }
+  }
 }
 if (!chrome) {
   console.error('No Chromium found. Install one with:\n  npx @puppeteer/browsers install chrome-headless-shell@stable\nor set DEBROWSER_CHROME to its path.');
@@ -40,7 +56,7 @@ for (const [bad, what] of [[mode && !['kitty', 'sixel', 'blocks'].includes(mode)
   [!(zoom >= 0.25 && zoom <= 4), '--zoom must be a number from 0.25 to 4'], [!(fps >= 1 && fps <= 60), '--fps must be a number from 1 to 60']]) {
   if (bad) { console.error(`debrowser-tui: ${what}.`); process.exit(2); }
 }
-let cols = out.columns, rows = out.rows, cellW = 0, cellH = 0;
+let cols = out.columns, rows = out.rows, cellW = 0, cellH = 0, zoom0 = zoom;
 const TOP = 3; // first page row
 
 // ---------- Chromium over a pipe (no port, nothing listening) ----------
@@ -105,6 +121,7 @@ function launch() {
     scanned = inbuf.length;
   });
   proc.stdio[3].on('error', () => {});
+  proc.on('error', (e) => quit(`debrowser-tui: could not start ${chrome}: ${e.message}`, 1));
   proc.on('exit', (code) => quit(`Chromium exited (${code}).`, 1));
 }
 
@@ -142,6 +159,7 @@ handlers['Target.targetCreated'] = async ({ targetInfo: ti }) => {
   if (old && tabs.includes(old)) tabs.splice(tabs.indexOf(old), 0, t); else tabs.push(t);
   t.session = (await send('Target.attachToTarget', { targetId: ti.targetId, flatten: true })).sessionId;
   await Promise.all(['Page.enable', 'Inspector.enable'].map((m) => send(m, {}, t.session).catch(() => {})));
+  if (!tabs.includes(t)) return; // closed while it was being set up (a pop-up that shut itself)
   send('Emulation.setFocusEmulationEnabled', { enabled: true }, t.session).catch(() => {});
   // Sign-in requests (a site's or a proxy's) come only through Fetch, and only for paused
   // requests: pages alone are paused, so images and scripts never wait on this program.
@@ -182,6 +200,7 @@ handlers['Target.targetDestroyed'] = ({ targetId }) => {
   const i = tabs.findIndex((t) => t.id === targetId);
   if (i < 0) return;
   const [t] = tabs.splice(i, 1);
+  if (dialog && dialog.session === t.session) { dialog = null; status = ''; }
   if (!tabs.length) return quit();
   if (t === cur) activate(tabs[Math.min(i, tabs.length - 1)]); else drawUi();
 };
@@ -384,9 +403,12 @@ function drawUi() {
   let s = `\x1b[?25l\x1b[1;1H${BAR}`, x = 1;
   tabSpans = [];
   const w = Math.max(8, Math.min(28, Math.floor((cols - 4) / Math.max(1, tabs.length))));
+  // More tabs than fit: the strip starts late enough to show the current one.
+  const first = Math.max(0, tabs.indexOf(cur) - Math.max(1, Math.floor((cols - 4) / w)) + 1);
   for (const [i, t] of tabs.entries()) {
+    if (i < first) continue;
     if (x + w > cols - 3) break;
-    const label = clip(` ${i + 1} ${t.crashed ? '✕ ' : t.loading ? '◌ ' : ''}${t.title || t.url || 'New tab'}`, w - 1);
+    const label = clip(` ${i + 1} ${t.crashed ? '✕ ' : t.loading ? '◌ ' : ''}${t.title || L.displayUrl(t.url) || 'New tab'}`, w - 1);
     s += t === cur ? `${ACTIVE}${label}${BAR}│` : `${label}│`;
     tabSpans.push([x, x + w - 1, t]);
     x += w;
@@ -394,7 +416,7 @@ function drawUi() {
   navSpans.plus = x;
   s += ' + ' + ' '.repeat(Math.max(0, cols - x - 2));
   // Address bar: ← → ⟳ then the URL (or what's being typed).
-  const field = urlEdit ? shown(urlEdit, urlEdit.text) : cur ? cur.url : '';
+  const field = urlEdit ? shown(urlEdit, urlEdit.text) : cur ? L.displayUrl(cur.url) : '';
   navSpans.field = 9;
   s += `\x1b[2;1H${BAR} ← → ${cur && cur.loading ? '✕' : '⟳'}  ${urlEdit ? EDIT : FIELD} ${clip(urlEdit ? shown(urlEdit, urlEdit.text.slice(urlEdit.scroll)) : field, cols - 10)}`;
   const hint = cur && cur.crashed ? 'This tab crashed. Press F5 to reload it.'
@@ -452,13 +474,18 @@ function urlKey(k) {
   e.all = false;
   fitScroll(); drawUi();
 }
-const navigate = (url) => cur.stuck ? (replacing = cur, newTab(url)) : send('Page.navigate', { url }, cur.session).catch((err) => { status = err.message; drawUi(); });
+// A dialog is cancelled before its tab is navigated, as Chrome does. Chromium sends no "closed"
+// for a dialog a navigation takes away, and answering it afterwards made it exit.
+const leave = () => { if (dialog && cur && dialog.session === cur.session) answerDialog(false); };
+const navigate = (url) => leave() || cur.stuck ? (replacing = cur, newTab(url)) : send('Page.navigate', { url }, cur.session).catch((err) => { status = err.message; drawUi(); });
 async function history(step) {
+  leave();
   const h = await send('Page.getNavigationHistory', {}, cur.session);
   const e = h.entries[h.currentIndex + step];
   if (e) await send('Page.navigateToHistoryEntry', { entryId: e.id }, cur.session);
 }
 const reload = () => {
+  leave();
   // A tab that stopped drawing is opened afresh in its place: reloading keeps the stuck frame.
   // The last page it actually showed, not the address that broke it.
   if (cur.stuck) {
@@ -530,7 +557,7 @@ function mouse(e) {
 function key(k) {
   if (k.ctrl && k.key === 'q') return quit();
   if (urlEdit && urlEdit.done) return urlKey(k);
-  if (dialog && (k.key === 'Enter' || k.key === 'Escape')) return answerDialog(k.key === 'Enter');
+  if (dialog && !urlEdit && (k.key === 'Enter' || k.key === 'Escape')) return answerDialog(k.key === 'Enter');
   if (k.ctrl && k.key === 'l' || k.key === 'F6') return editUrl();
   if (k.ctrl && k.key === 't') return newTab();
   if (k.ctrl && k.key === 'w') return closeTab();
@@ -542,7 +569,7 @@ function key(k) {
   if (k.ctrl && (k.key === 'PageUp' || k.key === 'PageDown')) return switchBy(k.key === 'PageUp' ? -1 : 1);
   if (k.alt && /^[1-9]$/.test(k.key)) return tabs[+k.key - 1] && pick(tabs[+k.key - 1]);
   if (k.alt && (k.key === '=' || k.key === '-' || k.key === '0')) {
-    zoom = k.key === '0' ? 1 : Math.max(0.25, Math.min(4, zoom * (k.key === '=' ? 1.25 : 0.8)));
+    zoom = k.key === '0' ? zoom0 : Math.max(0.25, Math.min(4, zoom * (k.key === '=' ? 1.25 : 0.8)));
     status = `Zoom ${Math.round(zoom * 100)}%`;
     return resize();
   }
@@ -592,6 +619,7 @@ async function queryTerminal() {
   mode ||= L.pickMode(process.env, replies.find((r) => /c$/.test(r)), sized);
   // Blocks draw one character per cell, and 16px monospace is 9.6 CSS px per letter.
   if (mode === 'blocks' && !opt('zoom')) zoom = cellW / 9.6;
+  zoom0 = zoom; // what Alt+0 goes back to
   if (process.env.DEBROWSER_TUI_LOG) fs.appendFileSync(process.env.DEBROWSER_TUI_LOG, `${mode} ${cols}x${rows} cell ${cellW}x${cellH} ${JSON.stringify(replies)}\n`);
 }
 async function resize() {
@@ -612,9 +640,14 @@ function quit(msg, code = 0) {
   out.write((mode === 'kitty' ? '\x1b_Ga=d,d=A,q=2\x1b\\' : '') + '\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l');
   try { process.stdin.setRawMode(false); } catch { /* already gone */ }
   if (msg) console.error(msg);
-  try { proc.kill(); } catch { /* gone */ }
-  if (!opt('profile')) setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* in use */ } process.exit(code); }, 300);
-  else process.exit(code);
+  // The throwaway profile (cookies, history) is removed once Chromium has exited and let go of
+  // it: on Windows its files stay locked until then. At most 5 seconds.
+  const done = () => {
+    if (!opt('profile')) try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* in use */ }
+    process.exit(code);
+  };
+  if (proc && proc.pid && proc.exitCode === null && proc.signalCode === null) { proc.once('exit', () => setTimeout(done, 100)); setTimeout(done, 5000); proc.kill(); }
+  else setTimeout(done, 100);
 }
 process.on('SIGTERM', () => quit());
 process.on('SIGHUP', () => quit());

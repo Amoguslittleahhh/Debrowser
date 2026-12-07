@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { pathToFileURL } = require('url');
 
 // ---------- PNG (8-bit RGB/RGBA, non-interlaced: what Chromium emits) ----------
 function decodePng(buf) {
@@ -262,18 +263,24 @@ function blocks(img, cols, rows, top, prev, text) {
 }
 
 // Cells a character takes in a terminal: 2 for East Asian wide letters and emoji, 0 for
-// combining marks and zero-width joiners, 1 otherwise (a short wcwidth).
+// combining marks and zero-width joiners, 1 otherwise (a short wcwidth). Emoji are those
+// shown as pictures by default, in the Basic Plane too (✅ ❌ ⭐ ⚡ ⌛).
 const WIDE = [[0x1100, 0x115f], [0x2e80, 0x303e], [0x3041, 0x33ff], [0x3400, 0x4dbf], [0x4e00, 0x9fff],
   [0xa000, 0xa4cf], [0xac00, 0xd7a3], [0xf900, 0xfaff], [0xfe30, 0xfe4f], [0xff00, 0xff60], [0xffe0, 0xffe6],
-  [0x1f300, 0x1f64f], [0x1f680, 0x1f6ff], [0x1f900, 0x1faff], [0x20000, 0x3fffd]];
+  [0x20000, 0x3fffd]];
 function cellWidth(cp) {
+  if (cp < 0x300) return 1;
   if ((cp >= 0x300 && cp <= 0x36f) || (cp >= 0x200b && cp <= 0x200f) || (cp >= 0xfe00 && cp <= 0xfe0f)) return 0;
-  return WIDE.some(([a, b]) => cp >= a && cp <= b) ? 2 : 1;
+  return WIDE.some(([a, b]) => cp >= a && cp <= b) || /\p{Emoji_Presentation}/u.test(String.fromCodePoint(cp)) ? 2 : 1;
 }
 // Page text (titles, URLs, dialog messages, file names) is the page's to choose. Control
 // characters in it would be terminal commands (set the clipboard, move the cursor, draw),
-// so every one is replaced before it reaches the screen.
-const safeText = (t) => String(t).replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
+// so every one is replaced before it reaches the screen. So are the bidi overrides, which
+// would let a title reverse what is drawn after it in a terminal that does bidi.
+const safeText = (t) => String(t).replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, ' ');
+// A URL as the address bar shows it at rest: without user:pass@, which can push the real
+// host off the end of the bar (https://bank.example:login@evil.example), as Chrome does.
+const displayUrl = (u) => String(u || '').replace(/^([a-z][\w+.-]*:\/\/)[^/?#]*@/i, '$1');
 // Cells a string takes.
 const textWidth = (t) => [...String(t)].reduce((w, c) => w + cellWidth(c.codePointAt(0)), 0);
 // Cut to n cells (wide characters count two), with an ellipsis when cut, padded to n.
@@ -291,7 +298,8 @@ function fit(t, n) {
 // A computed colour as 0xRRGGBB; null when fully transparent; -1 when it is not rgb() (oklch(),
 // lab(), color() stay in their own space when computed), which blocks() draws for contrast.
 function colorOf(css) {
-  if (/(?:, |\/ )0\)$/.test(css)) return null;
+  // Only the alpha can make it transparent: rgb(0, 0, 0) ends in ", 0)" too, and is black.
+  if (/^rgba\(\d+, \d+, \d+, 0\)$|\/ 0\)$/.test(css)) return null;
   const m = /^rgba?\((\d+), (\d+), (\d+)/.exec(css);
   return m ? (m[1] << 16) | (m[2] << 8) | +m[3] : -1;
 }
@@ -300,50 +308,93 @@ function colorOf(css) {
 // cell. TEXT_STYLES is the computedStyles list the snapshot must be taken with.
 const TEXT_STYLES = ['color', 'visibility', 'opacity', 'overflow-x', 'overflow-y', 'clip'];
 function textCells(snap, cols, rows, cssPerCol, cssPerRow) {
-  const cells = new Map(), doc = snap.documents[0], str = snap.strings;
-  if (!doc) return cells;
-  const { layout, textBoxes, nodes } = doc, sx = doc.scrollOffsetX || 0, sy = doc.scrollOffsetY || 0;
-  const layoutOf = new Map();
-  layout.nodeIndex.forEach((n, li) => layoutOf.set(n, li));
-  const style = (li, k) => str[layout.styles[li][k]] || '';
-  // The visible rectangle of a node: its ancestors' clipping (overflow, clip) intersected,
-  // or null when an ancestor is transparent. Text in a closed menu or a "skip to content"
-  // link has a layout but is never painted, and must not be drawn.
-  const clipCache = new Map();
-  const visibleRect = (n) => {
-    if (n < 0) return [-Infinity, -Infinity, Infinity, Infinity];
-    if (clipCache.has(n)) return clipCache.get(n);
-    let r = visibleRect(nodes.parentIndex[n]);
-    const li = layoutOf.get(n);
-    if (r && li !== undefined) {
-      if (style(li, 2) === '0') r = null;
-      else if (style(li, 3) !== 'visible' || style(li, 4) !== 'visible' || (style(li, 5) && style(li, 5) !== 'auto')) {
-        const [x, y, w, h] = layout.bounds[li];
-        r = [Math.max(r[0], x), Math.max(r[1], y), Math.min(r[2], x + w), Math.min(r[3], y + h)];
-        if (r[0] >= r[2] || r[1] >= r[3]) r = null;
+  const cells = new Map(), str = snap.strings, boxes = [], marks = [];
+  const top = snap.documents[0];
+  if (!top) return cells;
+  // A document's text, moved by (dx, dy) to the viewport and cut to the frame it shows in.
+  // Same-site iframes are documents of their own here, placed by their <iframe> element.
+  const addDoc = (doc, dx, dy, frame, depth) => {
+    const { layout, textBoxes, nodes } = doc;
+    const layoutOf = new Map();
+    layout.nodeIndex.forEach((n, li) => layoutOf.set(n, li));
+    const style = (li, k) => str[layout.styles[li][k]] || '';
+    // The visible rectangle of a node: its ancestors' clipping (overflow, clip) intersected,
+    // or null when an ancestor is transparent. Text in a closed menu or a "skip to content"
+    // link has a layout but is never painted, and must not be drawn. Worked out from the top
+    // down without recursion: a page can nest elements deeper than the call stack goes.
+    const clipCache = new Map([[-1, frame ? [frame[0] - dx, frame[1] - dy, frame[2] - dx, frame[3] - dy] : [-Infinity, -Infinity, Infinity, Infinity]]]);
+    const visibleRect = (n) => {
+      const chain = [];
+      for (let a = n; !clipCache.has(a); a = nodes.parentIndex[a]) chain.push(a);
+      let r = clipCache.get(chain.length ? nodes.parentIndex[chain[chain.length - 1]] : n);
+      for (let i = chain.length - 1; i >= 0; i--) {
+        const li = layoutOf.get(chain[i]);
+        if (r && li !== undefined) {
+          if (style(li, 2) === '0') r = null;
+          else if (style(li, 3) !== 'visible' || style(li, 4) !== 'visible' || (style(li, 5) && style(li, 5) !== 'auto')) {
+            const [x, y, w, h] = layout.bounds[li];
+            r = [Math.max(r[0], x), Math.max(r[1], y), Math.min(r[2], x + w), Math.min(r[3], y + h)];
+            if (r[0] >= r[2] || r[1] >= r[3]) r = null;
+          }
+        }
+        clipCache.set(chain[i], r);
       }
+      return r;
+    };
+    for (let i = 0; i < textBoxes.layoutIndex.length; i++) {
+      const li = textBoxes.layoutIndex[i], [x, y, bw, bh] = textBoxes.bounds[i];
+      const full = str[layout.text[li]];
+      if (!full || bh < 4 || style(li, 1) === 'hidden') continue; // tiny text has no room in a cell
+      const clip = visibleRect(nodes.parentIndex[layout.nodeIndex[li]]);
+      const cx = x + bw / 2, cy = y + bh / 2;
+      if (!clip || cx < clip[0] || cx > clip[2] || cy < clip[1] || cy > clip[3]) continue;
+      const row = Math.floor((y + dy + bh / 2) / cssPerRow);
+      if (row < 0 || row >= rows) continue;
+      const color = colorOf(style(li, 0));
+      if (color === null) continue; // transparent text
+      boxes.push({ x: x + dx, bw, row, part: [...full.substr(textBoxes.start[i], textBoxes.length[i])],
+        // Clipped only where its box really cuts it (an ellipsis), not by rounding at the edge.
+        left: clip[0] > x + 1 ? Math.round((clip[0] + dx) / cssPerCol) : -Infinity,
+        right: clip[2] < x + bw - 1 ? Math.floor((clip[2] + dx) / cssPerCol) : Infinity,
+        color });
     }
-    clipCache.set(n, r);
-    return r;
+    // Checkboxes, radio buttons and switches are a few pixels each, a smudge at this size, so
+    // they become one character that shows their state. Styled ones often hide the real input
+    // (opacity 0) right over the box they draw, so only its ancestors' visibility counts.
+    const checked = new Set((nodes.inputChecked && nodes.inputChecked.index) || []);
+    const inner = nodes.contentDocumentIndex || { index: [], value: [] };
+    layout.nodeIndex.forEach((n, li) => {
+      const [x, y, bw, bh] = layout.bounds[li];
+      const k = inner.index.indexOf(n), child = k >= 0 && snap.documents[inner.value[k]];
+      if (child && depth < 8) {
+        const clip = visibleRect(n);
+        if (clip) {
+          const r = [Math.max(clip[0], x), Math.max(clip[1], y), Math.min(clip[2], x + bw), Math.min(clip[3], y + bh)];
+          if (r[0] < r[2] && r[1] < r[3]) {
+            addDoc(child, dx + x - (child.scrollOffsetX || 0), dy + y - (child.scrollOffsetY || 0),
+              [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy], depth + 1);
+          }
+        }
+        return;
+      }
+      const name = str[(nodes.nodeName || [])[n]];
+      const attrs = (nodes.attributes && nodes.attributes[n]) || [];
+      const attr = (a) => { for (let i = 0; i < attrs.length; i += 2) if (str[attrs[i]] === a) return str[attrs[i + 1]]; return null; };
+      const type = name === 'INPUT' ? (attr('type') || '').toLowerCase() : null;
+      const role = attr('role');
+      let kind = null, on = false;
+      if (type === 'checkbox' || type === 'radio') { kind = type; on = checked.has(n); }
+      else if (role === 'checkbox' || role === 'switch' || role === 'radio') { kind = role === 'radio' ? 'radio' : 'checkbox'; on = attr('aria-checked') === 'true'; }
+      if (!kind) return;
+      if (bw < 4 || bh < 4) return;
+      const clip = visibleRect(nodes.parentIndex[n]), cx = x + bw / 2, cy = y + bh / 2;
+      if (!clip || cx < clip[0] || cx > clip[2] || cy < clip[1] || cy > clip[3]) return;
+      const row = Math.floor((cy + dy) / cssPerRow), col = Math.floor((cx + dx) / cssPerCol);
+      if (row < 0 || row >= rows || col < 0 || col >= cols) return;
+      marks.push([row * cols + col, kind === 'radio' ? (on ? '◉' : '○') : (on ? '☒' : '☐'), colorOf(style(li, 0)) ?? -1]);
+    });
   };
-  const boxes = [];
-  for (let i = 0; i < textBoxes.layoutIndex.length; i++) {
-    const li = textBoxes.layoutIndex[i], [x, y, bw, bh] = textBoxes.bounds[i];
-    const full = str[layout.text[li]];
-    if (!full || bh < 4 || style(li, 1) === 'hidden') continue; // tiny text has no room in a cell
-    const clip = visibleRect(nodes.parentIndex[layout.nodeIndex[li]]);
-    const cx = x + bw / 2, cy = y + bh / 2;
-    if (!clip || cx < clip[0] || cx > clip[2] || cy < clip[1] || cy > clip[3]) continue;
-    const row = Math.floor((y - sy + bh / 2) / cssPerRow);
-    if (row < 0 || row >= rows) continue;
-    const color = colorOf(style(li, 0));
-    if (color === null) continue; // transparent text
-    boxes.push({ x: x - sx, bw, row, part: [...full.substr(textBoxes.start[i], textBoxes.length[i])],
-      // Clipped only where its box really cuts it (an ellipsis), not by rounding at the edge.
-      left: clip[0] > x + 1 ? Math.round((clip[0] - sx) / cssPerCol) : -Infinity,
-      right: clip[2] < x + bw - 1 ? Math.floor((clip[2] - sx) / cssPerCol) : Infinity,
-      color });
-  }
+  addDoc(top, -(top.scrollOffsetX || 0), -(top.scrollOffsetY || 0), null, 0);
   // Left to right along each row, letters side by side from where the run starts (pages are
   // laid out in a monospace font one cell wide). A run that would start inside the one before
   // it on the same line is moved along rather than written over it.
@@ -368,28 +419,7 @@ function textCells(snap, cols, rows, cssPerCol, cssPerRow) {
     rowEnd = Math.max(rowEnd, col);
     endX = Math.max(endX, x + bw);
   }
-  // Checkboxes, radio buttons and switches are a few pixels each, a smudge at this size, so
-  // they become one character that shows their state. Styled ones often hide the real input
-  // (opacity 0) right over the box they draw, so only its ancestors' visibility counts.
-  const checked = new Set((nodes.inputChecked && nodes.inputChecked.index) || []);
-  layout.nodeIndex.forEach((n, li) => {
-    const name = str[(nodes.nodeName || [])[n]];
-    const attrs = (nodes.attributes && nodes.attributes[n]) || [];
-    const attr = (k) => { for (let i = 0; i < attrs.length; i += 2) if (str[attrs[i]] === k) return str[attrs[i + 1]]; return null; };
-    const type = name === 'INPUT' ? (attr('type') || '').toLowerCase() : null;
-    const role = attr('role');
-    let kind = null, on = false;
-    if (type === 'checkbox' || type === 'radio') { kind = type; on = checked.has(n); }
-    else if (role === 'checkbox' || role === 'switch' || role === 'radio') { kind = role === 'radio' ? 'radio' : 'checkbox'; on = attr('aria-checked') === 'true'; }
-    if (!kind) return;
-    const [x, y, bw, bh] = layout.bounds[li];
-    if (bw < 4 || bh < 4) return;
-    const clip = visibleRect(nodes.parentIndex[n]), cx = x + bw / 2, cy = y + bh / 2;
-    if (!clip || cx < clip[0] || cx > clip[2] || cy < clip[1] || cy > clip[3]) return;
-    const row = Math.floor((cy - sy) / cssPerRow), col = Math.floor((cx - sx) / cssPerCol);
-    if (row < 0 || row >= rows || col < 0 || col >= cols) return;
-    cells.set(row * cols + col, [kind === 'radio' ? (on ? '◉' : '○') : (on ? '☒' : '☐'), colorOf(style(li, 0)) ?? -1]);
-  });
+  for (const [k, glyph, color] of marks) cells.set(k, [glyph, color]);
   return cells;
 }
 
@@ -501,7 +531,9 @@ function parseInput(str, state = {}, final = false) {
 // also passes on the cell-size question (only Windows Terminal 1.22+, which added sixel, does).
 function pickMode(env, da1, sized = false, platform = process.platform) {
   if (['kitty', 'sixel', 'blocks'].includes(env.DEBROWSER_MODE)) return env.DEBROWSER_MODE;
-  if (env.TMUX) return 'blocks'; // tmux would need passthrough wrapping
+  // tmux and screen would need passthrough wrapping; zellij has no kitty graphics. Inside any of
+  // them the outer terminal's KITTY_WINDOW_ID and TERM_PROGRAM are still set.
+  if (env.TMUX || env.STY || env.ZELLIJ) return 'blocks';
   if (platform === 'win32') return sized && (env.WT_SESSION || env.TERM_PROGRAM === 'WezTerm') ? 'sixel' : 'blocks';
   if (env.KITTY_WINDOW_ID || env.TERM === 'xterm-kitty' || env.GHOSTTY_RESOURCES_DIR ||
       ['WezTerm', 'ghostty'].includes(env.TERM_PROGRAM)) return 'kitty';
@@ -515,7 +547,7 @@ function findChrome(env = process.env) {
   const home = os.homedir(), win = process.platform === 'win32', exe = (n) => (win ? `${n}.exe` : n);
   const globs = [
     [path.join(home, '.cache/puppeteer/chrome-headless-shell'), exe('chrome-headless-shell')],
-    [path.join(home, win ? 'AppData/Local/ms-playwright' : '.cache/ms-playwright'), exe('chrome-headless-shell')],
+    [path.join(home, win ? 'AppData/Local/ms-playwright' : process.platform === 'darwin' ? 'Library/Caches/ms-playwright' : '.cache/ms-playwright'), exe('chrome-headless-shell')],
     ['/opt/pw-browsers', 'chrome-headless-shell'],
     [path.join(home, '.cache/puppeteer/chrome'), exe('chrome')],
   ];
@@ -531,7 +563,8 @@ function findChrome(env = process.env) {
       }
     };
     walk(dir, 0);
-    if (hits.length) return hits.sort().pop(); // newest version sorts last
+    // Newest version last: by number, or 131.0.6778.85 would beat 131.0.6778.108.
+    if (hits.length) return hits.sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).pop();
   }
   for (const name of ['chrome-headless-shell', 'chromium', 'chromium-browser', 'google-chrome-stable', 'google-chrome']) {
     try { return execFileSync(win ? 'where' : 'which', [name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/)[0].trim(); } catch { /* next */ }
@@ -552,8 +585,9 @@ function findChrome(env = process.env) {
 // What the address field turns into: a URL, or a search.
 function toUrl(text) {
   const t = text.trim();
-  if (/^[a-z]:[\\/]/i.test(t) || t.startsWith('\\\\')) return 'file:///' + t.replace(/\\/g, '/'); // a Windows path
-  if (/^~?\//.test(t)) return 'file://' + encodeURI(t.replace(/^~/, os.homedir())); // a POSIX path
+  // A path: # ? and % in a file name are part of it, not a fragment, query or escape.
+  if (/^[a-z]:[\\/]/i.test(t) || t.startsWith('\\\\')) return pathToFileURL(t, { windows: true }).href;
+  if (/^~?\//.test(t)) return pathToFileURL(t.replace(/^~/, os.homedir()), { windows: false }).href;
   // A scheme, unless it is "word: more words" (a search) or host:port.
   if (/^[a-z][\w+.-]*:(\/\/|\S*$)/i.test(t) && !/^[\w.-]+:\d/.test(t)) return t;
   if (/^(localhost|[\w-]+(\.[\w-]+)+|\[[\d:a-f]+\])(:\d+)?(\/.*)?$/i.test(t)) {
@@ -589,4 +623,4 @@ function uaMetadata(userAgent, platform = process.platform, arch = process.arch)
     architecture: /arm/.test(arch) ? 'arm' : 'x86', bitness: /64/.test(arch) ? '64' : '32', wow64: false };
 }
 
-module.exports = { freeName, uaMetadata, colorOf, cellWidth, textWidth, safeText, fit, decodePng, kittyImage, kittyDelete, sixel, sixelTiles, blocks, textCells, TEXT_STYLES, keyInfo, parseInput, pickMode, findChrome, toUrl };
+module.exports = { displayUrl, freeName, uaMetadata, colorOf, cellWidth, textWidth, safeText, fit, decodePng, kittyImage, kittyDelete, sixel, sixelTiles, blocks, textCells, TEXT_STYLES, keyInfo, parseInput, pickMode, findChrome, toUrl };

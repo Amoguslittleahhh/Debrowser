@@ -81,6 +81,26 @@ left.documents[0].textBoxes.bounds[1] = [-120, 16, 32, 16];
 assert.deepStrictEqual([...L.textCells(left, 20, 2, 8, 16)].map(([i, [c]]) => i + c).join(' '), '0H 1i');
 // Colours outside rgb() (oklch, lab) are drawn for contrast; transparent text not at all.
 assert.deepStrictEqual(['rgb(1, 2, 3)', 'rgba(1, 2, 3, 0)', 'oklch(0.9 0.02 250)', 'oklch(0.5 0.1 20 / 0)'].map(L.colorOf), [0x010203, null, -1, null]);
+// Black and every colour with no blue end in ", 0)" too: they are opaque, and drawn.
+assert.deepStrictEqual(['rgb(0, 0, 0)', 'rgb(255, 0, 0)', 'rgba(0, 0, 0, 0.5)'].map(L.colorOf), [0, 0xff0000, 0]);
+{ // Nested deeper than the call stack goes (a page can), the text is still found.
+  const N = 20000, deep = JSON.parse(JSON.stringify(snap)), d = deep.documents[0];
+  d.nodes.parentIndex = [-1, ...Array.from({ length: N }, (_, i) => i), N];
+  d.layout = { nodeIndex: d.nodes.parentIndex.map((_, i) => i), text: [...Array(N + 1).fill(-1), 0],
+    bounds: [...Array(N + 1).fill([0, 0, 32, 32]), [0, 0, 16, 16]], styles: Array(N + 2).fill([1, 2, 3, 4, 4, 6]) };
+  d.textBoxes = { layoutIndex: [N + 1], bounds: [[0, 0, 16, 16]], start: [0], length: [2] };
+  assert.deepStrictEqual([...L.textCells(deep, 4, 2, 8, 16)].map(([i, [c]]) => i + c).join(' '), '0H 1i');
+}
+{ // A same-site iframe's text, placed where the iframe is (node 2 holds document 1) and cut to it.
+  const fr = JSON.parse(JSON.stringify(snap)), d = fr.documents[0];
+  d.nodes.contentDocumentIndex = { index: [2], value: [1] };
+  d.layout.bounds[2] = [16, 16, 16, 16]; d.layout.text[3] = -1; // an iframe has no text of its own
+  d.textBoxes = { layoutIndex: [1], bounds: [[0, 0, 16, 16]], start: [0], length: [2] };
+  fr.documents.push({ nodes: { parentIndex: [-1, 0] }, layout: { nodeIndex: [0, 1], text: [-1, 0], bounds: [[0, 0, 99, 99], [0, 0, 32, 16]], styles: Array(2).fill([1, 2, 3, 2, 2, 6]) },
+    textBoxes: { layoutIndex: [1], bounds: [[0, 0, 32, 16]], start: [0], length: [2] } });
+  fr.strings[0] = 'Hi';
+  assert.deepStrictEqual([...L.textCells(fr, 6, 3, 8, 16)].map(([i, [c]]) => i + c).join(' '), '0H 1i 8H 9i');
+}
 const dark = L.decodePng(png(2, 2, Array(4).fill([0, 0, 0, 255]).flat()));
 assert.ok(L.blocks(dark, 1, 1, 1, new Int32Array(3).fill(-1), new Map([[0, ['A', -1]]])).includes('38;2;255;255;255m\x1b[48;2;0;0;0mA'), 'unknown colour: white on black');
 const withText = L.blocks(img, 2, 1, 3, new Int32Array(6).fill(-1), cells);
@@ -109,6 +129,9 @@ assert.strictEqual(L.parseInput('\x1b[6;16;8t')[0].type, 'reply');
 { const s2 = {}; assert.deepStrictEqual(L.parseInput('\x1b[', s2), []); // Alt+[ alone: held, then let go
   assert.strictEqual(ev2(L.parseInput('', s2, true)), 'A-[/BracketLeft'); }
 assert.strictEqual(L.textWidth('a中😀'), 5);
+assert.strictEqual(L.textWidth('✅❌⭐⚡'), 8, 'emoji in the Basic Plane are two cells');
+assert.strictEqual(L.safeText('a\u202eb'), 'a b', 'bidi override removed');
+assert.strictEqual(L.displayUrl('https://bank.example:login@evil.example/a@b'), 'https://evil.example/a@b');
 
 assert.strictEqual(L.toUrl('example.com'), 'https://example.com');
 assert.strictEqual(L.toUrl('localhost:3000/x'), 'http://localhost:3000/x');
@@ -118,6 +141,8 @@ assert.strictEqual(L.toUrl('note: buy milk'), 'https://duckduckgo.com/?q=note%3A
 assert.strictEqual(L.toUrl('192.168.1.1'), 'http://192.168.1.1');
 assert.strictEqual(L.toUrl('printer.local/status'), 'http://printer.local/status');
 assert.strictEqual(L.toUrl('/tmp/a b.html'), 'file:///tmp/a%20b.html');
+assert.strictEqual(L.toUrl('/tmp/a#1?.html'), 'file:///tmp/a%231%3F.html', '# and ? are part of a file name');
+assert.strictEqual(L.toUrl('C:\\a b\\x#.html'), 'file:///C:/a%20b/x%23.html');
 { // downloads take a free name and stay in their folder
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'dbtui-name-'));
   fs.writeFileSync(path.join(d, 'a.zip'), '');
@@ -131,6 +156,17 @@ assert.strictEqual(L.pickMode({ WT_SESSION: 'x' }, '\x1b[?61;6;7;22c', true, 'wi
 assert.strictEqual(L.pickMode({ WT_SESSION: 'x' }, '\x1b[?61;6;7;22c', false, 'win32'), 'blocks'); // older
 assert.strictEqual(L.pickMode({ TERM: 'xterm-kitty' }, '', true, 'win32'), 'blocks');
 assert.strictEqual(L.pickMode({ TMUX: '1', KITTY_WINDOW_ID: '1' }), 'blocks');
+assert.strictEqual(L.pickMode({ STY: '1.pts', KITTY_WINDOW_ID: '1' }), 'blocks'); // GNU screen
+assert.strictEqual(L.pickMode({ ZELLIJ: '0', TERM_PROGRAM: 'WezTerm' }), 'blocks');
+if (process.platform !== 'win32') { // the newest build is found by number: .108 is after .85
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dbtui-home-')), was = process.env.HOME;
+  for (const v of ['131.0.6778.85', '131.0.6778.108']) {
+    const d = path.join(home, '.cache/puppeteer/chrome-headless-shell', `linux-${v}`, 'x');
+    fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'chrome-headless-shell'), '');
+  }
+  process.env.HOME = home;
+  try { assert.ok(L.findChrome({}).includes('131.0.6778.108')); } finally { process.env.HOME = was; fs.rmSync(home, { recursive: true }); }
+}
 console.log('unit: ok');
 
 // ---------- end to end ----------
@@ -147,7 +183,7 @@ if (!chrome || (!pty && !hasScript)) {
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dbtui-test-'));
 const page = path.join(dir, 'page.html'), page2 = path.join(dir, 'second.html');
 const fileUrl = (f) => 'file:///' + f.replace(/\\/g, '/').replace(/^\//, '');
-fs.writeFileSync(page, `<body style="margin:0;background:#2050c0"><p style="color:#fff;font:16px sans-serif">Readable words here</p>
+fs.writeFileSync(page, `<body style="margin:0;background:#2050c0"><p style="color:#fff;font:16px sans-serif">Readable words here <span style="color:#000;background:#fff">Black ink</span></p>
 <textarea autofocus style="width:200px;height:40px"></textarea><script>
 const say = (t) => { document.title = t; };
 addEventListener('keydown', (e) => {
@@ -188,6 +224,7 @@ const SHELLS = process.platform === 'win32' ? [
   line: (c) => ['-c', c.map(name === 'fish' ? (a) => `'${a.replace(/[\\']/g, '\\$&')}'` : posix).join(' ')] }));
 const onPath = (exe) => (process.env.PATH || '').split(path.delimiter).some((d) => { try { return fs.statSync(path.join(d, exe)).isFile(); } catch { return false; } });
 
+const profiles = () => fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('debrowser-tui-'));
 function launch(mode, extraArgs = '', label = mode, shell = null) {
   process.env.DEBROWSER_CHROME_ARGS = extraArgs;
   const args = [app, `--mode=${mode}`, `--downloads=${saveTo}`, '--cell=8x16', fileUrl(page)];
@@ -226,9 +263,11 @@ function launch(mode, extraArgs = '', label = mode, shell = null) {
   r.retry = async (send, what) => { send(); try { await r.waitFor(what, 6000); } catch { console.log(`    (no answer to the first try for ${JSON.stringify(what)}: sent again)`); r.lost = (r.lost || 0) + 1; send(); await r.waitFor(what); } };
   r.step = async (name, fn) => { const t0 = Date.now(); r.mark = r.out.length; await fn(); console.log(`  ${r.tag || mode}: ${name}: ok (${Date.now() - t0} ms)`); };
   r.quit = async () => {
+    const before = profiles();
     r.write('\x11');
     const code = await Promise.race([r.exited, new Promise((res) => setTimeout(() => res('hung'), 8000))]);
     assert.strictEqual(code, 0, `exit code ${code}`);
+    assert.deepStrictEqual(profiles().filter((p) => before.includes(p)), [], 'the throwaway profile is removed on quit');
     // Older ConPTY (Windows Server 2022) acts on the alternate screen itself and passes nothing on.
     if (!(process.platform === 'win32' && /^10\.0\.(1|20)/.test(os.release()))) assert.ok(r.out.includes('\x1b[?1049l'), 'terminal restored');
   };
@@ -239,6 +278,7 @@ async function full(r) {
   const { write, waitFor, step } = r;
   await step('first frame', () => waitFor('48;2;32;80;192m')); // the page's blue
   await step('page text drawn as characters', () => { r.mark = 0; return waitFor('Readable'); });
+  await step('black text drawn too', () => { r.mark = 0; return waitFor('Black'); });
   await step('key a', () => { write('a'); return waitFor('k:a:KeyA:65'); });
   await step('paste', () => { write('\x1b[200~pasted text\x1b[201~'); return waitFor('p:pasted text'); });
   await step('Delete key', () => { write('\x1b[3~'); return waitFor('k:Delete:Delete:46'); });
@@ -248,6 +288,11 @@ async function full(r) {
   await step('mouse wheel', () => { write('\x1b[<65;20;10M'); return waitFor('w:true'); });
   await step('confirm dialog: Enter is OK', async () => { write('c'); await waitFor('confirm: Sure?'); write('\r'); await waitFor('c:true'); });
   await step('confirm dialog: Esc is Cancel', async () => { write('c'); await waitFor('confirm: Sure?'); write('\x1b'); await waitFor('c:false'); });
+  await step('confirm dialog: Esc in the address bar leaves it open', async () => {
+    write('c'); await waitFor('confirm: Sure?');
+    write('\x0c'); write('typed'); await waitFor('typed'); write('\x1b'); await new Promise((res) => setTimeout(res, 400));
+    r.mark = r.out.length; write('\r'); await waitFor('c:true');
+  });
   await step('escape codes in a title never reach the terminal', async () => {
     write('x'); await waitFor('RED');
     assert.ok(!r.out.includes('\x1b]52;c;cHduZWQ='), 'OSC 52 from the page title was written to the terminal');
