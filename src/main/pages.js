@@ -379,7 +379,9 @@ function titleFor(url) {
 }
 
 module.exports = {
-  setWallpaper,
-  SCHEME, PAGES, PAGES_DIR, NEW_TAB_URL, SETTINGS_URL, HISTORY_URL, DOWNLOADS_URL, PASSWORDS_URL, TOR_URL, WELCOME_URL,
-  INSECURE_URL, DANGER_URL, SAFETY_URL, RECEIPT_URL, WHATS_NEW_URL, READER_URL, STYLE_URL, FINGERPRINT_URL, BLANK_URL, registerScheme, serveSession, serve, UI_SCHEME, uiUrl, loadUi, isInternal, pageName, titleFor, fromWebPage, setBridge
+  setWallpaper, SCHEME, PAGES, NEW_TAB_URL, SETTINGS_URL, HISTORY_URL,
+  DOWNLOADS_URL, PASSWORDS_URL, TOR_URL, WELCOME_URL, INSECURE_URL, DANGER_URL,
+  SAFETY_URL, RECEIPT_URL, WHATS_NEW_URL, READER_URL, STYLE_URL,
+  FINGERPRINT_URL, BLANK_URL, registerScheme, serveSession, serve, loadUi,
+  isInternal, pageName, titleFor, fromWebPage, setBridge,
 };

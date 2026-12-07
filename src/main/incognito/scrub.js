@@ -267,4 +267,4 @@ const MEDIA_FEATURES = [
   { name: 'forced-colors', value: 'none' }
 ];
 
-module.exports = { scrubber, sourceFor, newSeed, MEDIA_FEATURES };
+module.exports = { sourceFor, newSeed, MEDIA_FEATURES };

@@ -61,24 +61,11 @@ function validBounds(b) {
 const MAX_TITLE = 300;
 
 /**
- * Schemes a restored tab may carry.
- *
- * The same list bookmarks use, and for the same reason: this file is read at
- * startup and turned into navigations, so a hand-edited or tampered session
- * must not be able to make the browser open `javascript:` or `file:` on launch.
+ * Bookmarks' scheme check, for the same reason: this file is read at startup
+ * and turned into navigations, so a tampered session must not open
+ * `javascript:` or `file:` on launch.
  */
-const SAFE_SCHEMES = new Set(['http:', 'https:', 'debrowser:']);
-
-function safeUrl(raw) {
-  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 4096) return null;
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    return null;
-  }
-  return SAFE_SCHEMES.has(parsed.protocol) ? parsed.href : null;
-}
+const { safeUrl } = require('./bookmarks');
 
 class Session {
   constructor(log = () => {}, dir = null) {
@@ -287,4 +274,4 @@ function saveWindowState(state, dir = null) {
   } catch { /* losing the window's position is not worth a failed quit */ }
 }
 
-module.exports = { Session, safeUrl, MAX_TABS, loadWindowState, saveWindowState };
+module.exports = { Session, loadWindowState, saveWindowState };

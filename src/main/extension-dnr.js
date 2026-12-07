@@ -433,4 +433,4 @@ class DeclarativeNetRequest {
   }
 }
 
-module.exports = { DeclarativeNetRequest, ExtensionRules, filterToRegExp, keyOf, matches, riskyRegex };
+module.exports = { DeclarativeNetRequest, matches };

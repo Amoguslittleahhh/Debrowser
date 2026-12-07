@@ -464,4 +464,4 @@ class PasskeyBroker {
   }
 }
 
-module.exports = { PasskeyBroker, windowsLister, rpIdFor, accountsFrom };
+module.exports = { PasskeyBroker, windowsLister, rpIdFor };

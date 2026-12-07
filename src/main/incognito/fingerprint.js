@@ -379,6 +379,7 @@ async function audit(ses, pageUrl, log = () => {}) {
 }
 
 module.exports = {
-  PROFILE, STEP_W, STEP_H, userAgent, letterbox, prepareApp, prepareEnvironment, configureSession,
-  apply, shield, block, release, setScreen, switches, expected, audit, onCovered
+  PROFILE, userAgent, letterbox, prepareApp, prepareEnvironment,
+  configureSession, apply, shield, block, release, setScreen, switches,
+  expected, audit, onCovered,
 };

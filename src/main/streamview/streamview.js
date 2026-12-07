@@ -179,4 +179,4 @@ class StreamView extends EventEmitter {
   }
 }
 
-module.exports = { StreamView, available: () => Boolean(load()), verifyPresence, SAFARI_UA };
+module.exports = { StreamView, available: () => Boolean(load()), verifyPresence };

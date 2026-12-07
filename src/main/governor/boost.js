@@ -269,4 +269,4 @@ function maxDemand(a, b) {
   return (RANK[a] ?? 0) >= (RANK[b] ?? 0) ? a : b;
 }
 
-module.exports = { BoostController, maxDemand };
+module.exports = { BoostController };

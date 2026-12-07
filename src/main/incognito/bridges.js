@@ -150,4 +150,4 @@ function transportFor(fingerprint, lines) {
   return null;
 }
 
-module.exports = { TRANSPORTS, ptConfig, parseLine, parseCustom, torrcLines, fallbackCommand, transportFor };
+module.exports = { torrcLines, fallbackCommand, transportFor };

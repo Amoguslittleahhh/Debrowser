@@ -495,5 +495,5 @@ function loadConfig(profileName = 'balanced', overrides = {}) {
 }
 
 module.exports = {
-  Tier, TIER_ORDER, tierRank, isStopped, Pressure, Demand, PROFILES, loadConfig, MB
+  Tier, TIER_ORDER, tierRank, isStopped, Pressure, Demand, loadConfig, MB,
 };

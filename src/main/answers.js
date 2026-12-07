@@ -209,4 +209,4 @@ function answer(text) {
   return { title: `= ${format(v)}`, copy: format(v).replace(/,/g, ''), detail: typed.replace(/^=\s*/, '').replace(/\s*=$/, '') };
 }
 
-module.exports = { answer, sumOf, conversionOf, format };
+module.exports = { answer, format };

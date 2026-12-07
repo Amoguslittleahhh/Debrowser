@@ -267,4 +267,4 @@ async function matches(passcode, record) {
   }
 }
 
-module.exports = { Vault, weakness, UNLOCK_MS, MIN_LENGTH };
+module.exports = { Vault, weakness };

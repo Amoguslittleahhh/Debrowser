@@ -174,6 +174,6 @@ async function installPackage({ system, version, fetch, run, log = () => {} }) {
 }
 
 module.exports = {
-  osRelease, packageSystem, hasRepositoryKey, packageFile, releaseUrl, expectedDigest,
-  download, installCommand, packagedEnv, installPackage, INSTALLED
+  packageSystem, hasRepositoryKey, releaseUrl, expectedDigest, download,
+  installCommand, packagedEnv, installPackage, INSTALLED,
 };

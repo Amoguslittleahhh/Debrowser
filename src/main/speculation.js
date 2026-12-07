@@ -109,4 +109,4 @@ function inlineRulesAllowed(headers) {
   return true;
 }
 
-module.exports = { Speculation, inlineRulesAllowed };
+module.exports = { Speculation };

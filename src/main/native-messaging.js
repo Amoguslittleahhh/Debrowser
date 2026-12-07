@@ -165,4 +165,4 @@ class NativeHosts {
   }
 }
 
-module.exports = { NativeHosts, findHost, frame, tagged, manifestDirs };
+module.exports = { NativeHosts, findHost, frame, tagged };

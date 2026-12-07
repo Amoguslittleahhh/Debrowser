@@ -160,4 +160,4 @@ async function picture(tab) {
   return null;
 }
 
-module.exports = { TearPreview, compose, WIDTH, TITLE_HEIGHT, PICTURE_HEIGHT };
+module.exports = { TearPreview, WIDTH };

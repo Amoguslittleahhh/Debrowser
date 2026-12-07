@@ -94,4 +94,4 @@ class Receipts {
   }
 }
 
-module.exports = { Receipts, dayOf };
+module.exports = { Receipts };

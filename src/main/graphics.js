@@ -300,5 +300,7 @@ function readText(file) {
   return require('fs').promises.readFile(file, 'utf8').catch(() => '');
 }
 
-module.exports = { applySwitches, guardOverride, vmGpuWanted, vmGpuOutcome, vmGpu, vmGpuOf, status, detectVm, detectAdapter, detectMachine, hypervisorIn, isLight, describe, workLine,
-  VIRTUAL_ADAPTERS };
+module.exports = {
+  applySwitches, guardOverride, vmGpuWanted, vmGpuOutcome, vmGpu, vmGpuOf,
+  status, detectVm, detectAdapter, detectMachine, isLight, describe, workLine,
+};

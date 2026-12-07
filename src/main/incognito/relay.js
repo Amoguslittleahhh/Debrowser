@@ -64,4 +64,4 @@ async function startRelays(ports, dir, log = () => {}) {
   return results.map((r) => r.value);
 }
 
-module.exports = { startRelay, startRelays };
+module.exports = { startRelays };

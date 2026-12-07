@@ -242,4 +242,4 @@ class HeapLimiter {
   }
 }
 
-module.exports = { HeapLimiter, DEFAULT_GC_SPEED };
+module.exports = { HeapLimiter };

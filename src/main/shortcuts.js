@@ -315,4 +315,4 @@ function sheet({ incognito = false } = {}) {
   return groups;
 }
 
-module.exports = { match, accelFor, sheet, TABLE, IS_MAC };
+module.exports = { match, accelFor, sheet, TABLE };

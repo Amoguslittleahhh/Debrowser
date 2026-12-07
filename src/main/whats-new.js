@@ -85,4 +85,4 @@ function newer(a, b) {
   return false;
 }
 
-module.exports = { notesFor, allNotes, read, readAll, newer };
+module.exports = { notesFor, read, readAll, newer };

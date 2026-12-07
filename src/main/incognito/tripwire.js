@@ -224,4 +224,4 @@ class Tripwire {
   }
 }
 
-module.exports = { Tripwire, INTERVAL_MS, CPU_BUDGET };
+module.exports = { Tripwire };

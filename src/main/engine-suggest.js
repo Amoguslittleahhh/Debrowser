@@ -116,4 +116,4 @@ class EngineSuggest {
   }
 }
 
-module.exports = { EngineSuggest, parse, merge, worthAsking, MAX_PHRASES, MAX_ROWS };
+module.exports = { EngineSuggest, parse, merge, worthAsking, MAX_ROWS };

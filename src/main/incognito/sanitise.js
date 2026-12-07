@@ -494,7 +494,5 @@ function safeCopyName(file) {
 }
 
 module.exports = {
-  stripJpeg,
-  stripHeif, stripPng, stripWebp, stripImage, carriesMetadata, interceptUploads, cleanCopy,
-  countPages, flattenPdf, safeCopyName
+  stripImage, carriesMetadata, interceptUploads, flattenPdf, safeCopyName,
 };

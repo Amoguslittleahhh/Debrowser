@@ -398,4 +398,4 @@ function parseLoginCsv(text) {
   return { ok: true, logins };
 }
 
-module.exports = { readHistory, readOpenTabs, lz4Block, readFirefoxBookmarks, readSafariBookmarks, parseBinaryPlist, parseLoginCsv, parseCsv };
+module.exports = { readHistory, readOpenTabs, lz4Block, readFirefoxBookmarks, readSafariBookmarks, parseBinaryPlist, parseLoginCsv };
