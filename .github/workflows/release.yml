@@ -695,7 +695,7 @@ jobs:
 
       # The terminal browser's npm package (terminal-debrowser) goes out with
       # each Debrowser release: its workflow publishes terminal/package.json's
-      # version from claude/headless-debrowser when npm does not have it yet,
+      # version from claude/terminal-debrowser when npm does not have it yet,
       # so bumping that version there is how it joins the next release.
       - name: Publish the terminal browser to npm
         if: github.event.inputs.draft != 'true' && github.event.inputs.beta != 'true'
@@ -703,4 +703,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: gh workflow run terminal-publish.yml --repo "$REPO" --ref claude/headless-debrowser
+        run: gh workflow run terminal-publish.yml --repo "$REPO" --ref claude/terminal-debrowser

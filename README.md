@@ -68,9 +68,9 @@ The release's other files are for updates and package managers.
 Debrowser can also run inside a terminal, on a real, current Chromium, so sites, scripts and sign-ins work as on a desktop.
 
 - **Built in:** `debrowser --terminal example.com` opens the installed app in the terminal you are in, on Linux, macOS and Windows (on Linux also over SSH or with no desktop at all). Pages are drawn as real pictures in kitty, WezTerm, Ghostty and sixel terminals, and as coloured half blocks with their words as real text elsewhere, with tabs, find on the page, and the keyboard and mouse working as on a screen. See [In a terminal](docs/GUIDE.md#in-a-terminal).
-- **Standalone:** `npx terminal-debrowser` ([on npm](https://www.npmjs.com/package/terminal-debrowser)) needs only Node 22.12, no Debrowser app, and fetches its own Chromium on first run. It runs on Windows (natively, through ConPTY), macOS and Linux, and draws real pixels in kitty, WezTerm, Ghostty and Windows Terminal 1.22+, and blocks elsewhere. Its code is on the `claude/headless-debrowser` branch.
+- **Standalone:** `npx terminal-debrowser` ([on npm](https://www.npmjs.com/package/terminal-debrowser)) needs only Node 22.12, no Debrowser app, and fetches its own Chromium on first run. It runs on Windows (natively, through ConPTY), macOS and Linux, and draws real pixels in kitty, WezTerm, Ghostty and Windows Terminal 1.22+, and blocks elsewhere. Its code is on the `claude/terminal-debrowser` branch.
 
-How both work, installing the standalone one, keys, supported terminals, limits, test coverage and performance (including low-end machines): **[the full terminal guide](https://github.com/Amoguslittleahhh/Debrowser/tree/claude/headless-debrowser#debrowser-in-a-terminal)**.
+How both work, installing the standalone one, keys, supported terminals, limits, test coverage and performance (including low-end machines): **[the full terminal guide](https://github.com/Amoguslittleahhh/Debrowser/tree/claude/terminal-debrowser#debrowser-in-a-terminal)**.
 
 ## Code signing policy
 
