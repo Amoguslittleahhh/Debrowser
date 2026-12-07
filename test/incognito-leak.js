@@ -376,6 +376,9 @@ async function main() {
     `--leak-decoys=http://decoy.test:${fixtures.port}/idle.html`,
     `--leak-tls-port=${tls.port || 0}`,
     `--leak-signin-port=${signIn.port}`,
+    // Circuits rotate every few seconds rather than ten minutes, so the
+    // whole run browses across many rotations.
+    '--leak-rotate-ms=3000',
     `--leak-hidden-font=${hiddenFont() || ''}`,
     // Started the way "Keep a private window ready" starts it.
     '--warm', `--warm-parent=${process.pid}`];
@@ -628,6 +631,14 @@ async function main() {
   check('a site with a certificate nobody vouches for is refused, with no way past it',
     tls.port > 0 && cert.shown === false && /CERT/.test(String(cert.error)) && cert.proceedOffered === false,
     tls.port ? JSON.stringify(cert) : `no test certificate: ${tls.reason}`);
+
+  const rot = s.rotation || {};
+  const rotArrivals = arrivals.filter((a) => a.name.startsWith('rot.test:')).length;
+  check('a tab at rest moves to a new circuit with time, with nothing reloaded or changed on the page',
+    rot.rotated === true && rot.navigations === 0 && rot.kept === 'yes' && String(rot.fetched) === '1,1' && rotArrivals >= 2,
+    `${JSON.stringify(rot)}, ${rotArrivals} connections from rot.test`);
+  check('a tab still loading something keeps its circuit until it is done',
+    rot.busyKept === true && rot.busyRotatedAfter === true, JSON.stringify(rot));
 
   const camo = s.camouflage || {};
   // Only the decoys from the step itself: with the setting on, every page
