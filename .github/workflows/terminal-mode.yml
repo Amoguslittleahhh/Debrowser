@@ -42,7 +42,7 @@ jobs:
       # The Rust module, so the packaged terminal has the redirect guard.
       # Default shell: on Windows, Git Bash's `link` shadows MSVC's.
       - name: Build the Rust module
-        run: node tools/build-adblock.js
+        run: node tools/build/build-adblock.js
       - name: Package (unpacked only)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
