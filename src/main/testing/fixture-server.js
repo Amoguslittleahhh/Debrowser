@@ -96,6 +96,16 @@ function start() {
         res.end();
         return;
       }
+      // An answer that takes its time: a request still in flight (circuit
+      // rotation must wait for it).
+      if ((req.url || '').startsWith('/slow')) {
+        const ms = Math.min(Number(new URL(req.url, 'http://fixture').searchParams.get('ms')) || 1000, 60_000);
+        setTimeout(() => {
+          res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+          res.end('slow');
+        }, ms);
+        return;
+      }
       // What the browser told the site about itself, for the fingerprint check.
       if (req.url === '/headers') {
         const told = Object.fromEntries(Object.entries(req.headers)

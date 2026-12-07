@@ -92,7 +92,7 @@ Run locally without those variables and it prints the notes and credit alone.
 
 ### The terminal browser's npm package
 
-`terminal-debrowser` (`terminal/` on `claude/headless-debrowser`) is published
+`terminal-debrowser` (`terminal/` on `claude/terminal-debrowser`) is published
 with each Debrowser release: the Release workflow starts
 `terminal-publish.yml` on that branch, which publishes `terminal/package.json`'s
 version if npm does not have it yet. Bump that version on the branch to put the

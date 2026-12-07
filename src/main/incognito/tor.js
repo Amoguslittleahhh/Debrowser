@@ -560,7 +560,7 @@ class Tor {
       // meek): neither is shown.
       const ip = transport ? null : r ? r[1] : null;
       const role = transport ? 'bridge' : i === 0 ? 'guard' : i === fps.length - 1 ? 'exit' : 'middle';
-      return { role, ip, country: ip ? country(ip) : null, transport };
+      return { role, ip, country: ip ? country(ip) : null, transport, fingerprint: fp };
     });
     return { hops };
   }

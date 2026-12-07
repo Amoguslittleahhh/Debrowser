@@ -92,7 +92,7 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
   // way the user does - through the policy's own switch, not a test backdoor.
   // `up.test` is left out on purpose: it is the one that must be upgraded.
   const policy = require('../incognito/policy');
-  for (const host of ['t1', 't2', 'rtc', 'lan', 'link', 'nc', 'ch', 'chx', 'fp', 'fp2', 'fpx', 'up2', 'ref', 'img.ref', 'other', 'cam1', 'cam2', 'cam3', 'decoy', 'hop', 'hop2']) policy.allowHttp(url(host, ''));
+  for (const host of ['t1', 't2', 'rtc', 'lan', 'link', 'nc', 'ch', 'chx', 'fp', 'fp2', 'fpx', 'up2', 'ref', 'img.ref', 'other', 'cam1', 'cam2', 'cam3', 'decoy', 'hop', 'hop2', 'rot', 'rotb']) policy.allowHttp(url(host, ''));
   const loaded = [];
   const byHost = {};
   for (const host of ['t1', 't2']) {
@@ -469,6 +469,42 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
     camo = { firedWhileOn, firedWhileOff: camouflage.requested - firedBefore - firedWhileOn };
   }
   step('camouflage', camo);
+
+  // Circuits change with time, as Tor's do, without anything reloading: a
+  // tab at rest past its term drops its connections, and its next request
+  // opens a new one (the harness counts them at the stand-in for Tor). A tab
+  // still loading something is left alone until it finishes.
+  let rotation = null;
+  if (circuits) {
+    const { ROTATE_MS } = require('../incognito/circuits');
+    const rot = tabs.create({ url: url('rot', 'idle.html') });
+    await waitFor(() => rot.isLive && !rot.loading && /idle/.test(rot.url), 15_000);
+    let navigations = 0;
+    rot.wc.on('did-start-navigation', () => { navigations += 1; });
+    const ask = (p) => rot.wc.executeJavaScript(`fetch(${JSON.stringify(p)}).then((r) => r.status === 200 ? 1 : r.status, (e) => String(e))`).catch((e) => String(e));
+    await rot.wc.executeJavaScript('document.body.dataset.kept = "yes"; 1');
+    const fetchedBefore = await ask('/headers');
+    const busy = tabs.create({ url: url('rotb', 'idle.html'), activate: false, realise: true });
+    await waitFor(() => busy.isLive && !busy.loading && /idle/.test(busy.url), 15_000);
+    const busySince = circuits.since.get(busy.session);
+    const slow = busy.wc.executeJavaScript(`fetch('/slow?ms=${ROTATE_MS * 3}').then((r) => r.text())`).catch(() => null);
+    const rotSince = circuits.since.get(rot.session);
+    await waitFor(() => circuits.since.get(rot.session) !== rotSince, ROTATE_MS * 4, 100);
+    const busyKept = circuits.since.get(busy.session) === busySince;
+    const fetchedAfter = await ask('/headers');
+    await slow;
+    await waitFor(() => circuits.since.get(busy.session) !== busySince, ROTATE_MS * 3, 100);
+    rotation = {
+      at: [rot.wc.getURL(), rot.title],
+      rotated: circuits.since.get(rot.session) !== rotSince,
+      fetched: [fetchedBefore, fetchedAfter],
+      navigations,
+      kept: await rot.wc.executeJavaScript('document.body.dataset.kept || null').catch(() => null),
+      busyKept,
+      busyRotatedAfter: circuits.since.get(busy.session) !== busySince
+    };
+  }
+  step('rotation', rotation);
 
   // Fonts: one installed here but not on the list must not be measurable.
   // The harness names it; equal widths mean the page fell back.

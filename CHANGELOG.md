@@ -13,6 +13,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **Private windows change Tor circuits over time, without reloading anything.** Tor moves to a new circuit every ten minutes, but the browser kept reusing a site's open connection, so a tab could stay on its first circuit for hours. Now, after ten minutes, a tab that is not loading anything quietly drops its connections and its next request goes over a new circuit, with no reload and the page left exactly as it was. Going to another page of the same site does the same. A tab still downloading or holding a live connection, such as a chat, keeps its circuit until that ends.
 - **Signing in with any provider works in its pop-up.** When you open a sign-in pop-up yourself and use it (Okta, a school or work account, any provider), that provider keeps its cookies on the site you came from until Debrowser restarts, much as in Firefox. A pop-up you never click or type in, such as an ad that opens when you click anywhere on a page, gets nothing. Before, only Google, Apple, Microsoft and Facebook could.
 - **Known fingerprinting scripts and cryptominers are blocked.** The list Firefox uses by default is now part of the blocker, which adds about 200 fingerprinting domains the ad lists missed. They are blocked only on other companies' sites, not their owner's own.
 - **A calmer, more finished look.** The interface uses IBM Plex Sans, has fewer lines and boxes, quieter buttons, a subtler mark on the open tab, and one shared focus ring.
