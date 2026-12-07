@@ -505,7 +505,7 @@ body:is([data-design="calm"], [data-look="calm"]) {
   --text: #ebe9e4; --text-dim: #b6b3ac;
   --radius-sm: 8px; --radius: 10px; --radius-lg: 14px;
   /* Into a shade darker than the page, so the page reads as a card on it. */
-  --strip: color-mix(in srgb, var(--accent) 12%, #121211);
+  --strip: color-mix(in srgb, var(--accent) 8%, #121211);
 }
 @media (prefers-color-scheme: light) {
   body:is([data-design="calm"], [data-look="calm"]):not([data-theme="dark"]) {
@@ -513,7 +513,7 @@ body:is([data-design="calm"], [data-look="calm"]) {
     --bg: #e8e6e2; --bg-raised: #f8f7f4; --bg-input: #ffffff;
     --border: #d3d0c9; --border-soft: #e1ded8;
     --text: #1a1917; --text-dim: #45433f;
-    --strip: color-mix(in srgb, var(--accent) 16%, var(--bg));
+    --strip: color-mix(in srgb, var(--accent) 9%, var(--bg));
   }
 }
 body:is([data-design="calm"], [data-look="calm"])[data-theme="light"] {
@@ -521,7 +521,7 @@ body:is([data-design="calm"], [data-look="calm"])[data-theme="light"] {
   --bg: #e8e6e2; --bg-raised: #f8f7f4; --bg-input: #ffffff;
   --border: #d3d0c9; --border-soft: #e1ded8;
   --text: #1a1917; --text-dim: #45433f;
-  --strip: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  --strip: color-mix(in srgb, var(--accent) 9%, var(--bg));
 }
 body:is([data-design="calm"], [data-look="calm"]):not([data-platform="darwin"]) {
   --font-ui: "IBM Plex Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, Inter, Cantarell, Ubuntu,

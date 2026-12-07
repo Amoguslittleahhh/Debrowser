@@ -896,7 +896,7 @@ body[data-design="calm"] header { border-bottom-color: transparent; }
 body[data-design="calm"] h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 body[data-design="calm"] .rows {
   border-color: transparent;
-  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--text) 14%, transparent), 0 1px 2px rgba(0, 0, 0, 0.05);
+  box-shadow: none;
 }
 body[data-design="calm"] .row + .row { border-top: 0; position: relative; }
 body[data-design="calm"] .row + .row::before {
@@ -907,10 +907,11 @@ body[data-design="calm"] .row + .row::before {
   right: 0;
   border-top: 0.5px solid color-mix(in srgb, var(--text) 13%, transparent);
 }
-body[data-design="calm"] .row-label { font-weight: 500; }
+body[data-design="calm"] .row-label { font-weight: 400; }
 body[data-design="calm"] .rail-item { border-radius: var(--radius); }
-body[data-design="calm"] .rail-item.current { background: var(--accent-fill); color: #fff; box-shadow: none; font-weight: 600; }
-body[data-design="calm"] .rail-item.current svg { color: #fff; }
+/* Where you are: a quiet neutral fill and the name in full strength, as macOS
+   and Chrome mark a sidebar - not a solid accent pill, the loudest thing on the page. */
+body[data-design="calm"] .rail-item.current { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); box-shadow: none; font-weight: 600; }
 body[data-design="calm"] .ghost-btn { border-color: transparent; background: color-mix(in srgb, var(--text) 7%, transparent); border-radius: var(--radius); }
 body[data-design="calm"] .ghost-btn:hover { background: color-mix(in srgb, var(--text) 12%, transparent); border-color: transparent; }
 body[data-design="calm"] .ghost-btn.reveal { background: none; color: var(--accent-text); }
@@ -959,3 +960,76 @@ body:is([data-design="ledger"], [data-design="paper"], [data-design="calm"]) .gh
 }
 body:is([data-design="ledger"], [data-design="paper"], [data-design="calm"]) .ghost-btn.danger:hover { border-color: transparent; }
 body:is([data-design="ledger"], [data-design="paper"], [data-design="calm"]) .ghost-btn:disabled { border-color: transparent; background: color-mix(in srgb, var(--text) 5%, transparent); }
+
+/* ------------------------------------------------------------------ */
+/* Borrowed from human-made design systems (2026-12)                   */
+/* ------------------------------------------------------------------ */
+/*
+ * Each design takes its structure from a published system people designed
+ * and ship, rather than from defaults:
+ *   Calm   - Firefox's Acorn tokens (MPL-2.0): 8/12px corners, pill buttons,
+ *            the chosen category marked by accent text, not a fill.
+ *   Ledger - Radix Themes (MIT): neutral translucent fills for selection,
+ *            regular-weight labels, 6px controls.
+ *   Grid   - IBM Carbon (Apache-2.0), the system Plex was drawn for: the
+ *            side-nav's 3px leading bar on the selected layer, sentence-case
+ *            productive headings, fields with a bottom rule only.
+ *   Paper  - keeps its own editorial rules; Legacy is the pre-1.8 look.
+ * Values only; no code from those projects is copied.
+ */
+body:not([data-design="legacy"]) .row-label { font-weight: 400; }
+
+/* Calm / Acorn */
+body[data-design="calm"] .rows { border-radius: 12px; }
+body[data-design="calm"] .rail-item.current {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+body[data-design="calm"] :is(.ghost-btn, .primary) { border-radius: 9999px; padding-inline: 14px; }
+body[data-design="calm"] :is(select, input[type="text"], input[type="number"], input[type="password"], textarea) { border-radius: 8px; }
+body[data-design="calm"] :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Ledger / Radix Themes */
+body[data-design="ledger"] .rail-item.current {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+  font-weight: 500;
+}
+body[data-design="ledger"] .rows { border-radius: 8px; }
+body[data-design="ledger"] :is(select, input[type="text"], input[type="number"], textarea, .ghost-btn) { border-radius: 6px; }
+body[data-design="ledger"] header #q { border-radius: 6px; }
+
+/* Grid / Carbon */
+body[data-design="grid"] h2 {
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+body[data-design="grid"] h2::before { content: none; }
+body[data-design="grid"] .rail-item.current {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+body[data-design="grid"] :is(select, input[type="text"], input[type="number"], input[type="password"], textarea),
+body[data-design="grid"] header #q {
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 45%, transparent);
+  background-color: color-mix(in srgb, var(--text) 5%, var(--bg-raised));
+}
+body[data-design="grid"] :is(select, input, textarea):focus { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: none; }
+
+/* Each design's own signature, on top of the borrowed structure. */
+/* Calm: the frame's accent tint carries faintly into the cards, and a larger title. */
+body[data-design="calm"] .rows { background: color-mix(in srgb, var(--accent) 3%, var(--bg-raised)); }
+body[data-design="calm"] h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; }
+/* Ledger: the account book's double rule under the header. */
+body[data-design="ledger"] header { border-bottom: 3px double color-mix(in srgb, var(--text) 28%, transparent); }
+body[data-design="ledger"] h1 { font-weight: 600; letter-spacing: -0.01em; }
+/* Paper: notes set in italic, as a printed page sets its asides. */
+body[data-design="paper"] .row-hint { font-style: italic; }
+/* Grid: Carbon's expressive display title, large and light. */
+body[data-design="grid"] h1 { font-size: 32px; font-weight: 300; letter-spacing: 0; }

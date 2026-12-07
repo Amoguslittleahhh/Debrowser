@@ -11,6 +11,8 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **The address bar fills the toolbar.** It now stretches all the way to the buttons on either side, at any window width, instead of stopping at a fixed width in the middle.
+- **Settings, History and the other built-in pages look more like each design.** Calm, Ledger and Grid take their layout from published design systems people made (Firefox's, Radix and IBM's Carbon): a quieter mark on the selected section, plainer labels, and no glow on Calm's tab bar. Each design also has a touch of its own: Calm's boxes carry a hint of the accent, Ledger has a double rule under the header, Paper sets its notes in italics, and Grid has a large, light title.
 - **Signing in with any provider works in its pop-up.** When you open a sign-in pop-up yourself and use it (Okta, a school or work account, any provider), that provider keeps its cookies on the site you came from until Debrowser restarts, much as in Firefox. A pop-up you never click or type in, such as an ad that opens when you click anywhere on a page, gets nothing. Before, only Google, Apple, Microsoft and Facebook could.
 - **Known fingerprinting scripts and cryptominers are blocked.** The list Firefox uses by default is now part of the blocker, which adds about 200 fingerprinting domains the ad lists missed. They are blocked only on other companies' sites, not their owner's own.
 - **A calmer, more finished look.** The interface uses IBM Plex Sans, has fewer lines and boxes, quieter buttons, a subtler mark on the open tab, and one shared focus ring.
