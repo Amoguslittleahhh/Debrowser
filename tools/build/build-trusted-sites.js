@@ -3,7 +3,7 @@
 
 /**
  * Build the redirect guard's list of trusted sites (tier 1 in
- * research/redirect-guard/PLAN.md): `node tools/build-trusted-sites.js`.
+ * research/redirect-guard/PLAN.md): `node tools/build/build-trusted-sites.js`.
  *
  * Two parts:
  *   - the most-used sites worldwide: Tranco's top million (tranco-list.eu,
@@ -30,7 +30,7 @@ const path = require('path');
 const { getDomain } = require('tldts-experimental');
 
 const TOP = 3000;
-const OUT = path.join(__dirname, '..', 'src', 'main', 'protection', 'trusted-sites.json');
+const OUT = path.join(__dirname, '..', '..', 'src', 'main', 'protection', 'trusted-sites.json');
 const UT1 = 'https://dsi.ut-capitole.fr/blacklists/download';
 const EXCLUDE = ['adult', 'mixed_adult', 'lingerie', 'dating', 'warez', 'filehosting', 'gambling', 'arjel', 'publicite',
   'redirector', 'shortener', 'phishing', 'malware', 'cryptojacking', 'hacking', 'ddos', 'stalkerware', 'agressif',
