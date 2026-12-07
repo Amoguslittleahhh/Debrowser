@@ -18,8 +18,9 @@
  *
  * Output: vendor/tor/<platform>-<arch>/ holding tor, its libraries, lyrebird
  * (the pluggable transports) and pt_config.json (the built-in bridge lines).
- * Not shipped: conjure-client (not used) and the GeoIP databases (a client
- * does not need them) - 38 MB saved per installer.
+ * Not shipped: conjure-client (not used) and the GeoIP databases as Tor has
+ * them - 38 MB saved per installer. The IPv4 one is packed into geoip4.bin
+ * (about 2.4 MB) for the circuit panel's countries; see incognito/geoip.js.
  *
  * The version is pinned, not "latest": a build must be reproducible, and a
  * scheduled workflow (tor-watch.yml) says loudly when the pin falls behind.
@@ -143,6 +144,9 @@ async function main() {
   fs.rmSync(out, { recursive: true, force: true });
   copyTree(path.join(unpacked, 'tor'), out, (n) => /^conjure-client|^README/i.test(n));
   fs.writeFileSync(path.join(out, 'VERSION'), `${PIN.version}\n`);
+  const geoip = path.join(unpacked, 'data', 'geoip');
+  if (!fs.existsSync(geoip)) fail('the bundle has no data/geoip');
+  fs.writeFileSync(path.join(out, 'geoip4.bin'), require('../src/main/incognito/geoip').pack(fs.readFileSync(geoip, 'utf8')));
 
   fs.rmSync(work, { recursive: true, force: true });
   const size = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((n, e) =>

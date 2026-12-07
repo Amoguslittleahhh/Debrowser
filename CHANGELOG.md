@@ -9,6 +9,7 @@
 
 ### Improved
 
+- **Private windows change Tor circuits over time, without reloading anything.** Tor moves to a new circuit every ten minutes, but the browser kept reusing a site's open connection, so a tab could stay on its first circuit for hours. Now, after ten minutes, a tab that is not loading anything quietly drops its connections and its next request goes over a new circuit, with no reload and the page left exactly as it was. Going to another page of the same site does the same. A tab still downloading or holding a live connection, such as a chat, keeps its circuit until that ends.
 - **Tabs down the side move smoothly in Calm.** With tabs down the side, Calm's tabs now fold in and out and slide into place, and the tucked-away tab panel slides in, instead of popping. Tabs across the top stay still, and Reduce motion still turns it all off.
 
 ### Fixed
@@ -19,6 +20,12 @@
 - **Debrowser in a terminal no longer writes page text over cookie banners.** Words under a banner or a bar laid over the page were drawn on top of it. Text hidden under something solid is now left out, as it is in a window.
 - **No white flash when opening a tab.** A new tab showed a plain white page for a moment before taking on your theme, which flashed beside a dark tab bar. It now opens in your theme from the first frame.
 - **No coloured outline round pages.** With Calm, tabs across the top and a see-through tab bar, the window's Mica or Acrylic showed as a thin outline round every page. The page now sits flush under the toolbar, so the glass stays on the tab and address bars.
+- **Decoy page loads always leave on a circuit of their own.** With decoy loads on in private windows, a decoy could now and then go out on the circuit the previous decoy used, because it started before the switch to its new circuit had finished. It now waits for the switch.
+
+### Security
+
+- **"New circuit for this tab" always gives a new circuit.** In a private window, a new circuit, and the move to a fresh circuit when a tab goes to another site, could land on a circuit Tor was still keeping from a site visited minutes earlier, so one exit relay could see both sites. That old circuit is now closed first, and the tab waits until it is really on the new one before loading.
+
 
 ## 2.7.0
 

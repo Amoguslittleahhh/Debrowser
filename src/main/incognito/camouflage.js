@@ -102,6 +102,9 @@ class Camouflage {
     let slot = this.circuits.nextSlot();
     if (slot === pageSlot) slot = this.circuits.nextSlot();
     mode.configureSession(this.ses, this.ctx, slot);
+    // The proxy switch is asynchronous: unawaited, the decoy could leave on
+    // the previous decoy's circuit (seen in 2 of 60 leak-test runs).
+    await mode.setSlot(this.ses, this.ctx, slot);
     try { this.ses.closeAllConnections(); } catch { /* older Electron */ }
     await this.ses.clearStorageData().catch(() => {});
 

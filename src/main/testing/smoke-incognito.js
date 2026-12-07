@@ -42,7 +42,7 @@ async function waitFor(predicate, timeoutMs = 10_000, pollMs = 100) {
 const within = (promise, ms, fallback) =>
   Promise.race([promise.catch(() => fallback), sleep(ms).then(() => fallback)]);
 
-async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage, runCommand, ctx, log, setTripHook }) {
+async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage, runCommand, ctx, log, prefs, setTripHook }) {
   const fixturePort = Number(argValue('leak-fixture-port'));
   const canary = argValue('leak-canary');            // ip:port the harness listens on
   const stun = argValue('leak-stun');                // ip:port for WebRTC's STUN
@@ -65,6 +65,23 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
     step('warm', { before, after: { held: shell.held, visible: shell.window.isVisible() } });
   }
 
+  // What the private window's settings came to here, before anything below
+  // changes them: the harness compares it with what it wrote
+  // (--prefs, the settings matrix).
+  if (prefs) {
+    const probe = tabs.create({ url: `http://settings.test:${fixturePort}/idle.html`, activate: false, realise: true });
+    await waitFor(() => probe.isLive && !probe.loading && /idle/.test(probe.url), 15_000);
+    step('settings', {
+      values: Object.fromEntries(Object.keys(prefs.values).filter((k) => k.startsWith('incognito')).map((k) => [k, prefs.get(k)])),
+      jsFlags: app.commandLine.getSwitchValue('js-flags'),
+      // --jitless takes WebAssembly away; the other levels keep it.
+      wasm: probe.isLive ? await probe.wc.executeJavaScript('typeof WebAssembly').catch(() => null) : null,
+      camouflage: camouflage ? camouflage.enabled : null,
+      search: prefs.searchTemplate()
+    });
+    tabs.close(probe.id);
+  }
+
   step('tripwire', await tripwire.capability());
   step('killSwitch', ctx.killSwitch);
 
@@ -75,7 +92,7 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
   // way the user does - through the policy's own switch, not a test backdoor.
   // `up.test` is left out on purpose: it is the one that must be upgraded.
   const policy = require('../incognito/policy');
-  for (const host of ['t1', 't2', 'rtc', 'lan', 'link', 'nc', 'ch', 'chx', 'fp', 'fp2', 'fpx', 'up2', 'ref', 'img.ref', 'other', 'cam1', 'cam2', 'cam3', 'decoy', 'hop', 'hop2']) policy.allowHttp(url(host, ''));
+  for (const host of ['t1', 't2', 'rtc', 'lan', 'link', 'nc', 'ch', 'chx', 'fp', 'fp2', 'fpx', 'up2', 'ref', 'img.ref', 'other', 'cam1', 'cam2', 'cam3', 'decoy', 'hop', 'hop2', 'rot', 'rotb']) policy.allowHttp(url(host, ''));
   const loaded = [];
   const byHost = {};
   for (const host of ['t1', 't2']) {
@@ -91,7 +108,7 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
   // these arrived is read from the stand-in for Tor, by the harness.
   const linked = tabs.create({ url: url('link', 'idle.html'), opener: byHost.t1, activate: false, realise: true });
   await waitFor(() => linked.isLive && !linked.loading && /idle/.test(linked.url), 15_000);
-  if (circuits) circuits.newCircuit(byHost.t1.session);
+  if (circuits) await circuits.newCircuit(byHost.t1.session);
   await byHost.t1.wc.loadURL(url('nc', 'idle.html')).catch(() => {});
   // Per site: t2, alone in its partition, goes to another site and so to
   // another circuit; the linked page, which shares t1's partition with t1
@@ -452,6 +469,42 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
     camo = { firedWhileOn, firedWhileOff: camouflage.requested - firedBefore - firedWhileOn };
   }
   step('camouflage', camo);
+
+  // Circuits change with time, as Tor's do, without anything reloading: a
+  // tab at rest past its term drops its connections, and its next request
+  // opens a new one (the harness counts them at the stand-in for Tor). A tab
+  // still loading something is left alone until it finishes.
+  let rotation = null;
+  if (circuits) {
+    const { ROTATE_MS } = require('../incognito/circuits');
+    const rot = tabs.create({ url: url('rot', 'idle.html') });
+    await waitFor(() => rot.isLive && !rot.loading && /idle/.test(rot.url), 15_000);
+    let navigations = 0;
+    rot.wc.on('did-start-navigation', () => { navigations += 1; });
+    const ask = (p) => rot.wc.executeJavaScript(`fetch(${JSON.stringify(p)}).then((r) => r.status === 200 ? 1 : r.status, (e) => String(e))`).catch((e) => String(e));
+    await rot.wc.executeJavaScript('document.body.dataset.kept = "yes"; 1');
+    const fetchedBefore = await ask('/headers');
+    const busy = tabs.create({ url: url('rotb', 'idle.html'), activate: false, realise: true });
+    await waitFor(() => busy.isLive && !busy.loading && /idle/.test(busy.url), 15_000);
+    const busySince = circuits.since.get(busy.session);
+    const slow = busy.wc.executeJavaScript(`fetch('/slow?ms=${ROTATE_MS * 3}').then((r) => r.text())`).catch(() => null);
+    const rotSince = circuits.since.get(rot.session);
+    await waitFor(() => circuits.since.get(rot.session) !== rotSince, ROTATE_MS * 4, 100);
+    const busyKept = circuits.since.get(busy.session) === busySince;
+    const fetchedAfter = await ask('/headers');
+    await slow;
+    await waitFor(() => circuits.since.get(busy.session) !== busySince, ROTATE_MS * 3, 100);
+    rotation = {
+      at: [rot.wc.getURL(), rot.title],
+      rotated: circuits.since.get(rot.session) !== rotSince,
+      fetched: [fetchedBefore, fetchedAfter],
+      navigations,
+      kept: await rot.wc.executeJavaScript('document.body.dataset.kept || null').catch(() => null),
+      busyKept,
+      busyRotatedAfter: circuits.since.get(busy.session) !== busySince
+    };
+  }
+  step('rotation', rotation);
 
   // Fonts: one installed here but not on the list must not be measurable.
   // The harness names it; equal widths mean the page fell back.
