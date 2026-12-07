@@ -47,6 +47,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Extensions survive a crash while their settings are saved.** Changing an extension's site access, or updating Debrowser, rewrote its files in place, so a crash or power cut at that moment could leave the extension unable to load or lose which sites it was first allowed on. The new file now replaces the old one whole.
 - **A damaged Zen or Firefox session file is turned away at once.** Bringing over open tabs from a session file with a broken size field could make Debrowser try to set aside gigabytes of memory before noticing.
 - **Private windows read Tor's full list of circuits in long sessions.** Once Tor had built a hundred or so circuits, Debrowser stopped reading its circuit list part way, so it could miss which bridge had connected.
+- **Debrowser in a terminal no longer leaves an empty file after a cancelled download.** A download that was cancelled or failed left a 0-byte file under its name in your Downloads folder.
 
 ### Security
 

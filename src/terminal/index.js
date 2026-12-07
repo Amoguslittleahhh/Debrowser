@@ -400,6 +400,8 @@ class TerminalBrowser {
       this.drawBars();
       item.once('done', (e, state) => {
         this.notice = state === 'completed' ? `Saved to ${file.replace(os.homedir(), '~')}` : `Download ${state}`;
+        // A cancelled or failed download leaves no empty file behind under the name freeName claimed.
+        if (state !== 'completed') { try { const fs = require('fs'); if (fs.statSync(file).size === 0) fs.unlinkSync(file); } catch { /* already gone */ } }
         this.drawBars();
       });
     });
