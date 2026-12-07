@@ -842,3 +842,16 @@ module.exports = async function autofill(t) {
       credentials.key === before.key && tmpDirs.every((dir) => !fs.existsSync(dir)),
     `tabs ${tabsBefore} -> ${tabs.all().length}, files left ${leftOnDisk.join(',') || 'none'}, passcode ${vault.configured()}`);
 };
+
+// One check here has a checkout send itself to another site while its tab is
+// hidden, to prove Fill does not follow it there. The redirect guard now stops
+// that move outright, so the check runs with the guard off to keep testing
+// Fill's own defence.
+{
+  const run = module.exports;
+  module.exports = async (t) => {
+    const was = t.prefs.get('redirectGuard');
+    t.prefs.set('redirectGuard', false);
+    try { await run(t); } finally { t.prefs.set('redirectGuard', was); }
+  };
+}

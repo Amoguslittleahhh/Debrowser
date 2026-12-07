@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>guard</title>
+<!--
+  Redirect guard attack lab (smoke.js). ?mode= picks one trick; ?to= is where
+  it sends the tab, ?ad= a second address. Each mode is what pop-under and
+  redirect scripts do, cut down to the move itself.
+-->
+<style>
+  body { margin: 0; font: 16px sans-serif; height: 100vh; }
+  #go { position: absolute; left: 20px; top: 20px; width: 300px; height: 60px; display: block; background: #cde; }
+  #btn { position: absolute; left: 20px; top: 120px; width: 300px; height: 60px; }
+  #layer { position: fixed; inset: 0; z-index: 9; }
+</style>
+<a id="go" href="#">a link</a>
+<button id="btn">a button</button>
+<p style="position:absolute;left:20px;top:300px">Plain text, not a link.</p>
+<script>
+  const q = new URLSearchParams(location.search);
+  const mode = q.get('mode');
+  const to = q.get('to');
+  const ad = q.get('ad');
+  const link = document.getElementById('go');
+  link.href = to || '#';
+  switch (mode) {
+    case 'timer': setTimeout(() => { location.href = to; }, 300); break;
+    case 'meta': document.head.insertAdjacentHTML('beforeend', `<meta http-equiv="refresh" content="0;url=${to}">`); break;
+    case 'anyclick': document.addEventListener('click', (e) => { if (e.target === document.body || e.target.tagName === 'P') location.href = to; }); break;
+    case 'popup-onload': window.open(to); break;
+    case 'popup-anyclick': document.addEventListener('click', (e) => { if (!e.target.closest('a,button')) window.open(to); }); break;
+    case 'two-popups': document.getElementById('btn').addEventListener('click', () => { window.open(to); window.open(ad); }); break;
+    case 'tabunder':
+      link.target = '_blank';
+      link.addEventListener('click', () => setTimeout(() => { location.href = ad; }, 200));
+      break;
+    case 'swap': link.href = to; link.addEventListener('mousedown', () => { link.href = ad; }); break;
+    case 'overlay': {
+      const layer = document.createElement('div');
+      layer.id = 'layer';
+      layer.addEventListener('click', () => { layer.remove(); location.href = to; });
+      document.body.append(layer);
+      break;
+    }
+    case 'button': document.getElementById('btn').addEventListener('click', () => { location.href = to; }); break;
+    case 'button-popup': document.getElementById('btn').addEventListener('click', () => { window.open(to); }); break;
+    case 'frame': {
+      const f = document.createElement('iframe');
+      f.src = `${q.get('frame')}?mode=top&to=${encodeURIComponent(to)}`;
+      document.body.append(f);
+      break;
+    }
+    case 'top': setTimeout(() => { try { top.location.href = to; } catch { /* blocked */ } }, 200); break;
+    case 'form-back': {
+      // A sign-in page handing the user back by an auto-submitted form.
+      const f = document.createElement('form');
+      f.method = 'GET';
+      f.action = to;
+      document.body.append(f);
+      setTimeout(() => f.submit(), 200);
+      break;
+    }
+  }
+</script>

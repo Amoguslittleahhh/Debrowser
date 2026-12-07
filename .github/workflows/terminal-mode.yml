@@ -39,6 +39,10 @@ jobs:
       - run: npm ci
       - name: Ensure the Electron binary is present
         run: node -e "require('electron')" || npm rebuild electron || node node_modules/electron/install.js
+      # The Rust module, so the packaged terminal has the redirect guard.
+      # Default shell: on Windows, Git Bash's `link` shadows MSVC's.
+      - name: Build the Rust module
+        run: node tools/build-adblock.js
       - name: Package (unpacked only)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false

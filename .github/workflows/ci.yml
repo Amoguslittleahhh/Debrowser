@@ -50,6 +50,11 @@ jobs:
       - name: Build the trim helper
         run: npm run build:memtrim
 
+      # The Rust module (native/adblock): the redirect guard's rules, and the
+      # Labs ad-blocking engine. Without it the guard's checks fail.
+      - name: Build the Rust module
+        run: node tools/build-adblock.js
+
       - name: Smoke test
         timeout-minutes: 15
         run: npm run smoke:headless

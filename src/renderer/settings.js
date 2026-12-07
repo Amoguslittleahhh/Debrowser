@@ -301,6 +301,12 @@ const SECTIONS = {
       type: 'checkbox'
     },
     {
+      key: 'redirectGuard',
+      label: 'Stop sites sending you elsewhere on their own',
+      hint: 'Blocks pop-ups you didn’t ask for, and stops a page jumping to another site when you didn’t click a link to it.',
+      type: 'checkbox'
+    },
+    {
       key: 'followRedirects',
       label: 'Follow redirects to other sites',
       hint: 'Turn off to be asked before a site sends you to a different site.',
