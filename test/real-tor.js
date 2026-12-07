@@ -117,7 +117,7 @@ function getViaSocks(port, host, urlPath) {
 }
 
 /** The circuit panel's lookup, against the circuit that request really took. */
-async function checkCircuit(tor, exitIp) {
+async function checkCircuit(tor) {
   const t = new Tor({ ctx: { sessionDir: tor.dir } });
   t.dir = tor.dir;
   t.extraConfig = () => tor.extra;
@@ -125,13 +125,21 @@ async function checkCircuit(tor, exitIp) {
   const say = (hops) => hops.map((h) => `${h.role} ${h.transport || h.ip || '?'} ${h.country || '?'}`).join(' -> ');
   try {
     await new Promise((r) => setTimeout(r, 500));
-    await getViaSocks(tor.port, 'check.torproject.org', '/api/ip');
+    const body = await getViaSocks(tor.port, 'check.torproject.org', '/api/ip');
+    const seenIp = JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1)).IP;
     const first = await t.circuitFor(2, 'check.torproject.org');
     if (!first) return { ok: false, detail: 'no circuit found for slot 2' };
     const exit = first.hops[first.hops.length - 1];
     const problems = [];
     if (first.hops.length < 3) problems.push(`${first.hops.length} hops`);
-    if (exit.ip !== exitIp) problems.push(`exit ${exit.ip}, but the site saw ${exitIp}`);
+    // An exit often leaves from another address than the one it is reached
+    // on (the panel shows that one, as Tor Browser does). Tor's exit list,
+    // fetched over the same circuit, says which addresses each exit leaves from.
+    if (exit.ip !== seenIp) {
+      const list = await getViaSocks(tor.port, 'check.torproject.org', '/exit-addresses').catch(() => '');
+      const entry = list.split(/\n(?=ExitNode )/).find((e) => e.startsWith(`ExitNode ${exit.fingerprint}`)) || '';
+      if (!entry.includes(`ExitAddress ${seenIp} `)) problems.push(`exit ${exit.ip}, but the site saw ${seenIp}, not in its exit list entry`);
+    }
     if (first.hops.some((h) => h.role !== 'bridge' && !h.country)) problems.push('a relay with no country');
     if (tor.extra.some((l) => l.startsWith('Bridge ')) !== (first.hops[0].role === 'bridge')) problems.push('bridge hop wrong');
     // A fresh circuit for the slot: the next request must not reuse it.
@@ -169,7 +177,7 @@ async function check(label, extra) {
         }
       }
       if (!result.isTor && lastError) throw lastError;
-      if (result.isTor) result.circuit = await checkCircuit(tor, result.exitIp);
+      if (result.isTor) result.circuit = await checkCircuit(tor);
     } else {
       console.log(tor.log.slice(-15).map((l) => `    ${l}`).join('\n'));
     }
