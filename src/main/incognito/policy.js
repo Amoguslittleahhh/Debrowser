@@ -213,9 +213,51 @@ function headersFor({ url, requestHeaders }) {
  */
 let beforeTopLevel = null;
 
+/**
+ * Per session: requests still in flight, and WebSockets still open. A
+ * circuit is only rotated under a session at rest (circuits.js rotateIdle),
+ * so nothing it is loading or holding open is cut.
+ */
+const traffic = new WeakMap();
+const trafficOf = (ses) => {
+  let t = traffic.get(ses);
+  if (!t) traffic.set(ses, t = { ids: new Set(), sockets: new Map() });
+  return t;
+};
+const watchedPages = new WeakSet();
+/**
+ * Electron reports a WebSocket complete at its handshake and says nothing
+ * when it closes (measured), so a page's sockets count as open until the
+ * page itself goes: a navigation to another document, or the tab closing.
+ */
+function holdSocket(t, details) {
+  t.sockets.set(details.id, details.webContentsId);
+  const wc = details.webContentsId ? require('electron').webContents.fromId(details.webContentsId) : null;
+  if (!wc || watchedPages.has(wc)) return;
+  watchedPages.add(wc);
+  const drop = () => { for (const [id, owner] of t.sockets) if (owner === details.webContentsId) t.sockets.delete(id); };
+  wc.on('did-start-navigation', (event, _url, inPlace, isMain) => {
+    const main = event && 'isMainFrame' in event ? event.isMainFrame : isMain;
+    const same = event && 'isSameDocument' in event ? event.isSameDocument : inPlace;
+    if (main && !same) drop();
+  });
+  wc.once('destroyed', drop);
+}
+
 function install(ses) {
+  const t = trafficOf(ses);
+  const done = (details) => { t.ids.delete(details.id); };
+  ses.webRequest.onCompleted((details) => { if (details.resourceType !== 'webSocket') done(details); });
+  // A socket that never opened is not held open.
+  ses.webRequest.onErrorOccurred((details) => { done(details); t.sockets.delete(details.id); });
   ses.webRequest.onBeforeRequest((details, callback) => {
     const verdict = judge(details);
+    if (!verdict.cancel && !verdict.redirectURL) {
+      // A WebSocket's request completes at the handshake; the socket stays
+      // open until its page goes, so it counts until its error (close) event.
+      if (details.resourceType === 'webSocket') holdSocket(t, details);
+      else t.ids.add(details.id);
+    }
     if (!beforeTopLevel || details.resourceType !== 'mainFrame' || verdict.cancel || verdict.redirectURL) {
       callback(verdict);
       return;
@@ -239,6 +281,8 @@ module.exports = {
   siteOf, headersFor,
   onTopLevel: (fn) => { beforeTopLevel = fn; },
   onionFor: (wcId) => offered.get(wcId) || null,
+  /** Whether nothing is loading or held open under this session. */
+  atRest: (ses) => { const t = traffic.get(ses); return !t || (t.ids.size === 0 && t.sockets.size === 0); },
   statusFor: (wcId) => statuses.get(wcId) ?? null,
   /** A tab's renderer is gone; what was recorded for it goes too. */
   forget: (wcId) => { offered.delete(wcId); statuses.delete(wcId); }
