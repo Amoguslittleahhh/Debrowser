@@ -37,9 +37,11 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **"Open in usual browser" opens your other browser.** When Debrowser was your default browser, the button on Google's sign-in notice handed the page straight back to Debrowser. It now opens Edge on Windows or Safari on macOS, as the button for protected video does.
 - **Installed web apps and extensions' blocking rules survive a crash while saving.** A crash or power cut at the wrong moment could leave the list of installed web apps, or an extension's own blocking rules, empty.
 - **Tab and address text you can read on every strip colour.** With "Match the accent colour", tabs in the background were barely visible on most accents; with Paper, tabs down the side and a dark strip in the light theme, the open tab's title was dark on dark; and with the tabs tucked away, a dark strip in the light theme hid the address in the bar across the top. Each now uses ink that reads on the strip.
+- **Decoy page loads always leave on a circuit of their own.** With decoy loads on in private windows, a decoy could now and then go out on the circuit the previous decoy used, because it started before the switch to its new circuit had finished. It now waits for the switch.
 
 ### Security
 
+- **"New circuit for this tab" always gives a new circuit.** In a private window, a new circuit, and the move to a fresh circuit when a tab goes to another site, could land on a circuit Tor was still keeping from a site visited minutes earlier, so one exit relay could see both sites. That old circuit is now closed first, and the tab waits until it is really on the new one before loading.
 - **"Go back" is the main button on the plain-HTTP warning.** The safe choice is now the filled button and continuing is the quieter one, as on the dangerous-site page.
 - **A sleeping tab's restored text can no longer run script.** When a tab wakes, text you had typed into a rich editor on it is put back with scripts and event handlers removed, keeping its formatting, links and pictures, instead of being inserted as raw markup.
 - **The address bar no longer shows a user name as if it were the site.** An address such as https://yourbank.example@other.example/ now reads other.example until you click into it, as in Chrome, so it cannot pose as your bank.

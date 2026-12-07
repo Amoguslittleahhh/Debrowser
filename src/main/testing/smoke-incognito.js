@@ -42,7 +42,7 @@ async function waitFor(predicate, timeoutMs = 10_000, pollMs = 100) {
 const within = (promise, ms, fallback) =>
   Promise.race([promise.catch(() => fallback), sleep(ms).then(() => fallback)]);
 
-async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage, runCommand, ctx, log, setTripHook }) {
+async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage, runCommand, ctx, log, prefs, setTripHook }) {
   const fixturePort = Number(argValue('leak-fixture-port'));
   const canary = argValue('leak-canary');            // ip:port the harness listens on
   const stun = argValue('leak-stun');                // ip:port for WebRTC's STUN
@@ -63,6 +63,23 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
     app.emit('second-instance');
     await sleep(500);
     step('warm', { before, after: { held: shell.held, visible: shell.window.isVisible() } });
+  }
+
+  // What the private window's settings came to here, before anything below
+  // changes them: the harness compares it with what it wrote
+  // (--prefs, the settings matrix).
+  if (prefs) {
+    const probe = tabs.create({ url: `http://settings.test:${fixturePort}/idle.html`, activate: false, realise: true });
+    await waitFor(() => probe.isLive && !probe.loading && /idle/.test(probe.url), 15_000);
+    step('settings', {
+      values: Object.fromEntries(Object.keys(prefs.values).filter((k) => k.startsWith('incognito')).map((k) => [k, prefs.get(k)])),
+      jsFlags: app.commandLine.getSwitchValue('js-flags'),
+      // --jitless takes WebAssembly away; the other levels keep it.
+      wasm: probe.isLive ? await probe.wc.executeJavaScript('typeof WebAssembly').catch(() => null) : null,
+      camouflage: camouflage ? camouflage.enabled : null,
+      search: prefs.searchTemplate()
+    });
+    tabs.close(probe.id);
   }
 
   step('tripwire', await tripwire.capability());
@@ -91,7 +108,7 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
   // these arrived is read from the stand-in for Tor, by the harness.
   const linked = tabs.create({ url: url('link', 'idle.html'), opener: byHost.t1, activate: false, realise: true });
   await waitFor(() => linked.isLive && !linked.loading && /idle/.test(linked.url), 15_000);
-  if (circuits) circuits.newCircuit(byHost.t1.session);
+  if (circuits) await circuits.newCircuit(byHost.t1.session);
   await byHost.t1.wc.loadURL(url('nc', 'idle.html')).catch(() => {});
   // Per site: t2, alone in its partition, goes to another site and so to
   // another circuit; the linked page, which shares t1's partition with t1

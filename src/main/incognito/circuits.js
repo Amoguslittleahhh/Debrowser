@@ -50,6 +50,12 @@ class Circuits {
     this.watched = new WeakSet();
     /** Per partition: the site its circuit has carried. */
     this.siteOn = new WeakMap();
+    /**
+     * Set by the owner to Tor's closeSlot: a slot handed out again may still
+     * have a circuit from its last site, which Tor keeps using for up to ten
+     * minutes. Closing it makes "a fresh circuit" mean a fresh one.
+     */
+    this.onFreshSlot = null;
     policy.onTopLevel((ses, details) => this.forSite(ses, details.url));
   }
 
@@ -72,11 +78,16 @@ class Circuits {
     if (!site) return false;
     const before = this.siteOn.get(ses);
     this.siteOn.set(ses, site);
-    if (!before || before === site) return false;
+    // A new tab's first site: its slot was handed out moments ago, and may
+    // still hold the circuit of whatever site was on it last.
+    if (!before) { await this.freshen(mode.slotOf(ses)); return false; }
+    if (before === site) return false;
     const open = webContents.getAllWebContents()
       .filter((wc) => !wc.isDestroyed() && wc.session === ses && wc.getType() !== 'remote');
     if (open.length > 1) return false;
-    await mode.setSlot(ses, this.ctx, this.nextSlot());
+    const slot = this.nextSlot();
+    await this.freshen(slot);
+    await mode.setSlot(ses, this.ctx, slot);
     try { ses.closeAllConnections(); } catch { /* older Electron */ }
     return true;
   }
@@ -105,7 +116,15 @@ class Circuits {
       if (bestAt !== Infinity) break;
     }
     this.handedOut.set(best, ++this.clock);
+    this.free = held.has(best) ? null : best;
     return best;
+  }
+
+  /** Close a just-handed-out slot's old circuits, if no open page is on it. */
+  async freshen(slot) {
+    if (this.free !== slot || !this.onFreshSlot) return;
+    this.free = null;
+    try { await this.onFreshSlot(slot); } catch { /* Tor not up: nothing to close */ }
   }
 
   /** A fresh partition on a fresh circuit, for a tab nothing opened. */
@@ -117,9 +136,13 @@ class Circuits {
    * Move a tab's partition to another circuit. Open connections are closed,
    * or keep-alive would carry the next request over the old one.
    */
-  newCircuit(ses) {
+  async newCircuit(ses) {
     const slot = this.nextSlot();
+    await this.freshen(slot);
     mode.configureSession(ses, this.ctx, slot);
+    // Resolves once new connections use the new port; the caller reloads
+    // after this, and unawaited the reload could still go out on the old one.
+    await mode.setSlot(ses, this.ctx, slot);
     try { ses.closeAllConnections(); } catch { /* older Electron */ }
     return slot;
   }
@@ -162,8 +185,8 @@ class Circuits {
     }
     this.tries.set(tab.id, { url, n: n + 1 });
     this.gaveUp.delete(tab.id);
-    this.newCircuit(tab.session);
-    wc.reload();
+    await this.newCircuit(tab.session);
+    if (!wc.isDestroyed()) wc.reload();
     return 'rotated';
   }
 

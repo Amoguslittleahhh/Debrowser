@@ -16,6 +16,11 @@
  *   --bridge-line  one bridge of your own, as Settings takes it (the CI job
  *                  passes the line tools/bridge-kit/setup-bridge.sh printed)
  *
+ * Each run also checks the circuit panel's lookup (Tor.circuitFor): the
+ * relays it names for slot 2's request, the exit's address against the one
+ * check.torproject.org saw, a country for each relay, and that closeSlot
+ * gives the next request a different circuit.
+ *
  * Needs a network that can reach Tor, so it runs in CI and on real machines,
  * not in the container this project is built in. Exits 1 if any mode failed.
  */
@@ -26,7 +31,7 @@ const path = require('path');
 const net = require('net');
 const tls = require('tls');
 const { spawn } = require('child_process');
-const { baseConfig, bundleDir } = require('../src/main/incognito/tor');
+const { Tor, baseConfig, bundleDir } = require('../src/main/incognito/tor');
 const bridges = require('../src/main/incognito/bridges');
 
 const BOOTSTRAP_MS = Number(process.env.REAL_TOR_TIMEOUT_MS) || 300_000;
@@ -45,10 +50,14 @@ function freePort() {
 async function startTor(label, extra) {
   const bundle = bundleDir();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'real-tor-'));
-  const port = await freePort();
+  // Three ports, as slots 0-2 of the browser's pool; requests go to slot 2,
+  // the first a tab gets.
+  const ports = [await freePort(), await freePort(), await freePort()];
+  const port = ports[2];
   const torrc = path.join(dir, 'torrc');
   fs.writeFileSync(torrc, baseConfig({
-    dir, socks: [`127.0.0.1:${port}`], control: 'auto', owner: process.pid, extra
+    dir, socks: ports.map((p) => `127.0.0.1:${p}`), control: 'auto', controlFile: path.join(dir, 'control-port'),
+    owner: process.pid, extra
   }).join('\n'));
   const child = spawn(path.join(bundle, exe), ['-f', torrc], {
     cwd: bundle,
@@ -71,7 +80,7 @@ async function startTor(label, extra) {
     child.stderr.on('data', onData);
     child.on('exit', () => { clearTimeout(timer); resolve(false); });
   });
-  return { child, port, dir, ready, seconds: Math.round((Date.now() - started) / 1000), log };
+  return { child, port, dir, extra, ready, seconds: Math.round((Date.now() - started) / 1000), log };
 }
 
 /** GET https://host/path through a SOCKS5 proxy on 127.0.0.1:port. */
@@ -107,6 +116,39 @@ function getViaSocks(port, host, urlPath) {
   });
 }
 
+/** The circuit panel's lookup, against the circuit that request really took. */
+async function checkCircuit(tor, exitIp) {
+  const t = new Tor({ ctx: { sessionDir: tor.dir } });
+  t.dir = tor.dir;
+  t.extraConfig = () => tor.extra;
+  t.set({ state: 'ready' });                       // starts the stream watcher
+  const say = (hops) => hops.map((h) => `${h.role} ${h.transport || h.ip || '?'} ${h.country || '?'}`).join(' -> ');
+  try {
+    await new Promise((r) => setTimeout(r, 500));
+    await getViaSocks(tor.port, 'check.torproject.org', '/api/ip');
+    const first = await t.circuitFor(2, 'check.torproject.org');
+    if (!first) return { ok: false, detail: 'no circuit found for slot 2' };
+    const exit = first.hops[first.hops.length - 1];
+    const problems = [];
+    if (first.hops.length < 3) problems.push(`${first.hops.length} hops`);
+    if (exit.ip !== exitIp) problems.push(`exit ${exit.ip}, but the site saw ${exitIp}`);
+    if (first.hops.some((h) => h.role !== 'bridge' && !h.country)) problems.push('a relay with no country');
+    if (tor.extra.some((l) => l.startsWith('Bridge ')) !== (first.hops[0].role === 'bridge')) problems.push('bridge hop wrong');
+    // A fresh circuit for the slot: the next request must not reuse it.
+    await t.closeSlot(2);
+    await getViaSocks(tor.port, 'check.torproject.org', '/api/ip');
+    const second = await t.circuitFor(2, 'check.torproject.org');
+    if (!second) problems.push('no circuit after closeSlot');
+    else if (say(second.hops) === say(first.hops)) problems.push('closeSlot left the same circuit');
+    return { ok: !problems.length, detail: `${say(first.hops)}; then ${second ? say(second.hops) : 'none'}${problems.length ? ` - ${problems.join(', ')}` : ''}` };
+  } catch (err) {
+    return { ok: false, detail: err.message };
+  } finally {
+    t.stopping = true;
+    if (t.watcher) t.watcher.destroy();
+  }
+}
+
 async function check(label, extra) {
   console.log(`\n${label}`);
   const tor = await startTor(label, extra);
@@ -120,13 +162,14 @@ async function check(label, extra) {
         try {
           const body = await getViaSocks(tor.port, 'check.torproject.org', '/api/ip');
           const json = JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1));
-          result = { ...result, isTor: json.IsTor === true };
+          result = { ...result, isTor: json.IsTor === true, exitIp: json.IP };
         } catch (err) {
           lastError = err;
           await new Promise((r) => setTimeout(r, 3000));
         }
       }
       if (!result.isTor && lastError) throw lastError;
+      if (result.isTor) result.circuit = await checkCircuit(tor, result.exitIp);
     } else {
       console.log(tor.log.slice(-15).map((l) => `    ${l}`).join('\n'));
     }
@@ -138,6 +181,10 @@ async function check(label, extra) {
     // will not delete a file that is open: retried, and never fatal - a temp
     // directory left behind is not a failed test.
     try { fs.rmSync(tor.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { /* left */ }
+  }
+  if (result.circuit) {
+    console.log(`  ${result.circuit.ok ? 'PASS' : 'FAIL'}  circuit panel: ${result.circuit.detail}`);
+    if (!result.circuit.ok) result.isTor = false;
   }
   console.log(`  ${result.isTor ? 'PASS' : 'FAIL'}  ${label}: bootstrapped ${result.bootstrapped} in ${result.seconds}s, ` +
     `IsTor ${result.isTor}${result.error ? ` (${result.error})` : ''}`);

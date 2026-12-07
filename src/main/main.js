@@ -1595,6 +1595,7 @@ function main() {
     readingList = INCOGNITO ? null : new ReadingList(OFFLINE_MODE ? null : path.join(app.getPath('userData'), 'reading-list.json'));
     // Incognito: a Tor circuit and a partition per tab. See incognito/circuits.js.
     circuits = INCOGNITO ? new Circuits(incognitoCtx) : null;
+    if (circuits) circuits.onFreshSlot = (slot) => (tor && tor.closeSlot ? tor.closeSlot(slot) : null);
     // Incognito, opt-in: a decoy page load beside every real one. See
     // incognito/camouflage.js for what it buys and what it costs.
     camouflage = INCOGNITO ? new Camouflage({
@@ -2710,7 +2711,7 @@ function main() {
 
     if (SMOKE_TEST && INCOGNITO) {
       require('./testing/smoke-incognito').run({
-        app, tabs, shell, downloads, tripwire, circuits, camouflage, runCommand, ctx: incognitoCtx, log,
+        app, tabs, shell, downloads, tripwire, circuits, camouflage, runCommand, ctx: incognitoCtx, log, prefs,
         setTripHook: (fn) => { onTripForTest = fn; }
       }).then((code) => app.exit(code), (err) => {
         console.error('[smoke-incognito] failed:', err.stack || err.message);
@@ -3449,8 +3450,7 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
       // the new circuit; the pages it opened share its partition and move too.
       case 'new-circuit': {
         if (!circuits || !active) break;
-        circuits.newCircuit(active.session);
-        if (active.isLive) active.wc.reload();
+        circuits.newCircuit(active.session).then(() => { if (active.isLive) active.wc.reload(); });
         break;
       }
 
@@ -5773,6 +5773,9 @@ const CHROME_REQUESTS = new Set([
   'suggest',
   // The site panel: the active tab's connection, permissions and zoom.
   'site-info',
+  // The site panel's circuit, in a private window: relay countries and
+  // addresses, the same that Tor Browser shows; nothing of the user's.
+  'tor-circuit',
   // The question on screen in the ask sheet (BrowserShell.ask).
   'ask-spec',
   // The keyboard shortcut sheet: labels and keys, nothing of the user's.
@@ -6300,6 +6303,21 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
           zoom: active.isLive ? Math.round(active.wc.getZoomFactor() * 100) : 100,
           zoomDefault: Math.round((Number(prefs.get('defaultZoom')) || 1) * 100)
         };
+      }
+
+      // The circuit panel: the relays the active tab's site is reached
+      // through, as Tor Browser shows them. Null outside a private window,
+      // before Tor is up, or before the tab has sent anything.
+      case 'tor-circuit': {
+        const active = tabs.activeTab();
+        if (!INCOGNITO || !tor || !tor.circuitFor || !active || !active.session) return null;
+        let host = '';
+        try { host = new URL(active.url).hostname; } catch { return null; }
+        if (!/^https?:$/.test(new URL(active.url).protocol)) return null;
+        const slot = require('./incognito/mode').slotOf(active.session);
+        if (slot == null) return null;
+        const found = await tor.circuitFor(slot, host).catch(() => null);
+        return found ? { host, onion: /\.onion$/i.test(host), hops: found.hops } : { host, hops: null };
       }
 
       case 'shortcut-list':

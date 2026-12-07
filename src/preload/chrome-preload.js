@@ -123,6 +123,7 @@ const COMMANDS = new Set([
   // The site panel under the padlock, and the permission questions it asks.
   'open-site',
   'site-info',
+  'tor-circuit',
   'permission-answer',
   'site-permission',
   'site-clear-data',
