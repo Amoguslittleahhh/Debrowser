@@ -330,7 +330,7 @@ you choose another engine for them.
   saved as a flat copy with no scripts, forms or links. Downloads open inside
   the private window where the browser can show them, and anything else only
   after a warning that another program is outside Tor.
-- **Your own bridge**: `tools/bridge-kit/` turns a cheap server into an
+- **Your own bridge**: `tools/tor/bridge-kit/` turns a cheap server into an
   unlisted bridge, the one thing that also hides Tor from an ISP matching
   addresses against published bridge lists.
 

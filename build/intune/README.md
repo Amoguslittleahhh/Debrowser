@@ -84,7 +84,7 @@ file that uploads cleanly and fails on a device.
 The `.exe` ships beside it. You need it to install by hand on a pilot device,
 because the copy inside the bundle is encrypted and cannot be run from it.
 
-Every release is opened before it is published. `tools/verify-intunewin.py`
+Every release is opened before it is published. `tools/build/verify-intunewin.py`
 verifies the payload's HMAC, decrypts it with the keys from `Detection.xml`, and
 confirms the installer named by the metadata is really inside — which is the
 only way to tell, since the payload is encrypted and a bundle containing nothing
@@ -92,7 +92,7 @@ looks entirely healthy from the outside. It runs on the release job and blocks
 publication. You can run it yourself on anything you download:
 
 ```
-python3 tools/verify-intunewin.py Debrowser-1.2.1-win-x64-intune.intunewin
+python3 tools/build/verify-intunewin.py Debrowser-1.2.1-win-x64-intune.intunewin
 ```
 
 To rebuild the bundle yourself, on Windows, with only that installer in
@@ -168,7 +168,7 @@ A distribution that still carries a full i386 archive would not hit this.
 [LetsGoIntunePackager](https://github.com/michelbragaguimaraes/LetsGoIntunePackager)
 (MIT) implements the format in Go, so it runs natively and needs neither Wine
 nor .NET. It built this release's installer into a bundle **in 3.2 seconds**,
-and that bundle passes every check in `tools/verify-intunewin.py` — the same
+and that bundle passes every check in `tools/build/verify-intunewin.py` — the same
 checks Microsoft's own output passes, including the HMAC and a full decrypt to
 the installer inside.
 

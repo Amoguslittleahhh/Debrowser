@@ -4,7 +4,7 @@
 /**
  * Build the streaming view module for this platform.
  *
- *     node tools/build-streamview.js
+ *     node tools/build/build-streamview.js
  *
  * Windows embeds Microsoft's WebView2 and macOS embeds Apple's WebKit, for the
  * streaming sites whose DRM (PlayReady, FairPlay) the operating system provides
@@ -17,7 +17,7 @@
  * ABI is upstream Electron's of the same version.
  *
  * The WebView2 SDK comes from NuGet, pinned by version and SHA-256 like Tor in
- * tools/fetch-tor.js: a header and a static loader library linked into the
+ * tools/tor/fetch-tor.js: a header and a static loader library linked into the
  * browser are not something to take unverified.
  */
 
@@ -27,7 +27,7 @@ const fs = require('fs');
 const https = require('https');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const MODULE = path.join(ROOT, 'native', 'streamview');
 const WEBVIEW2 = {
   version: '1.0.4191.47',

@@ -2,7 +2,7 @@
 #
 # Weekly, and on demand. When it is behind, the run fails and opens an issue -
 # once: an issue with the same title that is still open is left alone rather
-# than duplicated. See tools/tor-watch.js for what is compared.
+# than duplicated. See tools/tor/tor-watch.js for what is compared.
 name: Tor version watch
 
 on:
@@ -27,7 +27,7 @@ jobs:
         id: compare
         run: |
           set +e
-          node tools/tor-watch.js > watch.txt
+          node tools/tor/tor-watch.js > watch.txt
           code=$?
           cat watch.txt
           echo "code=$code" >> "$GITHUB_OUTPUT"

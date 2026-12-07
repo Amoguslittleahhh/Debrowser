@@ -4,8 +4,8 @@
 /**
  * Build one of the native helpers for whatever platform this is.
  *
- *     node tools/build-helper.js mem-probe
- *     node tools/build-helper.js mem-trim
+ *     node tools/build/build-helper.js mem-probe
+ *     node tools/build/build-helper.js mem-trim
  *
  * A shell one-liner would not do: the Windows compiler is `cl` with entirely
  * different flags and a different way of naming its output, and it only exists
@@ -19,10 +19,10 @@ const path = require('path');
 const fs = require('fs');
 
 // The helpers' sources, and where each is built to: native/helpers.
-const dir = path.join(__dirname, '..', 'native', 'helpers');
+const dir = path.join(__dirname, '..', '..', 'native', 'helpers');
 const NAME = process.argv[2];
 if (!NAME || !/^[a-z-]+$/.test(NAME)) {
-  console.error('usage: node tools/build-helper.js <mem-probe|mem-trim|net-watch|setup-ui|passkeys>');
+  console.error('usage: node tools/build/build-helper.js <mem-probe|mem-trim|net-watch|setup-ui|passkeys>');
   process.exit(2);
 }
 const src = path.join(dir, `${NAME}.c`);
