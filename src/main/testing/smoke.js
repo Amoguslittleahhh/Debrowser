@@ -3523,6 +3523,38 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     tabs.close(target.id);
   }
 
+  // "Follow redirects to other sites" off: a server redirect and a script's
+  // jump to another site are held, a same-site redirect goes; on, all go.
+  {
+    const { crossSite } = require('../redirect-hold');
+    const pure = crossSite('https://a.example.com/', 'https://b.other.org/') && !crossSite('http://example.com/', 'https://www.example.com/x') &&
+      !crossSite('debrowser://newtab/', 'https://example.com/') && !crossSite('https://bbc.co.uk/', 'https://news.bbc.co.uk/');
+    const was = prefs.get('followRedirects');
+    const start = pageUrl('idle.html');
+    const there = pageUrl('idle.html');
+    const away = (to) => `${new URL(start).origin}/away?to=${encodeURIComponent(to)}`;
+    const tab = tabs.create({ url: start, activate: false, realise: true });
+    await waitFor(() => tab.isLive && !tab.loading && tab.wc.getURL() === start, { timeoutMs: 8000 });
+    const at = () => tab.wc.getURL();
+    prefs.set('followRedirects', false);
+    await tab.wc.loadURL(away(there)).catch(() => {});
+    await new Promise((r) => setTimeout(r, 500));
+    const serverHeld = new URL(at()).host !== new URL(there).host;
+    tab.wc.executeJavaScript(`location.href = ${JSON.stringify(there)}`).catch(() => {});
+    await new Promise((r) => setTimeout(r, 800));
+    const scriptHeld = new URL(at()).host !== new URL(there).host;
+    await tab.wc.loadURL(away(start.replace('idle.html', 'heavy.html'))).catch(() => {});
+    const sameWent = await waitFor(() => at().endsWith('/heavy.html'), { timeoutMs: 5000 });
+    prefs.set('followRedirects', true);
+    await tab.wc.loadURL(away(there)).catch(() => {});
+    const onWent = await waitFor(() => at() === there, { timeoutMs: 5000 });
+    const last = at();
+    prefs.set('followRedirects', was);
+    tabs.close(tab.id);
+    check('redirects to other sites wait for an OK when the setting is off, and go when on',
+      pure && serverHeld && scriptHeld && sameWent && onWent, JSON.stringify({ pure, serverHeld, scriptHeld, sameWent, onWent, last }));
+  }
+
   // A download behind a redirect - a release link, a "latest" URL. Every one
   // of them failed: Electron cancels a manual redirect unless it is followed
   // inside its own event, and the manager only looked for a 3xx response.
