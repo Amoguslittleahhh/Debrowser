@@ -13,6 +13,7 @@
  * site in what it sends; the browser takes the site from the tab.
  */
 
+/* global FLAGS */ // flags.js
 const api = window.debrowser;
 
 const $ = (id) => document.getElementById(id);
@@ -21,7 +22,8 @@ const el = {
   ask: $('ask'), askHost: $('ask-host'), askKinds: $('ask-kinds'), allow: $('allow'), block: $('block'),
   info: $('info'), host: $('host'), connection: $('connection'), perms: $('perms'), shield: $('shield'),
   privateNote: $('private-note'), zoomRow: $('zoom-row'), zoom: $('zoom'), zoomReset: $('zoom-reset'),
-  clear: $('clear'), resetPerms: $('reset-perms')
+  clear: $('clear'), resetPerms: $('reset-perms'),
+  circuit: $('circuit'), hops: $('hops'), circuitNote: $('circuit-note'), newCircuit: $('new-circuit')
 };
 
 const params = new URLSearchParams(location.search);
@@ -193,6 +195,7 @@ function showInfo(info) {
   el.perms.hidden = decided.length === 0;
   el.resetPerms.hidden = decided.length === 0;
   el.privateNote.hidden = !info.incognito;
+  if (info.incognito && info.website) showCircuit();
 
   el.zoomRow.hidden = info.zoom === info.zoomDefault;
   el.zoom.textContent = `${info.zoom}%`;
@@ -231,6 +234,77 @@ function showInfo(info) {
   el.info.hidden = false;
   return el.sheet;
 }
+
+/* ---------------------------------------------------------------- */
+/* The Tor circuit                                                    */
+/* ---------------------------------------------------------------- */
+
+const regionName = (() => {
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; }
+})();
+const flagIndex = new Map(FLAGS.codes.split(' ').map((c, i) => [c, i]));
+
+function hopRow(text, { cc = null, ip = null, end = false } = {}) {
+  const li = document.createElement('li');
+  if (end) li.className = 'end';
+  if (cc && flagIndex.has(cc)) {
+    const i = flagIndex.get(cc);
+    const flag = document.createElement('span');
+    flag.className = 'flag';
+    flag.style.backgroundPosition = `${-(i % FLAGS.cols) * 20}px ${-Math.floor(i / FLAGS.cols) * 15}px`;
+    flag.style.backgroundSize = `${FLAGS.cols * 20}px auto`;
+    li.append(flag);
+  }
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = text;
+  li.append(name);
+  if (ip) {
+    const addr = document.createElement('span');
+    addr.className = 'ip';
+    addr.textContent = ip;
+    li.append(addr);
+  }
+  return li;
+}
+
+function hopText(hop) {
+  if (hop.role === 'bridge') return `Bridge: ${hop.transport}`;
+  const where = hop.country ? (regionName && regionName.of(hop.country)) || hop.country : 'Unknown country';
+  return hop.role === 'guard' ? `${where} (guard)` : where;
+}
+
+async function showCircuit(again = 0) {
+  el.circuit.hidden = false;
+  const found = await api.request('tor-circuit').catch(() => null);
+  el.hops.replaceChildren();
+  if (!found || !found.hops) {
+    // Nothing yet: Tor is still connecting, or the page has sent nothing on
+    // its circuit. Ask again for a few seconds rather than show nothing.
+    el.circuitNote.hidden = false;
+    el.circuitNote.textContent = 'Waiting for this site to use a circuit…';
+    el.hops.hidden = true;
+    if (again < 10) setTimeout(() => showCircuit(again + 1), 1000);
+    return;
+  }
+  el.hops.hidden = false;
+  el.circuitNote.hidden = !found.onion;
+  el.circuitNote.textContent = found.onion ? 'An onion site: the connection never leaves Tor.' : '';
+  el.hops.append(hopRow('This browser'));
+  for (const hop of found.hops) el.hops.append(hopRow(hopText(hop), { cc: hop.country, ip: hop.ip }));
+  el.hops.append(hopRow(found.host, { end: true }));
+}
+
+el.newCircuit.addEventListener('click', () => {
+  api.send('new-circuit');
+  el.newCircuit.disabled = true;
+  el.hops.replaceChildren();
+  el.hops.hidden = true;
+  el.circuitNote.hidden = false;
+  el.circuitNote.textContent = 'Reloading on a new circuit…';
+  // The reload builds the new circuit; show it once the page has used it.
+  setTimeout(() => { el.newCircuit.disabled = false; showCircuit(); }, 1500);
+});
 
 async function load() {
   const info = await api.request('site-info');
