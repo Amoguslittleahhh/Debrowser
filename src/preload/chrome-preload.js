@@ -123,6 +123,7 @@ const COMMANDS = new Set([
   // The site panel under the padlock, and the permission questions it asks.
   'open-site',
   'site-info',
+  'tor-circuit',
   'permission-answer',
   'site-permission',
   'site-clear-data',
@@ -306,7 +307,10 @@ const COMMANDS = new Set([
   'web-app-remove',
   'forget-site',
   'recent-pages',
-  'hide-continue-card'
+  'hide-continue-card',
+  'wallpaper',
+  'choose-wallpaper',
+  'clear-wallpaper'
 ]);
 
 /**

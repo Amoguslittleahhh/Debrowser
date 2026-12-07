@@ -328,7 +328,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
   // DEBROWSER_SMOKE_ONLY=features, optionally DEBROWSER_SMOKE_FEATURE=<name>.
   const featureKit = () => ({ check, waitFor, inTime, sleep, pageUrl: (name) => pageUrl(name), tabs, shell, windowOps,
     prefs, runCommand, context, credentials, vault, bookmarks, history, sitePrefs, readingList, getSync, contextMenu, app,
-    openInternalPage, senderPage, menuModel, getExtensions, getWebApps });
+    openInternalPage, senderPage, menuModel, getExtensions, getWebApps, governor });
   if (process.env.DEBROWSER_SMOKE_ONLY === 'features') {
     await require('./smoke-features').runFeatures(featureKit());
     const failedOnly = results.filter((r) => !r.passed);
@@ -445,6 +445,16 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     }
     const ua = await home.wc.executeJavaScript('navigator.userAgent');
     check('the user agent says Chrome, without Electron or app tokens', /Chrome\/\d/.test(ua) && !/Electron|debrowser/i.test(ua), ua);
+    const pageBrands = await home.wc.executeJavaScript('JSON.stringify(navigator.userAgentData && navigator.userAgentData.brands)');
+    const sent = require('../client-hints').headers()['sec-ch-ua'];
+    const fromPage = (JSON.parse(pageBrands) || []).map((b) => `"${b.brand}";v="${b.version}"`).join(', ');
+    check('requests carry the Sec-CH-UA hints, with the brands the page itself reads', sent === fromPage, `${sent} vs ${fromPage}`);
+    const hints = require('../client-hints');
+    const signInUa = hints.signInHeaders('https://accounts.google.com/v3/signin/identifier', { 'User-Agent': ua });
+    check('Google\'s sign-in, and only it, gets the browser\'s own user agent with its app and Electron tokens',
+      Boolean(signInUa) && /debrowser\/\S+ Chrome\/\S+ Electron\/\S+ Safari/.test(signInUa['User-Agent']) &&
+      !hints.signInHeaders('https://www.google.com/', {}) && !hints.signInHeaders('https://accounts.google.com.evil.test/', {}),
+      signInUa && signInUa['User-Agent']);
   }
 
   await sleep(1500);
@@ -2587,6 +2597,26 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     check('the card\'s own menu hides it, and the preference remembers',
       off, `continueCard=${prefs.get('continueCard')}`);
 
+    // A wallpaper chosen in Settings shows behind the page, served from the
+    // profile through the bridge's token. A 1x1 WebP stands in for a picture.
+    {
+      const wp = require('../wallpaper').create(app.getPath('userData'));
+      fs.writeFileSync(wp.file, Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAgA0JaQAA3AA/vuUAAA=', 'base64'));
+      runCommand('set-pref', { key: 'newtabWallpaper', value: 'smoke' });
+      const shown = tabs.create({ url: pages.NEW_TAB_URL, activate: true, realise: true });
+      await waitFor(() => shown.isLive && !shown.loading, { timeoutMs: 10_000 });
+      let got = null;
+      await waitFor(async () => (got = await shown.wc.executeJavaScript(`new Promise((done) => {
+        const m = /url\\("(.+)"\\)/.exec(document.body.style.getPropertyValue('--wallpaper'));
+        if (!document.body.classList.contains('has-wallpaper') || !m) return done(null);
+        const img = new Image(); img.onload = () => done(img.naturalWidth); img.onerror = () => done(0); img.src = m[1];
+      })`).catch(() => null)) === 1, { timeoutMs: 5000 });
+      tabs.close(shown.id);
+      runCommand('set-pref', { key: 'newtabWallpaper', value: '' });
+      fs.rmSync(wp.file, { force: true });
+      check('a chosen wallpaper shows on the new tab page, WebP included', got === 1, `image width ${got}`);
+    }
+
     runCommand('set-pref', { key: 'continueCard', value: true });
     history.items = history.items.filter((e) => e !== planted);
     runCommand('set-pref', { key: 'accent', value: accentBefore });
@@ -2875,6 +2905,22 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       icons.allowed('file:///etc/passwd') === false &&
       icons.allowed('https://a.test/favicon.ico?x=1') === false,
       'default path and reported addresses only');
+  }
+
+  // The new tab wallpaper: its type is read from the bytes, and it is served
+  // only behind the run's token, which a website cannot know.
+  {
+    const { sniff } = require('../wallpaper');
+    const b = (s) => Buffer.from(s, 'latin1');
+    const kinds = [
+      sniff(b('\x89PNG\r\n\x1a\n0000')), sniff(b('\xff\xd8\xff\xe000000000')), sniff(b('GIF89a000000')),
+      sniff(b('RIFF0000WEBPVP8 ')), sniff(b('0000ftypavif0000')), sniff(b('<?xml version="1.0"?>\n<svg xmlns="x"></svg>'))
+    ].join(',');
+    const refused = [sniff(b('<html><svg></svg></html>')), sniff(b('MZ\x90\x00000000000')), sniff(b('RIFF0000WAVEfmt '))];
+    check('the new tab wallpaper accepts images by their bytes and nothing else',
+      kinds === 'image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml' && refused.every((t) => t === null), kinds);
+    const res = await require('electron').net.fetch(`${pages.SCHEME}://wallpaper/not-the-token`);
+    check('the wallpaper route refuses an address without the run\'s token', res.status === 404, `status ${res.status}`);
   }
 
   /* ---------------------------------------------------------------- */
@@ -3475,6 +3521,38 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       result ? `${result.matches} match(es), on ${result.activeMatchOrdinal}` : 'no result arrived');
 
     tabs.close(target.id);
+  }
+
+  // "Follow redirects to other sites" off: a server redirect and a script's
+  // jump to another site are held, a same-site redirect goes; on, all go.
+  {
+    const { crossSite } = require('../redirect-hold');
+    const pure = crossSite('https://a.example.com/', 'https://b.other.org/') && !crossSite('http://example.com/', 'https://www.example.com/x') &&
+      !crossSite('debrowser://newtab/', 'https://example.com/') && !crossSite('https://bbc.co.uk/', 'https://news.bbc.co.uk/');
+    const was = prefs.get('followRedirects');
+    const start = pageUrl('idle.html');
+    const there = pageUrl('idle.html');
+    const away = (to) => `${new URL(start).origin}/away?to=${encodeURIComponent(to)}`;
+    const tab = tabs.create({ url: start, activate: false, realise: true });
+    await waitFor(() => tab.isLive && !tab.loading && tab.wc.getURL() === start, { timeoutMs: 8000 });
+    const at = () => tab.wc.getURL();
+    prefs.set('followRedirects', false);
+    await tab.wc.loadURL(away(there)).catch(() => {});
+    await new Promise((r) => setTimeout(r, 500));
+    const serverHeld = new URL(at()).host !== new URL(there).host;
+    tab.wc.executeJavaScript(`location.href = ${JSON.stringify(there)}`).catch(() => {});
+    await new Promise((r) => setTimeout(r, 800));
+    const scriptHeld = new URL(at()).host !== new URL(there).host;
+    await tab.wc.loadURL(away(start.replace('idle.html', 'heavy.html'))).catch(() => {});
+    const sameWent = await waitFor(() => at().endsWith('/heavy.html'), { timeoutMs: 5000 });
+    prefs.set('followRedirects', true);
+    await tab.wc.loadURL(away(there)).catch(() => {});
+    const onWent = await waitFor(() => at() === there, { timeoutMs: 5000 });
+    const last = at();
+    prefs.set('followRedirects', was);
+    tabs.close(tab.id);
+    check('redirects to other sites wait for an OK when the setting is off, and go when on',
+      pure && serverHeld && scriptHeld && sameWent && onWent, JSON.stringify({ pure, serverHeld, scriptHeld, sameWent, onWent, last }));
   }
 
   // A download behind a redirect - a release link, a "latest" URL. Every one
@@ -6663,7 +6741,8 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       'vault-set', 'vault-remove', 'vault-unlock', 'import-logins-file', 'import-bookmark-file', 'import-from-profile',
       'make-default', 'forget-site', 'site-clear-data', 'safety-revoke', 'check-passwords', 'update-restart',
       'save-payment', 'fill-payment', 'remove-bookmark', 'forget-bookmark', 'toggle-bookmark', 'delete-space',
-      'site-style-set', 'hide-element', 'show-hidden', 'screenshot-page', 'report-problem', 'extension-add']);
+      'site-style-set', 'hide-element', 'show-hidden', 'screenshot-page', 'report-problem', 'extension-add',
+      'choose-wallpaper']);
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'preload', 'chrome-preload.js'), 'utf8');
     const list = src.slice(src.indexOf('const COMMANDS = new Set(['), src.indexOf(']);', src.indexOf('const COMMANDS = new Set([')));
     const names = [...list.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]).filter((c) => !skipRequests.has(c));
@@ -6838,6 +6917,31 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
         shownMany.includes(15) && shownMany.length === 9 && Math.max(...many.tabs.map((t) => t.to)) < many.plus && many.plus <= 80 &&
         lit[0].ch === 'x' && lit[0].bg.join() === '255,150,50' && lit[0].fg.join() === '0,0,0',
       `cells ${JSON.stringify(cells.map((c) => c.ch))}; keys ${kinds.join(' ')}; rest ${JSON.stringify(events.rest)}`);
+    // Pictures where the terminal shows them: Kitty by name, sixel by its answer, else blocks;
+    // a frame xterm would drop goes out in tiles; Kitty gets the PNG as it is, on the page's cells.
+    const g = require('../../terminal/graphics');
+    const big = { width: 1920, height: 960, bpp: 4, data: Buffer.alloc(1920 * 960 * 4, 128) };
+    const tiles = g.sixelTiles(big, 960, 8, 16, 3).toString('latin1');
+    check('in a terminal that shows pictures, the page is a picture: Kitty as its PNG on the page\'s cells, sixel in tiles xterm takes',
+      g.pick({ TERM: 'xterm-kitty' }, '', true, 'linux') === 'kitty' && g.pick({ TERM_PROGRAM: 'WezTerm' }, '', true, 'linux') === 'kitty' &&
+        g.pick({}, '\x1b[?63;1;4c', false, 'linux') === 'sixel' &&
+        g.pick({ WT_SESSION: 'x' }, '\x1b[?61;6;7;22c', true, 'win32') === 'sixel' && g.pick({ WT_SESSION: 'x' }, '', false, 'win32') === 'blocks' &&
+        g.pick({ TERM: 'xterm-kitty' }, '\x1b[?62;4c', true, 'win32') === 'blocks' &&
+        g.pick({}, '\x1b[?62;22c', false, 'linux') === 'blocks' && g.pick({ TERM: 'xterm-kitty', TMUX: '1' }) === 'blocks' &&
+        g.pick({ DEBROWSER_TERMINAL_GRAPHICS: 'blocks', TERM: 'xterm-kitty' }) === 'blocks' &&
+        g.kittyImage(Buffer.from('png'), 1, 80, 20).startsWith('\x1b_Ga=T,f=100,i=1,q=2,C=1,c=80,r=20,m=0;') &&
+        (tiles.match(/\x1bP/g) || []).length === 2 && tiles.includes('"1;1;960;960'),
+      `${(tiles.match(/\x1bP/g) || []).length} sixel tiles`);
+    // Text under an opaque banner is not drawn over the banner; text under a
+    // card's transparent stretched link still is.
+    const tw = new (require('electron').BrowserWindow)({ show: false, width: 600, height: 400 });
+    await tw.loadURL('data:text/html,' + encodeURIComponent('<body style="margin:0;font:16px monospace"><p>seenone</p>' +
+      '<div style="position:relative"><p>cardtwo</p><a href="#" style="position:absolute;inset:0"></a></div>' +
+      '<p style="margin-top:60px">underthree</p><div style="position:fixed;top:100px;left:0;right:0;height:60px;background:#222;color:#fff">bannerfour</div>'));
+    const words = ((await tw.webContents.executeJavaScript(require('../../terminal').COLLECT_TEXT, true)) || []).map((t) => t[2]).join('');
+    tw.destroy();
+    check('in a terminal, text under an opaque banner is left out, and text under a transparent link is kept',
+      words.includes('seenone') && words.includes('cardtwo') && words.includes('bannerfour') && !words.includes('underthree'), words);
   }
 
   /* ---------------------------------------------------------------- */

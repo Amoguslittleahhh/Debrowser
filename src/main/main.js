@@ -51,7 +51,9 @@ const { SiteZoom } = require('./zoom');
 const { SitePrefs } = require('./data/site-prefs');
 const { ContentBlocker } = require('./protection/blocker');
 const { HttpsFirst } = require('./protection/https-first');
+const redirectHold = require('./redirect-hold');
 const { ThirdPartyCookies } = require('./protection/third-party');
+const clientHints = require('./client-hints');
 const { LinkCleaner } = require('./protection/link-cleaner');
 const { Threats } = require('./protection/threats');
 const { Receipts } = require('./data/receipts');
@@ -1363,6 +1365,14 @@ function main() {
           }
         });
         bindFind(tab);
+        // Settings → "Follow redirects to other sites" off: ask first (redirect-hold.js).
+        redirectHold.bind(tab.wc, {
+          follow: () => prefs?.get('followRedirects') !== false,
+          ask: (from, to, go) => {
+            const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'This site'; } };
+            runCommand.toast(`${host(from)} tried to send you to ${host(to)}`, 'Go there', go);
+          }
+        });
         // A page objecting to being left - unsaved work, usually. Chrome's
         // question in Chrome's words; Leave is the default, as there. Answered
         // synchronously, because the event has to be.
@@ -1529,8 +1539,9 @@ function main() {
   const widevine = !INCOGNITO && (!OFFLINE_MODE || SMOKE_TEST) ? startWidevine(log) : null;
 
   // Say Chrome, as the engine is, without the `Electron/…` and app tokens:
-  // streaming sites (and Google's sign-in) turn away a browser they do not
-  // recognise before DRM is even tried. A private window sets its own, uniform
+  // streaming sites turn away a browser they do not recognise before DRM is
+  // even tried. Google's sign-in is the opposite, and gets the full string
+  // (client-hints.js). A private window sets its own, uniform
   // string (incognito/fingerprint.js).
   if (!INCOGNITO) {
     app.userAgentFallback = app.userAgentFallback.replace(/ (?:Electron|debrowser|Debrowser)\/\S+/g, '');
@@ -1570,6 +1581,8 @@ function main() {
     // Both the default session (chrome, panel) and the browsing partition that
     // tabs run in, which has a protocol registry of its own.
     pages.serve(log, [BROWSING_PARTITION]);
+    wallpaper = require('./wallpaper').create(app.getPath('userData'));
+    pages.setWallpaper(wallpaper);
 
     prefs = earlyPrefs;
     applyPrefs(cfg, prefs, log);
@@ -1591,6 +1604,7 @@ function main() {
     readingList = INCOGNITO ? null : new ReadingList(OFFLINE_MODE ? null : path.join(app.getPath('userData'), 'reading-list.json'));
     // Incognito: a Tor circuit and a partition per tab. See incognito/circuits.js.
     circuits = INCOGNITO ? new Circuits(incognitoCtx) : null;
+    if (circuits) circuits.onFreshSlot = (slot) => (tor && tor.closeSlot ? tor.closeSlot(slot) : null);
     // Incognito, opt-in: a decoy page load beside every real one. See
     // incognito/camouflage.js for what it buys and what it costs.
     camouflage = INCOGNITO ? new Camouflage({
@@ -1822,6 +1836,9 @@ function main() {
         setInterval(() => Threats.current.load(), 6 * 3600 * 1000).unref?.();
       }
     }
+
+    // Chrome's Sec-CH-UA hints, which Electron leaves out (client-hints.js).
+    if (!INCOGNITO) browsingSetup.push((ses) => clientHints.attach(ses));
 
     // Other sites' cookies (third-party.js). A private window gives every tab
     // its own partition and keeps nothing, so it has no need of this.
@@ -2703,7 +2720,7 @@ function main() {
 
     if (SMOKE_TEST && INCOGNITO) {
       require('./testing/smoke-incognito').run({
-        app, tabs, shell, downloads, tripwire, circuits, camouflage, runCommand, ctx: incognitoCtx, log,
+        app, tabs, shell, downloads, tripwire, circuits, camouflage, runCommand, ctx: incognitoCtx, log, prefs,
         setTripHook: (fn) => { onTripForTest = fn; }
       }).then((code) => app.exit(code), (err) => {
         console.error('[smoke-incognito] failed:', err.stack || err.message);
@@ -3442,8 +3459,7 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
       // the new circuit; the pages it opened share its partition and move too.
       case 'new-circuit': {
         if (!circuits || !active) break;
-        circuits.newCircuit(active.session);
-        if (active.isLive) active.wc.reload();
+        circuits.newCircuit(active.session).then(() => { if (active.isLive) active.wc.reload(); });
         break;
       }
 
@@ -5739,7 +5755,7 @@ const PAGE_COMMON_COMMANDS = ['page-dirty', 'zoom'];
  * there cannot be abused, whatever the sender.
  */
 
-const INCOGNITO_REFUSED = new Set([
+const INCOGNITO_REFUSED = new Set(['choose-wallpaper', 'clear-wallpaper',
   'new-window', 'move-tab-to-new-window', 'move-tab-to-window', 'tear-tab', 'tear-preview',
   'extensions-list', 'extension-add', 'extension-remove', 'extension-details', 'extension-dev', 'open-extensions',
   'extension-setting', 'extension-site-permissions', 'extension-icon',
@@ -5766,6 +5782,9 @@ const CHROME_REQUESTS = new Set([
   'suggest',
   // The site panel: the active tab's connection, permissions and zoom.
   'site-info',
+  // The site panel's circuit, in a private window: relay countries and
+  // addresses, the same that Tor Browser shows; nothing of the user's.
+  'tor-circuit',
   // The question on screen in the ask sheet (BrowserShell.ask).
   'ask-spec',
   // The keyboard shortcut sheet: labels and keys, nothing of the user's.
@@ -5797,7 +5816,9 @@ const CHROME_REQUESTS = new Set([
  * surface is the smallest of any page here.
  */
 // `suggest`: the search field's list, the address bar's own (see CHROME_REQUESTS).
-const NEWTAB_REQUESTS = new Set(['top-sites', 'forget-site', 'recent-pages', 'hide-continue-card', 'suggest']);
+/** The new tab wallpaper (wallpaper.js), once the pages are served. */
+let wallpaper = null;
+const NEWTAB_REQUESTS = new Set(['wallpaper', 'top-sites', 'forget-site', 'recent-pages', 'hide-continue-card', 'suggest']);
 
 /**
  * What the history page may ask for - its own list, and nothing else.
@@ -5993,6 +6014,27 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
         }));
         return { items, shown: true };
       }
+
+      case 'wallpaper':
+        return wallpaper ? wallpaper.url(prefs.get('newtabWallpaper')) : null;
+      // Settings: pick an image (checked by its bytes and size in
+      // wallpaper.js), or take it away.
+      case 'choose-wallpaper': {
+        if (!wallpaper) return { ok: false, reason: 'Not available here.' };
+        const { canceled, filePaths: picked } = await dialog.showOpenDialog(shell.window, {
+          title: 'Choose a wallpaper for the new tab page',
+          properties: ['openFile'],
+          filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'svg'] }]
+        });
+        if (canceled || !picked || !picked.length) return { ok: false, cancelled: true };
+        const result = await wallpaper.adopt(picked[0]);
+        if (result.ok) prefs.set('newtabWallpaper', result.stamp);
+        return result;
+      }
+      case 'clear-wallpaper':
+        if (wallpaper) await wallpaper.clear();
+        prefs.set('newtabWallpaper', '');
+        return { ok: true };
 
       case 'hide-continue-card':
         // Settings hears of it on the next state broadcast, like any change.
@@ -6270,6 +6312,21 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
           zoom: active.isLive ? Math.round(active.wc.getZoomFactor() * 100) : 100,
           zoomDefault: Math.round((Number(prefs.get('defaultZoom')) || 1) * 100)
         };
+      }
+
+      // The circuit panel: the relays the active tab's site is reached
+      // through, as Tor Browser shows them. Null outside a private window,
+      // before Tor is up, or before the tab has sent anything.
+      case 'tor-circuit': {
+        const active = tabs.activeTab();
+        if (!INCOGNITO || !tor || !tor.circuitFor || !active || !active.session) return null;
+        let host = '';
+        try { host = new URL(active.url).hostname; } catch { return null; }
+        if (!/^https?:$/.test(new URL(active.url).protocol)) return null;
+        const slot = require('./incognito/mode').slotOf(active.session);
+        if (slot == null) return null;
+        const found = await tor.circuitFor(slot, host).catch(() => null);
+        return found ? { host, onion: /\.onion$/i.test(host), hops: found.hops } : { host, hops: null };
       }
 
       case 'shortcut-list':

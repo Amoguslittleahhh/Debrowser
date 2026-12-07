@@ -365,6 +365,12 @@ if (THEME) STATE.prefs.theme = THEME.slice(8);
 // one palette meets the other.
 const STRIP = process.argv.find((a) => a.startsWith('--strip='));
 if (STRIP) STATE.prefs.tabBarColor = STRIP.slice(8);
+// `SHOOT_WALLPAPER=<image file>` puts it behind the new tab page, as a data URL.
+if (process.env.SHOOT_WALLPAPER) {
+  const buf = fs.readFileSync(process.env.SHOOT_WALLPAPER);
+  STATE.prefs.newtabWallpaper = 'shot';
+  ANSWERS.wallpaper = `data:${require('../src/main/wallpaper').sniff(buf)};base64,${buf.toString('base64')}`;
+}
 
 // `--list`: the shots' names, one a line, for a caller that runs each in its
 // own process (see the note at the top) - tools/audit.sh does.

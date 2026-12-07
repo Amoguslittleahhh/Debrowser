@@ -24,6 +24,7 @@ const { app, BrowserWindow, session } = require('electron');
 const os = require('os');
 const path = require('path');
 const render = require('./render');
+const graphics = require('./graphics');
 const { parse } = require('./input');
 
 const { CELL_W, CELL_H } = render;
@@ -63,6 +64,25 @@ const COLLECT_TEXT = `(() => {
   const range = document.createRange();
   const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
   let budget = 30000, node;
+  // Text under something opaque drawn over it - a cookie banner, a sticky
+  // bar - is not on screen, and drawn as characters it would sit on top of
+  // the cover. Transparent covers (a card's stretched link) do not hide it.
+  // shortcut: an iframe's own background can't be read, so iframe banners
+  // still let text through; upgrade by checking the frame's pixels.
+  const opaque = new Map();
+  const covers = (hit) => {
+    if (!opaque.has(hit)) {
+      const cs = getComputedStyle(hit);
+      opaque.set(hit, cs.backgroundImage !== 'none' || !/^(transparent|rgba\\(.*,\\s*0\\))$/.test(cs.backgroundColor) || /^(IMG|VIDEO|CANVAS|SVG)$/i.test(hit.tagName));
+    }
+    return opaque.get(hit);
+  };
+  const hidden = (el, x, y) => {
+    let hit = document.elementFromPoint(x, y);
+    if (!hit || el.contains(hit)) return false;
+    for (; hit && !hit.contains(el); hit = hit.parentElement) if (covers(hit)) return true;
+    return false;
+  };
   while ((node = walker.nextNode()) && budget > 0) {
     const t = node.nodeValue;
     if (!t || !t.trim()) continue;
@@ -84,6 +104,7 @@ const COLLECT_TEXT = `(() => {
       if (!r || r.width === 0 || r.bottom < 0 || r.top > H) continue;
       if (lineTop === null || Math.abs(r.top - lineTop) > 2) { lineTop = r.top; lineLeft = r.left; lineCol = Math.round(r.left / ${CELL_W}); }
       const col = lineCol + Math.round((r.left - lineLeft) / ${CELL_W});
+      if (hidden(el, r.left + r.width / 2, r.top + r.height / 2)) continue;
       out.push([col * ${CELL_W} + ${CELL_W / 2}, r.top + r.height / 2, ch, cs.color]);
       budget--;
     }
@@ -154,7 +175,7 @@ const rgb = (css) => {
 const START_PAGE = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><title>New tab</title>
 <body style="margin:0;padding:32px 40px;background:#16171a;color:#eae7e0;font:16px/1.6 sans-serif">
 <h1 style="font-size:28px;margin:0 0 12px">Debrowser, in your terminal</h1>
-<p>Pages are drawn as well as a terminal can: the picture in coloured blocks, the words as words.</p>
+<p>Pages are drawn as well as your terminal can: as pictures in Kitty, WezTerm, Ghostty and sixel terminals, elsewhere in coloured blocks with the words as words.</p>
 <p><b>Ctrl+L</b> type an address or a search<br><b>Alt+←</b> back · <b>Alt+→</b> forward · <b>Ctrl+R</b> reload<br>
 <b>Click</b> links and fields, or <b>Tab</b> to them · <b>scroll</b> with the wheel, the arrows or Page Up/Down</p>
 <p><b>Ctrl+T</b> new tab · <b>Ctrl+W</b> close it · <b>Alt+1</b>…<b>9</b> or <b>Ctrl+Page Up/Down</b> to change tab<br>
@@ -196,12 +217,12 @@ class Tab {
     this.textTimer = null;
     this.win = new BrowserWindow({
       show: false,
-      width: browser.cols * CELL_W,
-      height: browser.pageRows * CELL_H,
+      width: browser.pageWidth,
+      height: browser.pageHeight,
       useContentSize: true,
       webPreferences: { offscreen: true, sandbox: true, contextIsolation: true }
     });
-    this.win.setContentSize(browser.cols * CELL_W, browser.pageRows * CELL_H);
+    this.win.setContentSize(browser.pageWidth, browser.pageHeight);
     const wc = this.wc = this.win.webContents;
     wc.setFrameRate(15);
     wc.on('paint', (event, dirty, image) => {
@@ -211,6 +232,7 @@ class Tab {
       this.queueText();
     });
     wc.on('dom-ready', async () => {
+      if (browser.pictures) return;   // the page's own fonts, drawn as pixels
       const advance = await wc.executeJavaScript(MEASURE_MONO, true).catch(() => 0);
       wc.insertCSS(monoCss(advance), { cssOrigin: 'user' }).catch(() => {});
     });
@@ -246,6 +268,7 @@ class Tab {
 
   /** The text moves with the page, so it is read again shortly after each repaint. */
   queueText() {
+    if (this.browser.pictures) return;
     clearTimeout(this.textTimer);
     this.textTimer = setTimeout(async () => {
       if (this.closed) return;
@@ -261,7 +284,7 @@ class Tab {
     if (front) { this.wc.startPainting(); this.wc.invalidate(); this.queueText(); } else this.wc.stopPainting();
   }
 
-  resize() { this.win.setContentSize(this.browser.cols * CELL_W, this.browser.pageRows * CELL_H); }
+  resize() { this.win.setContentSize(this.browser.pageWidth, this.browser.pageHeight); }
 
   close() {
     this.closed = true;
@@ -274,7 +297,12 @@ class TerminalBrowser {
   constructor({ url, out = process.stdout, input = process.stdin, env = process.env }) {
     this.out = out;
     this.input = input;
+    this.env = env;
     this.mode = render.colorMode(env);
+    this.graphics = 'blocks';     // or kitty / sixel, once the terminal has said (detect)
+    this.cellW = CELL_W;          // a cell in screen pixels, once the terminal has said
+    this.cellH = CELL_H;
+    this.imageId = 1;
     this.startUrl = addressFor(url) || START_PAGE;
     this.tabs = [];
     this.current = null;
@@ -289,13 +317,59 @@ class TerminalBrowser {
   get cols() { return Math.max(20, this.out.columns || 80); }
   get rows() { return Math.max(7, this.out.rows || 24); }
   get pageRows() { return this.rows - PAGE_TOP; }
+  /** Pictures rather than blocks: the page at the terminal's own pixel size, one for one. */
+  get pictures() { return this.graphics !== 'blocks'; }
+  get pageWidth() { return this.cols * (this.pictures ? this.cellW : CELL_W); }
+  get pageHeight() { return this.pageRows * (this.pictures ? this.cellH : CELL_H); }
+
+  /**
+   * Ask the terminal what it is (CSI c, which every terminal answers) and
+   * how big a cell is in pixels (CSI 16t, then the window, CSI 14t), and pick
+   * pictures or blocks from that. Gives up waiting after a moment.
+   */
+  detect() {
+    return new Promise((done) => {
+      let got = '';
+      const finish = () => {
+        clearTimeout(timer);
+        this.input.removeListener('data', listen);
+        const da1 = (/\x1b\[\?[\d;]*c/.exec(got) || [])[0];
+        let m;
+        let sized = true;
+        if ((m = /\x1b\[6;(\d+);(\d+)t/.exec(got))) { this.cellH = +m[1]; this.cellW = +m[2]; }
+        else if ((m = /\x1b\[4;(\d+);(\d+)t/.exec(got))) { this.cellH = Math.floor(m[1] / this.rows); this.cellW = Math.floor(m[2] / this.cols); }
+        else sized = false;
+        // shortcut: a terminal that won't say its cell size (xterm, by default)
+        // gets the usual 8x16 guessed; a wrong guess draws the page a little
+        // large or small. Upgrade by reading TIOCGWINSZ's pixel size.
+        if (!(this.cellW > 0 && this.cellH > 0)) { this.cellW = CELL_W; this.cellH = CELL_H; }
+        this.graphics = graphics.pick(this.env, da1, sized && this.cellW > 0 && this.cellH > 0);
+        process.stderr.write(`terminal: ${this.graphics}, cell ${this.cellW}x${this.cellH}, answers ${JSON.stringify(got)}\n`);
+        // What came in after the answers is typing.
+        const rest = got.replace(/\x1b\[\?[\d;]*c|\x1b\[[46];\d+;\d+t/g, '');
+        done(rest);
+      };
+      // On Windows the console answers "what are you" itself, at once, and the
+      // terminal's cell size comes after it, if at all.
+      const last = process.platform === 'win32' ? /\x1b\[6;\d+;\d+t/ : /\x1b\[\?[\d;]*c/;
+      const listen = (chunk) => { got += chunk.toString('latin1'); if (last.test(got)) finish(); };
+      const timer = setTimeout(finish, 800);
+      this.input.on('data', listen);
+      this.out.write('\x1b[16t\x1b[14t\x1b[c');
+    });
+  }
   get wc() { return this.current && !this.current.closed ? this.current.wc : null; }
 
   start() {
     this.out.write('\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[2J');
     if (this.input.isTTY) this.input.setRawMode(true);
     this.input.resume();
+    return this.detect().then((typed) => this.begin(typed));
+  }
+
+  begin(typed) {
     this.input.on('data', (chunk) => this.onInput(chunk));
+    if (typed) this.onInput(Buffer.from(typed, 'latin1'));
     this.out.on('resize', () => this.resize());
     // No one to ask in a terminal, so no page gets the camera, the
     // microphone, the location or anything else: with no handler at all,
@@ -303,6 +377,8 @@ class TerminalBrowser {
     const allowed = (permission) => PERMISSIONS.has(permission);
     session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => callback(allowed(permission)));
     session.defaultSession.setPermissionCheckHandler((wc, permission) => allowed(permission));
+    // Chrome's Sec-CH-UA hints, without which bot walls refuse the page.
+    require('../main/client-hints').attach(session.defaultSession);
     // Files go to the Downloads folder, and the status line says so.
     session.defaultSession.on('will-download', (event, item) => {
       const file = freeName(app.getPath('downloads'), item.getFilename());
@@ -350,7 +426,7 @@ class TerminalBrowser {
   /** Put the terminal back as it was: mouse off, cursor on, the old screen. */
   restore() {
     try { if (this.input.isTTY) this.input.setRawMode(false); } catch { /* already closed */ }
-    this.out.write('\x1b[?1000l\x1b[?1002l\x1b[?1006l\x1b[0m\x1b[?25h\x1b[?1049l');
+    this.out.write(`${this.graphics === 'kitty' ? '\x1b_Ga=d,d=A,q=2\x1b\\' : ''}\x1b[?1000l\x1b[?1002l\x1b[?1006l\x1b[0m\x1b[?25h\x1b[?1049l`);
   }
 
   quit() {
@@ -379,11 +455,32 @@ class TerminalBrowser {
     if (!width || !height) return;
     const cols = this.cols;
     const rows = this.pageRows;
+    if (this.pictures) { this.drawPicture(tab.image, width, height); return; }
     const cells = render.cells(tab.image.toBitmap(), width, height, cols, rows, tab.texts);
     const match = this.finding && this.finding.result && this.finding.result.selectionArea;
     if (match && match.width) render.highlight(cells, cols, rows, match);
     this.out.write(render.encode(cells, this.prev, cols, rows, this.mode, PAGE_TOP));
     this.prev = cells;
+    if (this.editing !== null || this.finding) this.placeCursor();
+  }
+
+  /**
+   * The page as a picture. Kitty: the PNG, drawn into the page's cells, the
+   * one before it removed once it is up, so nothing flickers. Sixel: placed
+   * by cell in tiles xterm will take.
+   */
+  drawPicture(image, width, height) {
+    let seq;
+    if (this.graphics === 'kitty') {
+      const old = this.imageId;
+      this.imageId = old === 1 ? 2 : 1;
+      seq = `\x1b[${PAGE_TOP};1H${graphics.kittyImage(image.toPNG(), this.imageId, this.cols, this.pageRows)}${graphics.kittyDelete(old)}`;
+    } else {
+      const img = { width, height, bpp: 4, data: image.toBitmap() };
+      const maxH = Math.floor(Math.min(height, this.pageRows * this.cellH) / 6) * 6;
+      seq = graphics.sixelTiles(img, maxH, this.cellW, this.cellH, PAGE_TOP).toString('latin1');
+    }
+    this.out.write(seq);
     if (this.editing !== null || this.finding) this.placeCursor();
   }
 
@@ -560,10 +657,11 @@ class TerminalBrowser {
       return;
     }
     if (ev.row < PAGE_TOP || ev.row > this.rows - 1) return;
-    const x = (ev.col - 1) * CELL_W + CELL_W / 2;
-    const y = (ev.row - PAGE_TOP) * CELL_H + CELL_H / 2;
+    const cw = this.pageWidth / this.cols, ch = this.pageHeight / this.pageRows;
+    const x = (ev.col - 1) * cw + cw / 2;
+    const y = (ev.row - PAGE_TOP) * ch + ch / 2;
     if (ev.action === 'wheel') {
-      wc.sendInputEvent({ type: 'mouseWheel', x, y, deltaX: 0, deltaY: ev.button === 'up' ? 3 * CELL_H : -3 * CELL_H });
+      wc.sendInputEvent({ type: 'mouseWheel', x, y, deltaX: 0, deltaY: ev.button === 'up' ? 3 * ch : -3 * ch });
       return;
     }
     const button = ev.button === 'right' ? 'right' : ev.button === 'middle' ? 'middle' : 'left';
@@ -643,7 +741,7 @@ function run(argv = process.argv) {
   process.on('SIGTERM', () => bail());
   process.on('SIGHUP', () => bail());
   app.on('window-all-closed', () => {});
-  app.whenReady().then(() => browser.start(), bail);
+  app.whenReady().then(() => browser.start()).catch(bail);
 }
 
 module.exports = { run, addressFor, freeName, monoCss, tabStrip, TerminalBrowser, COLLECT_TEXT };

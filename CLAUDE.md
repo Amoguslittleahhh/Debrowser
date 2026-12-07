@@ -90,6 +90,14 @@ environment the release workflow sets:
 
 Run locally without those variables and it prints the notes and credit alone.
 
+### The terminal browser's npm package
+
+`terminal-debrowser` (`terminal/` on `claude/terminal-debrowser`) is published
+with each Debrowser release: the Release workflow starts
+`terminal-publish.yml` on that branch, which publishes `terminal/package.json`'s
+version if npm does not have it yet. Bump that version on the branch to put the
+package in the next release; pushing it publishes nothing by itself.
+
 ### Betas and staged rollouts
 
 A beta is a release run with `beta: true`: published as a prerelease, offered

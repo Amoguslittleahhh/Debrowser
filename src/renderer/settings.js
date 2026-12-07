@@ -101,6 +101,12 @@ const SECTIONS = {
       unavailable: (state) => (state.prefs.design === 'legacy' ? 'The legacy design shows your frequent sites instead.' : '')
     },
     {
+      key: 'newtabWallpaper',
+      label: 'New tab wallpaper',
+      hint: 'PNG, JPEG, GIF, WebP, AVIF or SVG, up to 25 MB.',
+      type: 'wallpaper'
+    },
+    {
       key: 'theme',
       label: 'Theme',
       type: 'select',
@@ -292,6 +298,12 @@ const SECTIONS = {
       key: 'warnDangerousSites',
       label: 'Warn before dangerous sites',
       hint: 'Before known phishing or malware sites, and lookalike names of sites you use. Checked on this computer.',
+      type: 'checkbox'
+    },
+    {
+      key: 'followRedirects',
+      label: 'Follow redirects to other sites',
+      hint: 'Turn off to be asked before a site sends you to a different site.',
       type: 'checkbox'
     },
     {
@@ -1614,6 +1626,31 @@ function buildControl(spec) {
           input.value = String(v);
           show(v);
           fill();
+        }
+      };
+    }
+
+    case 'wallpaper': {
+      const wrap = document.createElement('div');
+      wrap.className = 'wallpaper-control';
+      const choose = smallButton('Choose image…');
+      const remove = smallButton('Remove');
+      remove.classList.remove('reveal');
+      const status = document.createElement('span');
+      status.className = 'unit';
+      status.setAttribute('role', 'status');
+      choose.addEventListener('click', async () => {
+        const r = await api.request('choose-wallpaper');
+        status.textContent = r && !r.ok && !r.cancelled ? r.reason : '';
+      });
+      remove.addEventListener('click', () => { status.textContent = ''; api.request('clear-wallpaper'); });
+      wrap.append(choose, remove, status);
+      return {
+        node: wrap,
+        input: null,
+        write(value) {
+          choose.textContent = value ? 'Change…' : 'Choose image…';
+          remove.hidden = !value;
         }
       };
     }

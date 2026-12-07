@@ -2299,20 +2299,25 @@ class BrowserShell {
           additionalArguments: preloadArgs(this.prefs)
         }
       });
-      // Below an open menu, not over it: Ctrl+M with the menu open put the
-      // menu underneath the panel.
-      const root = this.window.contentView;
-      const sheet = this.sheetView ? root.children.indexOf(this.sheetView) : -1;
-      root.addChildView(this.panelView, sheet === -1 ? undefined : sheet);
-      this.bindShortcuts(this.panelView.webContents);
-      loadUi(this.panelView.webContents, 'panel.html');
+      const view = this.panelView;
+      this.bindShortcuts(view.webContents);
+      // Shown only once panel.html has loaded: a fresh renderer's first frame
+      // is white whatever the view's background, a flash on every open in dark mode.
+      view.webContents.once('did-finish-load', () => {
+        if (this.panelView !== view) return;
+        // Below an open menu, not over it: Ctrl+M with the menu open put the
+        // menu underneath the panel.
+        const root = this.window.contentView;
+        const sheet = this.sheetView ? root.children.indexOf(this.sheetView) : -1;
+        root.addChildView(view, sheet === -1 ? undefined : sheet);
+      });
+      loadUi(view.webContents, 'panel.html');
     } else if (this.panelView) {
       // Destroy rather than hide. A task manager that costs a live renderer
       // while closed would be an embarrassing thing for this browser to ship.
-      try {
-        this.window.contentView.removeChildView(this.panelView);
-        this.panelView.webContents.close();
-      } catch { /* already gone */ }
+      // Separate: closed before it loaded, it was never added.
+      try { this.window.contentView.removeChildView(this.panelView); } catch { /* not added */ }
+      try { this.panelView.webContents.close(); } catch { /* already gone */ }
       this.panelView = null;
     }
 

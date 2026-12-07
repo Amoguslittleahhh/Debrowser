@@ -236,6 +236,8 @@ function serve(log = () => {}, partitions = []) {
     // Extensions' calls to the browser (extensions.js `bridge`), each carrying
     // its extension's token: nothing is answered without a known one.
     if (url.hostname === 'ext-bridge') return answerBridge(url, request);
+    // The new tab wallpaper, behind its per-run token (wallpaper.js).
+    if (url.hostname === 'wallpaper') return wallpaper ? wallpaper.serve(url) : new Response('Not found', { status: 404 });
     // The host names the page; the path names a file belonging to it, so
     // `debrowser://settings/settings.css` works without a second registration.
     // `hasOwn`, because a bare index reaches the prototype chain:
@@ -275,6 +277,8 @@ function serve(log = () => {}, partitions = []) {
 /** The extensions store's bridge, set once extensions exist (main.js). */
 let bridge = null;
 function setBridge(fn) { bridge = fn; }
+let wallpaper = null;
+function setWallpaper(w) { wallpaper = w; }
 
 async function answerBridge(url, request) {
   const headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
@@ -375,6 +379,7 @@ function titleFor(url) {
 }
 
 module.exports = {
+  setWallpaper,
   SCHEME, PAGES, PAGES_DIR, NEW_TAB_URL, SETTINGS_URL, HISTORY_URL, DOWNLOADS_URL, PASSWORDS_URL, TOR_URL, WELCOME_URL,
   INSECURE_URL, DANGER_URL, SAFETY_URL, RECEIPT_URL, WHATS_NEW_URL, READER_URL, STYLE_URL, FINGERPRINT_URL, BLANK_URL, registerScheme, serveSession, serve, UI_SCHEME, uiUrl, loadUi, isInternal, pageName, titleFor, fromWebPage, setBridge
 };

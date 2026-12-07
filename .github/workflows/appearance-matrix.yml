@@ -1,0 +1,142 @@
+# Every combination of Settings > Appearance, on packaged builds of all three
+# systems (src/main/testing/features/appearance-matrix.js). Hours of runner
+# time, so only when started by hand, or when this file changes on
+# research-build (workflow_dispatch needs the file on the default branch),
+# so a full rerun is a push of an edit here.
+name: Appearance matrix
+
+on:
+  push:
+    branches: [claude/research-build]
+    paths: [.github/workflows/appearance-matrix.yml, .github/appearance-recheck.json]
+  workflow_dispatch:
+    inputs:
+      linux:
+        description: Linux jobs (0 skips)
+        default: '8'
+      windows:
+        description: Windows jobs (0 skips)
+        default: '40'
+      macos:
+        description: macOS jobs (0 skips)
+        default: '10'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      runs: ${{ steps.plan.outputs.runs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+      - id: plan
+        shell: python
+        run: |
+          import json, os
+          n = {'linux': int('${{ inputs.linux || 8 }}'), 'windows': int('${{ inputs.windows || 40 }}'), 'macos': int('${{ inputs.macos || 10 }}')}
+          os_name = {'linux': 'ubuntu-latest', 'windows': 'windows-latest', 'macos': 'macos-latest'}
+          runs = []
+          # A re-check instead of the whole walk, while this file exists:
+          # [{"system": "windows", "walk": "all", "fix": {...}, "jobs": 4} or {..., "list": [n, ...]}]
+          if os.path.exists('.github/appearance-recheck.json'):
+            for r in json.load(open('.github/appearance-recheck.json')):
+              for j in range(r.get('jobs', 1)):
+                runs.append({'system': r['system'], 'os': os_name[r['system']], 'walk': r['walk'], 'job': j, 'jobs': r.get('jobs', 1),
+                  'fix': json.dumps(r.get('fix', {})), 'list': ','.join(map(str, r.get('list', []))), 'instances': '1' if r.get('list') else ''})
+            n = {}
+          for system, jobs in n.items():
+            if not jobs: continue
+            runs += [{'system': system, 'os': os_name[system], 'walk': 'all', 'job': j, 'jobs': jobs} for j in range(jobs)]
+            if system == 'windows': runs += [{'system': system, 'os': os_name[system], 'walk': 'stops', 'job': j, 'jobs': 2} for j in range(2)]
+            if system == 'macos': runs += [{'system': system, 'os': os_name[system], 'walk': 'stops', 'job': 0, 'jobs': 1}]
+            runs += [{'system': system, 'os': os_name[system], 'walk': 'restart', 'job': 0, 'jobs': 1}]
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('runs=' + json.dumps(runs) + '\n')
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux, os: ubuntu-latest, flags: --linux dir }
+          - { system: windows, os: windows-latest, flags: --win dir }
+          - { system: macos, os: macos-latest, flags: --mac dir }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Ensure the Electron binary is present
+        shell: bash
+        run: node -e "require('electron')" > /dev/null || npm rebuild electron || node node_modules/electron/install.js
+      - name: Package (unsigned, unpacked)
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder ${{ matrix.flags }} --publish never
+      - name: Pack the app
+        shell: bash
+        run: tar -cf app.tar -C dist $(cd dist && ls -d *-unpacked mac* 2>/dev/null)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ matrix.system }}
+          path: app.tar
+          retention-days: 3
+
+  walk:
+    needs: [plan, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.runs) }}
+    name: ${{ matrix.system }} ${{ matrix.walk }} ${{ matrix.job }}/${{ matrix.jobs }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        with:
+          name: app-${{ matrix.system }}
+      - name: Unpack
+        shell: bash
+        run: mkdir dist && tar -xf app.tar -C dist && ls dist
+      - name: Walk
+        shell: bash
+        env:
+          APPEARANCE_FIX: ${{ matrix.fix }}
+          APPEARANCE_LIST: ${{ matrix.list }}
+          APPEARANCE_INSTANCES: ${{ matrix.instances }}
+        run: |
+          case "${{ matrix.system }}" in
+            windows) bin=dist/win-unpacked/Debrowser.exe ;;
+            macos)   bin=$(ls -d dist/mac*/Debrowser.app | head -1)/Contents/MacOS/Debrowser ;;
+            *)       bin=dist/linux-unpacked/debrowser ;;
+          esac
+          if [ "${{ matrix.walk }}" = restart ]; then
+            node tools/appearance-restart.mjs "$bin" 40 appearance-out/restart
+          else
+            node tools/appearance-matrix.mjs "$bin" ${{ matrix.job }} ${{ matrix.jobs }} ${{ matrix.walk }} appearance-out
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: out-${{ matrix.system }}-${{ matrix.walk }}-${{ matrix.job }}
+          path: |
+            appearance-out/**/summary.json
+            appearance-out/job-*.json
+            appearance-out/**/failures.jsonl
+            appearance-out/**/restart.jsonl
+            appearance-out/**/*.png
+          if-no-files-found: ignore
