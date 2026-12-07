@@ -43,7 +43,7 @@ npm i -g terminal-debrowser            # or install the terminal-debrowser comma
 To try this branch before its version is on npm, pack and install it from a clone:
 
 ```sh
-git clone --depth 1 -b claude/headless-debrowser https://github.com/Amoguslittleahhh/Debrowser
+git clone --depth 1 -b claude/terminal-debrowser https://github.com/Amoguslittleahhh/Debrowser
 cd Debrowser/terminal
 npm pack                               # makes terminal-debrowser-<version>.tgz
 npm i -g ./terminal-debrowser-*.tgz

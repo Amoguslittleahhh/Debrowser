@@ -8,7 +8,7 @@ name: Terminal browser
 
 on:
   push:
-    branches: [claude/headless-debrowser]
+    branches: [claude/terminal-debrowser]
     paths: [terminal/**, .github/workflows/terminal.yml]
   workflow_dispatch:
 
