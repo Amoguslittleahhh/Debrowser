@@ -2302,36 +2302,11 @@ body[data-band="true"][data-layout="left"][data-sidebar-open="true"]:not(.slidin
 }
 
 /*
- * The address bar is centred on the window, not on what is left between the
- * buttons either side of it - those are never the same width, so a bar that
- * filled the gap sat visibly off to one side. It keeps clear of both sides by
- * `--omni-side`, and below a width where that would leave it too narrow it goes
- * back to filling the gap.
+ * The address bar fills the row between the navigation buttons and the
+ * buttons on the right, however wide the window is (owner, 2026-12-07). It was
+ * centred on the window and capped at 840px, which left an empty gap on both
+ * sides of a wide window.
  */
-body:not([data-layout="left"]) .omnibox { --omni-side: 230px; }
-body.incognito .omnibox { --omni-side-extra: 110px; }
-@media (min-width: 900px) {
-  body:not([data-layout="left"]) .omnibox,
-  body[data-band="true"][data-layout="left"] .omnibox {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    /* The allowance, or what is really beside it if that is wider - measured
-       by `fitOmnibox` in chrome.js, because the right side holds a private
-       pill whose words change and buttons that come and go. A constant alone
-       let the onion button slide under the bar in a private window. */
-    width: min(840px, calc(100vw - 2 * max(var(--omni-side) + var(--omni-side-extra, 0px), var(--omni-fit, 0px))));
-    margin: 0;
-    transform: translate(-50%, -50%);
-  }
-}
-
-@media (min-width: 900px) {
-  /* Everything after the back, forward and reload goes to the right end, now
-     the address bar no longer fills the row between them. */
-  body:not([data-layout="left"]) .toolbar .nav,
-  body[data-band="true"][data-layout="left"] .toolbar .nav { margin-right: auto; }
-}
 
 /* The Protected video button, in the address bar with the page's other actions. */
 .omnibox .onion-btn {
@@ -2728,14 +2703,5 @@ body[data-design="calm"][data-theme="dark"]:not([data-layout="left"]) .tab.activ
   }
 }
 
-/*
- * Calm's signature: a soft wash of the accent breaking over the top-left of
- * the frame, as light through a window, fading out before it reaches the page.
- * Fixed to the window, so the tab row and the toolbar share one glow; gone by
- * the frame's bottom edge, so it meets the plain gutters round the card.
- */
-body[data-design="calm"]:not([data-layout="left"]) :is(.tabstrip, .toolbar) {
-  background:
-    radial-gradient(ellipse 820px 84px at 0 0, color-mix(in srgb, var(--accent) 32%, transparent), transparent) fixed,
-    var(--strip);
-}
+/* Calm's frame is one flat tint. The accent glow that broke over the top-left
+   corner was removed: a soft gradient blob is the look of a generated template. */
