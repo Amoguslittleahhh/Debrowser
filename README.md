@@ -28,14 +28,16 @@ and the smoke test checks it. It has only been tried against test rules, not
 the real filter lists in daily use. To build it yourself: `npm run
 build:adblock` (needs Rust), then turn the setting on.
 
-### Private windows: which relays a tab uses (alpha, no screen yet)
+### Private windows: which relays a tab uses (beta)
 
-The groundwork for a circuit panel: Debrowser records which Tor circuit each
-private tab used and names its relays, with each relay's country looked up
-from the GeoIP database Tor itself ships (`src/main/incognito/geoip.js`), so
-no relay address leaves your computer to be looked up. There is no panel
-showing it yet. Along with it, "new circuit" and moving a tab to another site
-now close the old circuit first, and decoy loads wait for their own circuit.
+Under the padlock in a private window, the site panel shows the Tor circuit
+the site uses, as Tor Browser does: this browser, then the guard (or bridge),
+middle and exit relays with flag, country and address, then the site, and
+"New circuit for this site". Each relay's country comes from the GeoIP
+database Tor itself ships (`src/main/incognito/geoip.js`), so no relay address
+leaves your computer to be looked up. "New circuit" and moving a tab to
+another site close the old circuit first, and decoy loads wait for their own
+circuit. Also on `claude/master-build`, not yet in a release.
 
 ### Tab groups and a small window for links (Labs, beta)
 
