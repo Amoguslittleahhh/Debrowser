@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- **Built-in pages no longer fill the developer console with errors.** The new tab page loads its typefaces without blocked-font errors, and a site with no icon no longer logs a "Failed to load resource" error on the new tab page or in History. Nothing looks different.
 - **microsoft.com and Outlook open again.** Both turned Debrowser away with "Your request has been blocked", taking it for an automated program, because it left out the browser-identifying headers every Chrome-based browser sends. It now sends them, with its own engine's details, in windows and in the terminal.
 - **Signing in to Google works again.** Since 1.9.1, Google refused sign-in with "This browser or app may not be secure". Debrowser now tells Google's sign-in pages exactly what it is, its own name and engine, which Google accepts. Every other site still sees the plain Chrome description it saw before. This works in private windows and in the terminal too.
 - **The notice when Google refuses sign-in shows again.** Google's "This browser or app may not be secure" page arrives without a full page load, so Debrowser missed it and its notice, with the way to open the site in your usual browser, never appeared.
