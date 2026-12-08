@@ -22,8 +22,8 @@ const TRUSTED = require('./trusted-sites.json');
 const TRUSTED_ENDINGS = /\.(gov|mil|gov\.sg|edu\.sg|gov\.uk|gov\.au|gc\.ca|gouv\.fr|bund\.de|go\.jp|gov\.in|gov\.my|go\.id|gov\.ph|go\.th|gov\.cn|gov\.hk|govt\.nz|europa\.eu)$/i;
 
 let guard;
-/** The setting (Settings → Privacy), as main.js or the terminal reads it. */
-let isOn = () => true;
+/** The Labs setting, as main.js or the terminal reads it. Off until told. */
+let isOn = () => false;
 function configure({ enabled }) { if (enabled) isOn = enabled; }
 
 function engine() {
@@ -82,7 +82,7 @@ const isGesture = (type) => /^(mouseDown|rawKeyDown|keyDown|gestureTap|touchEnd)
  * tells the user (info: { from, to, verdict, kind }) and `go()` loads `to`
  * anyway. Returns nothing; everything is undone with the renderer.
  */
-function bind(wc, { enabled = isOn, held = () => {} } = {}) {
+function bind(wc, { enabled = () => isOn(), held = () => {} } = {}) {
   const g = engine();
   if (!g || wc.isDestroyed()) return;
   const id = wc.id;

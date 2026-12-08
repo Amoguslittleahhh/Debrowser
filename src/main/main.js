@@ -45,7 +45,7 @@ const platform = require('./platform');
 const { TabManager, BROWSING_PARTITION } = require('./tabs/tab-manager');
 const { sweepThumbnails, sweepThumbnailsSync, setLightVideo, setSiteSpare, setFirstPaintArgs } = require('./tabs/tab');
 const { BrowserShell, WAYLAND, preloadArgs } = require('./window');
-const { Prefs, applyPrefs, ZOOM_STEPS, BUDGET_MB, SCHEMA } = require('./prefs');
+const { Prefs, applyPrefs, ZOOM_STEPS, SCHEMA } = require('./prefs');
 const { Updater } = require('./updater');
 const { SiteZoom } = require('./zoom');
 const { SitePrefs } = require('./data/site-prefs');
@@ -1370,10 +1370,10 @@ function main() {
         // Redirects and pop-ups against the user's will (redirect-guard.js).
         // With "Follow redirects" off, redirect-hold.js already holds every
         // move to another site, so the guard only looks at pop-ups then.
-        redirectGuard.configure({ enabled: () => prefs?.get('redirectGuard') !== false });
+        redirectGuard.configure({ enabled: () => prefs?.get('labRedirectGuard') === true });
         seedRedirectGuard();
         redirectGuard.bind(tab.wc, {
-          enabled: () => prefs?.get('redirectGuard') !== false && prefs?.get('followRedirects') !== false,
+          enabled: () => prefs?.get('labRedirectGuard') === true && prefs?.get('followRedirects') !== false,
           held: ({ from, to }, go) => {
             const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'This site'; } };
             runCommand.toast(`${host(from)} tried to send you to ${host(to)}`, 'Go there', go);
@@ -5585,23 +5585,6 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
         break;
       }
 
-      case 'set-budget': {
-        // Through the preference, like Settings' budget field. Writing
-        // `cfg` directly was undone by the next `applyPrefs` and forgotten at
-        // restart. Clamped to the range the preference accepts, so a value
-        // just outside it is honoured as near as allowed rather than dropped.
-        const mb = Number(payload?.mb);
-        if (!Number.isFinite(mb)) break;
-        const clamped = Math.min(BUDGET_MB.max, Math.max(BUDGET_MB.min, Math.round(mb)));
-        // A `--budget` on the command line outranks the preference, so saving
-        // one would change nothing this run; the slider then adjusts the run
-        // itself, as it always did, and leaves the saved value alone.
-        if (cfg.pinned?.memoryBudgetMB) { cfg.memoryBudgetMB = clamped; break; }
-        if (!prefs.set('memoryBudgetMB', clamped)) break;
-        applyPrefs(cfg, prefs, log);
-        break;
-      }
-
       default:
         break;
     }
@@ -5738,7 +5721,7 @@ function senderPage(tabs, shell, sender) {
  * What each of our pages other than Settings may command, gated like the
  * request channel below and for the same reason: the new tab page is one
  * navigation away from being a website, and with the whole command surface it
- * could `set-pref` a homepage or `set-budget` the governor. Each list is
+ * could `set-pref` a homepage. Each list is
  * exactly what that page's script sends, plus the two every page's bridge
  * sends on its own - `page-dirty` from theme.js and `zoom` from the preload's
  * Ctrl+wheel handler.

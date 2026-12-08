@@ -13,10 +13,10 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Your most-used sites when you click into an empty address bar.** Before you type anything, the address bar lists the sites you visit most, as Firefox and Zen do.
 - **Debrowser in a terminal on Windows and macOS.** `debrowser --terminal` now works on Windows (in Command Prompt, PowerShell or Windows Terminal; the installer adds the `debrowser` command) and on macOS (the program inside the app, with no Dock icon), as well as on Linux. See In a terminal in the guide.
 
-- **Sites can no longer send you somewhere you didn't choose.** Debrowser now blocks pop-ups you didn't ask for and stops a page jumping to another site when you didn't click a link to it, in normal windows, private windows and `debrowser --terminal`. A notice says where the page tried to go, with a button to go there anyway (Ctrl+G in a terminal). Well-known sites, banks, government sites and the sites you have bookmarked or saved passwords for are trusted. Turn it off in Settings › Search and startup › Stop sites sending you elsewhere on their own. Next to it, Follow redirects to other sites can be turned off to be asked before any site sends you to a different one.
-
 ### Improved
 
+- **The task manager no longer has a budget slider.** The memory budget is still shown at the top, and you change it in Settings under Memory budget.
+- **Follow redirects to other sites can be turned off.** In Settings › Search and startup; Debrowser then asks before any site sends you to a different one.
 - **The address bar fills the toolbar.** It now stretches all the way to the buttons on either side, at any window width, instead of stopping at a fixed width in the middle.
 - **Settings, History and the other built-in pages look more like each design.** Calm, Ledger and Grid take their layout from published design systems people made (Firefox's, Radix and IBM's Carbon): a quieter mark on the selected section, plainer labels, and no glow on Calm's tab bar. Each design also has a touch of its own: Calm's boxes carry a hint of the accent, Ledger has a double rule under the header, Paper sets its notes in italics, and Grid has a large, light title.
 - **Private windows change Tor circuits over time, without reloading anything.** Tor moves to a new circuit every ten minutes, but the browser kept reusing a site's open connection, so a tab could stay on its first circuit for hours. Now, after ten minutes, a tab that is not loading anything quietly drops its connections and its next request goes over a new circuit, with no reload and the page left exactly as it was. Going to another page of the same site does the same. A tab still downloading or holding a live connection, such as a chat, keeps its circuit until that ends.
@@ -62,6 +62,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### In Labs
 
+- **Stop sites sending you somewhere you didn't choose.** Turn it on in Settings › Labs. Debrowser then blocks pop-ups you didn't ask for and stops a page jumping to another site when you didn't click a link to it, in normal windows, private windows and `debrowser --terminal`. A notice says where the page tried to go, with a button to go there anyway (Ctrl+G in a terminal). Well-known sites, banks, government sites and the sites you have bookmarked or saved passwords for are trusted.
 - **Faster ad blocking, in Rust.** A Labs setting checks each request with Brave's open-source ad-blocking engine (adblock-rust) instead of Ghostery's, about twice as fast per request and with less memory churn while pages load. It uses about 7 MB more memory at rest, because Ghostery still handles element hiding. Rules that would swap in a harmless stand-in script block the script instead. It also leaves a site's own content security rules in force alongside the filters' rather than letting a filter override them, and judges a link you follow by the site it goes to.
 
 ## 2.6.3

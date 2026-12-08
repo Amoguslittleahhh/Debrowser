@@ -17,8 +17,9 @@
  * pictures on where Windows' built-in one keeps them. The page must come
  * exactly the size of the page's cells in pixels - never scaled down, so
  * never blurry - and without the block mode's monospace text.
- * Last, the redirect guard: a page that jumps to another site on its own is
- * stopped with a notice, and Ctrl+G goes there.
+ * Last, the redirect guard (a Labs setting, turned on for that run): a page
+ * that jumps to another site on its own is stopped with a notice, and Ctrl+G
+ * goes there.
  * Used by .github/workflows/terminal-mode.yml.
  */
 
@@ -124,13 +125,33 @@ function session(url, kind) {
   });
 }
 
-/** The end of debrowser --terminal's log, which says what it took the terminal for. */
-function log() {
+/** The normal profile's folder, which the terminal reads its Labs settings from. */
+function profile() {
   const os = require('os');
   const path = require('path');
-  const base = process.platform === 'win32' ? process.env.APPDATA : process.platform === 'darwin'
-    ? path.join(os.homedir(), 'Library', 'Application Support') : (process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'));
-  try { return require('fs').readFileSync(path.join(base, 'Debrowser', 'Terminal', 'terminal.log'), 'utf8').split('\n').filter((l) => l.startsWith('terminal:')).slice(-2).join(' | '); } catch (err) { return err.message; }
+  return path.join(process.platform === 'win32' ? process.env.APPDATA : process.platform === 'darwin'
+    ? path.join(os.homedir(), 'Library', 'Application Support') : (process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config')), 'Debrowser');
+}
+
+/** Runs `fn` with the Labs redirect guard on, then puts the preferences back as they were. */
+async function withLab(fn) {
+  const fs = require('fs');
+  const file = require('path').join(profile(), 'preferences.json');
+  let before = null;
+  try { before = fs.readFileSync(file, 'utf8'); } catch { /* none yet */ }
+  let prefs = {};
+  try { prefs = JSON.parse(before || '{}'); } catch { /* unreadable: replaced for the run */ }
+  fs.mkdirSync(profile(), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ ...prefs, labRedirectGuard: true }));
+  try { return await fn(); } finally {
+    if (before === null) fs.rmSync(file, { force: true }); else fs.writeFileSync(file, before);
+  }
+}
+
+/** The end of debrowser --terminal's log, which says what it took the terminal for. */
+function log() {
+  const path = require('path');
+  try { return require('fs').readFileSync(path.join(profile(), 'Terminal', 'terminal.log'), 'utf8').split('\n').filter((l) => l.startsWith('terminal:')).slice(-2).join(' | '); } catch (err) { return err.message; }
 }
 
 /** '' when the last whole picture is the page, sharp; else what is wrong. */
@@ -176,7 +197,7 @@ server.listen(0, '127.0.0.1', async () => {
   const url = `http://127.0.0.1:${server.address().port}/`;
   let ok = await session(url, '');
   for (const kind of process.platform === 'win32' ? ['sixel'] : ['kitty', 'sixel']) if (ok) ok = await session(url, kind);
-  if (ok) ok = await session(`${url}guard`, 'guard');
+  if (ok) ok = await withLab(() => session(`${url}guard`, 'guard'));
   server.close();
   setTimeout(() => process.exit(ok ? 0 : 1), 200).unref();
 });

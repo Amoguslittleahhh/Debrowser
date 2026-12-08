@@ -16,6 +16,7 @@ module.exports = async function redirectGuardFeature(t) {
     check('Redirect guard: this build has the Rust module', false, 'no adblock.node - run npm run build:adblock');
     return;
   }
+  prefs.set('labRedirectGuard', true);   // a Labs setting, off by default
   {
     const SPOT = { link: [100, 50], button: [100, 150], blank: [700, 450] };
     const run = async (mode, { to = '', ad = '', frame = '', click = null } = {}) => {
@@ -86,9 +87,8 @@ module.exports = async function redirectGuardFeature(t) {
       tabs.close(tab.id);
     }
     // Off in Settings: the page's own redirect goes again.
-    prefs.set('redirectGuard', false);
+    prefs.set('labRedirectGuard', false);
     const off = await run('timer', { to: other() });
-    prefs.set('redirectGuard', true);
     check('Redirect guard: off in Settings lets a page redirect by itself', !off.stayed, off.at);
   }
 

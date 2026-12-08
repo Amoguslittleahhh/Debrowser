@@ -219,8 +219,8 @@ jobs:
             node tools/tor/fetch-tor.js
           fi
 
-      # The Rust module (native/adblock): the redirect guard's rules, on by
-      # default, and the Labs ad-blocking engine (Brave's adblock-rust).
+      # The Rust module (native/adblock): the Labs redirect guard's rules and
+      # the Labs ad-blocking engine (Brave's adblock-rust).
       # Built before the smoke test, so both are checked there, and before
       # packaging, which ships it as resources/adblock. Every runner has
       # rustup; macOS builds both architectures, as for Tor. A build without

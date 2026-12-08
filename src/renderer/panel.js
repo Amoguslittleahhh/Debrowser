@@ -19,15 +19,10 @@ const el = {
   totalLabel: document.getElementById('total-label'),
   list: document.getElementById('tab-list'),
   stats: document.getElementById('stats'),
-  close: document.getElementById('close'),
-  budgetInput: document.getElementById('budget-input'),
-  budgetOut: document.getElementById('budget-out')
+  close: document.getElementById('close')
 };
 
 const rows = new Map();
-let budgetPinnedByUser = false;
-/** What the last release of the slider asked for, until the browser reports it. */
-let budgetSent = null;
 
 // In the words the tab strip's hover card uses (chrome.js, tierLabel), not
 // the governor's own names for its tiers: one tab, one description.
@@ -169,18 +164,6 @@ function render(state) {
 
   el.pressure.textContent = PRESSURE_TEXT[state.pressure] || state.pressure;
   el.pressure.dataset.pressure = state.pressure;
-
-  // Held while dragging, and released once the browser reports the value the
-  // drag set - after that the slider follows it again, including changes made
-  // from Settings.
-  if (budgetPinnedByUser && budgetSent !== null && state.budgetMB === budgetSent) {
-    budgetPinnedByUser = false;
-    budgetSent = null;
-  }
-  if (!budgetPinnedByUser) {
-    el.budgetInput.value = String(state.budgetMB);
-    el.budgetOut.textContent = `${state.budgetMB} MB`;
-  }
 
   renderRows(state.tabs);
 
@@ -455,26 +438,6 @@ function describe(tab) {
 
 el.close.append(crossIcon());
 el.close.addEventListener('click', () => api.send('toggle-panel'));
-
-el.budgetInput.addEventListener('input', () => {
-  budgetPinnedByUser = true;
-  budgetSent = null;
-  el.budgetOut.textContent = `${el.budgetInput.value} MB`;
-});
-
-el.budgetInput.addEventListener('change', () => {
-  budgetSent = Number(el.budgetInput.value);
-  api.send('set-budget', { mb: budgetSent });
-});
-
-// Dragged away and back to where it started, the slider fires no `change`,
-// so nothing was sent and nothing ever let it follow the setting again. Let
-// go without a change, it follows again at once.
-const letGo = () => setTimeout(() => {
-  if (budgetPinnedByUser && budgetSent === null) budgetPinnedByUser = false;
-}, 0);
-el.budgetInput.addEventListener('pointerup', letGo);
-el.budgetInput.addEventListener('blur', letGo);
 
 api.onState((state) => {
   applyThemePrefs(state.prefs);
