@@ -301,12 +301,6 @@ const SECTIONS = {
       type: 'checkbox'
     },
     {
-      key: 'redirectGuard',
-      label: 'Stop sites sending you elsewhere on their own',
-      hint: 'Blocks pop-ups you didn’t ask for, and stops a page jumping to another site when you didn’t click a link to it.',
-      type: 'checkbox'
-    },
-    {
       key: 'followRedirects',
       label: 'Follow redirects to other sites',
       hint: 'Turn off to be asked before a site sends you to a different site.',
@@ -685,6 +679,13 @@ const SECTIONS = {
       key: 'labQuickWindow',
       label: 'A small window for links from other apps',
       hint: 'Links from other apps open in a small window. Keep one as a tab with Open in Debrowser.',
+      type: 'checkbox'
+    },
+    {
+      key: 'labRedirectGuard',
+      label: 'Stop sites sending you elsewhere on their own',
+      hint: 'Blocks pop-ups you didn’t ask for, and stops a page jumping to another site when you didn’t click a link to it. Also in private windows and in a terminal.',
+      unavailable: (state) => (state.rustBlocker === false ? 'This copy of Debrowser was built without it.' : ''),
       type: 'checkbox'
     }
   ],

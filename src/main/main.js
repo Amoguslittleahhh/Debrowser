@@ -1369,10 +1369,10 @@ function main() {
         // Redirects and pop-ups against the user's will (redirect-guard.js).
         // With "Follow redirects" off, redirect-hold.js already holds every
         // move to another site, so the guard only looks at pop-ups then.
-        redirectGuard.configure({ enabled: () => prefs?.get('redirectGuard') !== false });
+        redirectGuard.configure({ enabled: () => prefs?.get('labRedirectGuard') === true });
         seedRedirectGuard();
         redirectGuard.bind(tab.wc, {
-          enabled: () => prefs?.get('redirectGuard') !== false && prefs?.get('followRedirects') !== false,
+          enabled: () => prefs?.get('labRedirectGuard') === true && prefs?.get('followRedirects') !== false,
           held: ({ from, to }, go) => {
             const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'This site'; } };
             runCommand.toast(`${host(from)} tried to send you to ${host(to)}`, 'Go there', go);

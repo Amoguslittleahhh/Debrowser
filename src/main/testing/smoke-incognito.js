@@ -574,6 +574,7 @@ async function run({ app, tabs, shell, downloads, tripwire, circuits, camouflage
 
   // The redirect guard is on here too: a page that sends you to another site
   // by itself, with no click, stays where it is.
+  prefs?.set('labRedirectGuard', true);   // Labs, off by default
   const guardTab = tabs.create({ url: `${url('guard', 'guard.html')}?mode=timer&to=${encodeURIComponent(url('other', 'idle.html'))}` });
   await waitFor(() => guardTab.isLive && !guardTab.loading && /mode=timer/.test(guardTab.url), 15_000);
   await sleep(2500);

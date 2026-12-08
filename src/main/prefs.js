@@ -262,6 +262,8 @@ const SCHEMA = {
   // to an ordinary setting, or goes, in a later release.
   labTabGroups: { def: false, ok: (v) => typeof v === 'boolean' },
   labQuickWindow: { def: false, ok: (v) => typeof v === 'boolean' },
+  // Labs: stop sites sending you elsewhere on their own (protection/redirect-guard.js).
+  labRedirectGuard: { def: false, ok: (v) => typeof v === 'boolean' },
 
 
   // Chrome and Firefox extensions (extensions.js), out of Labs since the
@@ -302,12 +304,10 @@ const SCHEMA = {
   // system's own DNS where its provider offers it, as Chrome does; a named
   // provider is used for every lookup; 'off' leaves DNS as the system has it.
   secureDns: { def: 'automatic', ok: (v) => ['automatic', 'cloudflare', 'quad9', 'google', 'mullvad', 'off'].includes(v) },
-  // Plain-HTTP addresses are tried over HTTPS first (https-first.js):
-  // 'upgrade' falls back quietly, 'strict' asks first, 'off' does neither.
   // Off: a site sending the tab to another site waits for the user's OK (redirect-hold.js).
   followRedirects: { def: true, ok: (v) => typeof v === 'boolean' },
-  // Stop sites sending you elsewhere on their own (protection/redirect-guard.js).
-  redirectGuard: { def: true, ok: (v) => typeof v === 'boolean' },
+  // Plain-HTTP addresses are tried over HTTPS first (https-first.js):
+  // 'upgrade' falls back quietly, 'strict' asks first, 'off' does neither.
   httpsMode: { def: 'upgrade', ok: (v) => v === 'upgrade' || v === 'strict' || v === 'off' },
   // The space links from other apps open in: 'current', or a space's id.
   externalLinksSpace: { def: 'current', ok: (v) => typeof v === 'string' && /^(current|[a-z0-9-]{1,24})$/.test(v) },
