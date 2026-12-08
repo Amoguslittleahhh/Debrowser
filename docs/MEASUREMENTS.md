@@ -3,6 +3,10 @@
 Numbers behind the residency work. Host: linux x64, 4 cores, 16075 MB RAM,
 Electron 44.3.0, software rasterization. PSS unless stated.
 
+Each section names the version it was measured on. Current builds run Electron
+45.2.1 (castLabs, Chromium 156); figures below were not re-measured on it
+unless a section says so.
+
 ## M1 — fixed overhead and marginal renderer cost  (gate: proceed if fixed < 250MB)
 
 Host: linux x64, 4 cores, 16075 MB RAM. Governor OFF, distinct origins, mix=noforms.
@@ -1280,3 +1284,26 @@ No new lever found: this round looked for one in the per-process breakdown
 (browser 118, tabs 177 over 7 renderers, utility 27, zygote 25, GPU 21; our
 browser heap 13MB + 3MB external) and every remaining candidate is one already
 measured null in "Down to the allocator".
+
+## Since 2.6.0: background CPU, animation counting, and the blocker (2026-11 to 2026-12)
+
+Figures as published in `CHANGELOG.md` for 2.6.3 and 2.7.0, Linux.
+
+- **Background CPU, a dozen idle tabs.** Debrowser's own main process went
+  from about 3% of one core to under 0.5%. Reading `smaps_rollup` for every
+  process on every 2-second tick was the cost; memory is now re-read only for
+  a tab whose memory has moved.
+- **Counting animations.** `document.getAnimations()` grows with the square
+  of the number of animations. On a page with 3,000 moving parts the probe's
+  twice-a-second call froze the page for about a fifth of a second each time,
+  dropping it from 22 to 17 frames a second. Counting animation and
+  transition events instead, that page runs as fast as with the check off.
+- **`--optimize-for-size`** made busy pages spend about a tenth longer on
+  their scripts. The Performance profile no longer passes it; the others keep
+  the memory saving.
+- **Fingerprinting list.** Disconnect's fingerprinting and cryptomining lists,
+  which Firefox blocks by default, held 197 domains EasyPrivacy did not
+  (measured 2026-12-01).
+- **Repeat requests for a blocked address.** CNN asked for one blocked ad file
+  15,000 times in 40 seconds, using CPU the whole time; repeat asks now get a
+  slower answer each time.
