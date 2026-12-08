@@ -219,6 +219,21 @@ jobs:
             node tools/tor/fetch-tor.js
           fi
 
+      # The Rust module (native/adblock): the Labs redirect guard's rules and
+      # the Labs ad-blocking engine (Brave's adblock-rust).
+      # Built before the smoke test, so both are checked there, and before
+      # packaging, which ships it as resources/adblock. Every runner has
+      # rustup; macOS builds both architectures, as for Tor. A build without
+      # it has no redirect guard (Settings says so) and Ghostery blocks alone.
+      # The runner's default shell, not bash: on Windows, Git Bash puts its own
+      # `link` ahead of MSVC's link.exe, and Rust's linking then fails.
+      - name: Build the Rust ad-blocking engine
+        run: node tools/build/build-adblock.js
+
+      - name: Build the Rust ad-blocking engine (macOS, Intel)
+        if: matrix.os == 'macos-latest'
+        run: node tools/build/build-adblock.js --arch=x64
+
       # Cheap, and it catches the one class of fault this project has shipped
       # twice: a name used in a scope that does not have it. Under 'use strict'
       # that is a ReferenceError on whatever path touches it - so `node --check`

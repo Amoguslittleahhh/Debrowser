@@ -29,6 +29,7 @@
     "build:passkeys": "node tools/build/build-helper.js passkeys",
     "build:netns": "node tools/build/build-helper.js netns-launch",
     "build:streamview": "node tools/build/build-streamview.js",
+    "build:adblock": "node tools/build/build-adblock.js",
     "test:incognito": "node test/incognito-leak.js",
     "test:release-feed": "node test/release-feed.js",
     "audit": "electron tools/audit/shoot.js --audit --disable-gpu",
