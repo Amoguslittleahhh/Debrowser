@@ -89,8 +89,7 @@
   #findmsg { color: #8b93a3; margin-left: 6px; }
 
   #stage { -ms-flex: 1; flex: 1; position: relative; background: #101318; }
-  #stage iframe, #stage .view { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
-  #stage .off { left: -30000px; } /* hidden by moving, not display:none, which can tear down a control */
+  #stage iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
   #placeholder, #panel {
     position: absolute; left: 0; top: 0; width: 100%; height: 100%;
     background: #16181d; display: none; z-index: 50;
@@ -672,7 +671,11 @@ var Modern = {
     var started = now();
     var poll = window.setInterval(function () {
       var r = Modern.setupResult();
-      if (r[0] === "ok") { window.clearInterval(poll); finish(true, "Ready (WebView2 " + r[1] + ")"); }
+      if (r[0] === "ok") {
+        window.clearInterval(poll);
+        if (!SELFTEST) { settings.newTabEngine = "modern"; saveSettings(); } /* the safer engine, once it works */
+        finish(true, "Ready (WebView2 " + r[1] + ")");
+      }
       else if (r[0]) { window.clearInterval(poll); finish(false, r[1] || r[0]); }
       else if (now() - started > 240000) {
         window.clearInterval(poll);
@@ -762,10 +765,9 @@ var lastMB = null;
 function Tab(url, engine) {
   this.id = nextId++;
   this.url = url;
-  this.title = url;
+  this.title = hostOf(url);
   this.engine = engine === "modern" && Modern.installed() ? "modern" : "classic";
   this.frame = null;     /* classic: the live element in the stage, or null when parked */
-  this.wb = null;        /* classic: the WebBrowser control inside it, when there is one */
   this.loaded = false;
   this.live = false;     /* modern: whether the helper holds a view for it */
   this.zoom = 1;
@@ -776,64 +778,19 @@ function byId(id) { for (var i = 0; i < tabs.length; i++) if (tabs[i].id === id)
 function activeTab() { return byId(activeId); }
 function isLive(tab) { return tab.engine === "modern" ? tab.live : !!tab.frame; }
 
-/* A classic tab's document. Through the WebBrowser control the host can read
-   any page; through an iframe only pages that allow it. */
+/* A classic tab's document, readable only when the page is same-origin.
+   (Tried on Windows 2026-12-08: the WebBrowser control is no better. Once it
+   loads another site, even Navigate and Refresh are "Access is denied".) */
 function frameDoc(tab) {
-  try { var d = tab.wb ? tab.wb.Document : tab.frame.contentWindow.document; d.body; return d; } catch (e) { return null; }
+  try { var d = tab.frame.contentWindow.document; d.body; return d; } catch (e) { return null; }
 }
 
 function setVisible(tab, on) {
-  if (!tab || !tab.frame) return;
-  if (tab.wb) tab.frame.className = on ? "view" : "view off";
-  else tab.frame.style.display = on ? "block" : "none";
+  if (tab && tab.frame) tab.frame.style.display = on ? "block" : "none";
 }
 
-/* Classic tabs use the WebBrowser control: its own window, silent script
-   errors, and the page's real URL and title even across origins. An iframe is
-   the fallback where the control can't be created. */
-var WEBOC = "clsid:8856F961-340A-11D0-A96B-00C04FD705A2";
-function createWebBrowser(tab) {
-  var holder = document.createElement("div");
-  holder.className = "view off";
-  document.getElementById("stage").appendChild(holder);
-  try {
-    holder.innerHTML = "<object classid='" + WEBOC + "' width='100%' height='100%'></object>";
-    /* .object is the control itself; the <object> element's own DOM names
-       (readyState, document) would otherwise shadow the control's. */
-    var wb = holder.firstChild.object;
-    wb.Silent = true; /* throws if the control did not load */
-    tab.frame = holder;
-    tab.wb = wb;
-    wb.Navigate(tab.url);
-    return true;
-  } catch (e) {
-    holder.parentNode.removeChild(holder);
-    return false;
-  }
-}
+function hostOf(url) { var m = /^\w+:\/\/([^\/?#]+)/.exec(url); return m ? m[1].replace(/^www\./, "") : url; }
 
-/* The control has no events we can bind from here, so watch it instead. */
-function pollClassic() {
-  for (var i = 0; i < tabs.length; i++) {
-    var tab = tabs[i];
-    if (!tab.wb) continue;
-    try {
-      if (!tab.wb.Silent) tab.wb.Silent = true;
-      var url = tab.wb.LocationURL, title = tab.wb.LocationName, ready = tab.wb.ReadyState === 4 && !tab.wb.Busy;
-      var changed = false;
-      if (url && /^(https?|ftp|file):/i.test(url) && url !== tab.url) { tab.url = url; changed = true; }
-      if (title && title !== tab.title) { tab.title = title; changed = true; }
-      if (ready && !tab.loaded) { tab.loaded = true; if (tab.zoom !== 1) applyZoom(tab); }
-      if (!ready) tab.loaded = false;
-      if (changed) {
-        addHistory(tab.url, tab.title);
-        showUrl(tab);
-        renderStrip();
-        dirty.session = true;
-      }
-    } catch (e) { tab.pollError = e.message; }
-  }
-}
 
 function realise(tab) {
   if (isLive(tab)) return;
@@ -843,7 +800,6 @@ function realise(tab) {
     return;
   }
   tab.loaded = false;
-  if (createWebBrowser(tab)) return;
   var f = document.createElement("iframe");
   f.setAttribute("frameBorder", "0");
   /* Web content never gets the HTA's trust. "no" is the default; say it anyway. */
@@ -873,10 +829,9 @@ function park(tab) {
     Modern.send(["close", tab.id]);
     tab.live = false;
   } else {
-    try { if (tab.wb) { tab.wb.Stop(); tab.frame.innerHTML = ""; } else tab.frame.src = "about:blank"; } catch (e) {}
+    try { tab.frame.src = "about:blank"; } catch (e) {}
     if (tab.frame.parentNode) tab.frame.parentNode.removeChild(tab.frame);
     tab.frame = null;
-    tab.wb = null;
     try { CollectGarbage(); } catch (e) {}
   }
   stats.parked++;
@@ -893,7 +848,7 @@ function activate(id) {
   if (!isLive(tab)) {
     stats.restored++;
     realise(tab);
-    if (tab.engine === "classic" && !tab.wb) showPlaceholder(tab);
+    if (tab.engine === "classic") showPlaceholder(tab);
   }
   setVisible(tab, !panelOpen);
   showModernView();
@@ -934,10 +889,9 @@ function newTab(url, engine) {
 
 function navigate(tab, url) {
   tab.url = url;
-  tab.title = url;
+  tab.title = hostOf(url);
   if (!isLive(tab)) activate(tab.id);
   else if (tab.engine === "modern") Modern.send(["nav", tab.id, url]);
-  else if (tab.wb) tab.wb.Navigate(url);
   else tab.frame.src = url;
   addHistory(url, "");
   showUrl(tab);
@@ -1030,10 +984,7 @@ function findInPage(text) {
   if (!tab || !text) return;
   if (tab.engine === "modern") { Modern.send(["find", tab.id, text]); return; }
   var d = frameDoc(tab);
-  if (!d || !d.body || !d.body.createTextRange) {
-    if (tab.wb) { try { tab.wb.ExecWB(32, 0); return; } catch (e) {} } /* the control's own Find box */
-    notice("This page can't be searched from here."); return;
-  }
+  if (!d || !d.body || !d.body.createTextRange) { notice("Classic can't search this site; Modern can (Ctrl+E)."); return; }
   var range = tab.findText === text && tab.findRange ? tab.findRange : null;
   if (range) range.collapse(false); else range = d.body.createTextRange();
   if (!range.findText(text)) {
@@ -1047,7 +998,6 @@ function findInPage(text) {
 
 function applyZoom(tab) {
   if (tab.engine === "modern") { Modern.send(["zoom", tab.id, tab.zoom]); return; }
-  if (tab.wb) { try { tab.wb.ExecWB(63, 2, Math.round(tab.zoom * 100), null); return; } catch (e) {} } /* optical zoom */
   var d = frameDoc(tab);
   if (d && d.body) d.body.style.zoom = tab.zoom;
   else if (tab.frame) tab.frame.style.zoom = tab.zoom;
@@ -1064,7 +1014,6 @@ function printPage() {
   var tab = activeTab();
   if (!tab) return;
   if (tab.engine === "modern") { Modern.send(["print", tab.id]); return; }
-  if (tab.wb) { try { tab.wb.ExecWB(6, 1); return; } catch (e) {} }
   try { tab.frame.contentWindow.focus(); tab.frame.contentWindow.print(); }
   catch (e) { try { tab.frame.focus(); document.execCommand("Print"); } catch (e2) { notice("This page can't be printed from Classic."); } }
 }
@@ -1467,19 +1416,16 @@ function reload() {
   if (!t) return;
   if (!isLive(t)) { activate(t.id); return; }
   if (t.engine === "modern") { Modern.send(["reload", t.id]); return; }
-  if (t.wb) { try { t.wb.Refresh(); } catch (e) {} return; }
   try { t.frame.contentWindow.location.reload(); } catch (e) { t.frame.src = t.url; }
 }
 function goBack() {
   var t = activeTab();
   if (t && t.engine === "modern") Modern.send(["back", t.id]);
-  else if (t && t.wb) { try { t.wb.GoBack(); } catch (e) {} }
   else try { if (t && t.frame) t.frame.contentWindow.history.back(); } catch (e) {}
 }
 function goForward() {
   var t = activeTab();
   if (t && t.engine === "modern") Modern.send(["fwd", t.id]);
-  else if (t && t.wb) { try { t.wb.GoForward(); } catch (e) {} }
   else try { if (t && t.frame) t.frame.contentWindow.history.forward(); } catch (e) {}
 }
 
@@ -1578,24 +1524,11 @@ function runSelftest(out, withModern) {
     steps.push(function (next) {
       var tab = newTab(url, "classic"), started = now();
       var wait = window.setInterval(function () {
-        pollClassic();
         if (!tab.loaded && now() - started < 25000) return;
         window.clearInterval(wait);
         window.setTimeout(function () {
-          pollClassic();
-          var d = frameDoc(tab), info = { url: url, via: tab.wb ? "WebBrowser control" : "iframe", loaded: tab.loaded, loadMs: now() - started, readable: !!d, title: tab.title, finalUrl: tab.url };
+          var d = frameDoc(tab), info = { url: url, loaded: tab.loaded, loadMs: now() - started, readable: !!d, title: tab.title, finalUrl: tab.url };
           if (d) { try { info.documentMode = d.documentMode; info.textLength = d.body.innerText.length; } catch (e) {} }
-          info.pollError = tab.pollError || null;
-          var props = ["Silent", "ReadyState", "Busy", "LocationURL", "LocationName", "Document"], probe = {};
-          for (var q = 0; q < props.length; q++) { try { var v = tab.wb[props[q]]; probe[props[q]] = typeof v === "object" ? (v ? "object" : "null") : String(v); } catch (e) { probe[props[q]] = "throws: " + e.message; } }
-          try { probe.elementObject = typeof tab.frame.firstChild.object; } catch (e) { probe.elementObject = "throws: " + e.message; }
-          info.probe = probe;
-          if (url.indexOf("wikipedia") >= 0 && tab.wb) {
-            var calls = { zoom: function () { tab.wb.ExecWB(63, 2, 120, null); }, refresh: function () { tab.wb.Refresh(); },
-              navigate: function () { tab.wb.Navigate("https://en.wikipedia.org/wiki/HTML_Application"); }, back: function () { tab.wb.GoBack(); } };
-            info.calls = {};
-            for (var c in calls) { try { calls[c](); info.calls[c] = "ok"; } catch (e) { info.calls[c] = "throws: " + e.message; } }
-          }
           r.sites.push(info);
           next();
         }, 1500);
@@ -1606,9 +1539,7 @@ function runSelftest(out, withModern) {
   steps.push(function (next) {
     var tab = activeTab();
     tab.zoom = 1.5; applyZoom(tab);
-    var viaControl = 0; for (var q = 0; q < r.sites.length; q++) if (r.sites[q].via === "WebBrowser control") viaControl++;
-    pass("classic tabs use the WebBrowser control", viaControl === r.sites.length, viaControl + "/" + r.sites.length);
-    pass("example.com loads in Classic", r.sites[0] && r.sites[0].title === "Example Domain", r.sites[0] && r.sites[0].title);
+    pass("example.com and Wikipedia load in Classic", r.sites[0].loaded && r.sites[1].loaded && r.sites[1].loadMs < 25000);
     pass("residency cap holds", (function () { var n = 0; for (var i = 0; i < tabs.length; i++) if (isLive(tabs[i])) n++; return n <= liveCap(); })(), liveCap());
     saveSession();
     var back = Store.load("session.json", []);
@@ -1734,7 +1665,6 @@ window.onload = function () {
   renderStrip();
   window.setInterval(tick, 2000);
   window.setInterval(Modern.poll, 250);
-  window.setInterval(pollClassic, 400);
   renderStatus();
   if (SELFTEST) runSelftest(selftestOut, withModern);
 };
