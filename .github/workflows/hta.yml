@@ -1,0 +1,63 @@
+name: Legacy HTA on Windows
+
+# Runs debrowser.hta for real: mshta.exe, its self-test, the Modern engine
+# setup, and a screenshot. The only place this browser is ever executed.
+on:
+  push:
+    branches: [claude/hta-build]
+    paths: [legacy/**, .github/workflows/hta.yml]
+  workflow_dispatch:
+
+jobs:
+  selftest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check mshta and the WebView2 Runtime
+        shell: pwsh
+        run: |
+          "mshta.exe present: $(Test-Path "$env:WINDIR\System32\mshta.exe")"
+          $k = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          if (Test-Path $k) { "WebView2 Runtime $((Get-ItemProperty $k).pv)" }
+          else {
+            'WebView2 Runtime missing; installing the Evergreen bootstrapper'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:RUNNER_TEMP\wv2.exe"
+            Start-Process "$env:RUNNER_TEMP\wv2.exe" -ArgumentList '/silent', '/install' -Wait
+          }
+
+      - name: Run the self-test
+        shell: pwsh
+        run: |
+          $out = "$env:RUNNER_TEMP\selftest.json"
+          $hta = (Resolve-Path legacy\debrowser.hta).Path
+          $p = Start-Process "$env:WINDIR\System32\mshta.exe" -ArgumentList "`"$hta`" /selftest:`"$out`" /modern" -PassThru
+          $deadline = (Get-Date).AddMinutes(12)
+          while (-not (Test-Path $out) -and (Get-Date) -lt $deadline -and -not $p.HasExited) { Start-Sleep 2 }
+          Start-Sleep 4
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:RUNNER_TEMP\screenshot.png")
+          $engine = "$env:LOCALAPPDATA\Debrowser Legacy\engine"
+          Get-ChildItem $engine -ErrorAction SilentlyContinue | Out-Host
+          Copy-Item "$engine\*.txt", "$engine\*.log" $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+          if (-not (Test-Path $out)) { throw "No self-test result (mshta exited: $($p.HasExited))" }
+          Get-Content $out | Out-Host
+          if (-not (Get-Content $out -Raw | ConvertFrom-Json).ok) { throw 'Self-test failures above' }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hta-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/selftest.json
+            ${{ runner.temp }}/screenshot.png
+            ${{ runner.temp }}/*.txt
+            ${{ runner.temp }}/*.log

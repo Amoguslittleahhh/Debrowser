@@ -3,47 +3,35 @@
 <head>
 <meta charset="utf-8">
 <!--
-  Debrowser Legacy - the residency architecture, on an engine from 2013.
+  Debrowser Legacy - a browser in one .hta file, run by Windows' own mshta.exe.
 
-  A single .hta run by mshta.exe. No Node, no Chromium, no DevTools protocol,
-  no multi-process model: MSHTML puts every frame in this one process, so
-  per-tab measurement, freezing, hibernation and the process governor are all
-  simply unavailable here.
+  Two engines:
+  - Classic: MSHTML (IE11's engine) in iframes inside this window. Always there,
+    frozen at roughly 2015's web, and unsandboxed.
+  - Modern: Microsoft Edge WebView2 (Chromium, sandboxed). Opt-in. This file
+    carries the C# source of a small helper program; on first use, and only after
+    you agree, it is compiled by the .NET Framework's own csc.exe and fetches the
+    official WebView2 package from nuget.org, checked against a SHA-256 written
+    below. Everything lands in %LOCALAPPDATA%\Debrowser Legacy\engine.
 
-  What does port is the part that produced the wins in the real browser:
-  RESIDENCY. Cap how many tabs hold a live frame, destroy the rest, restore
-  them on demand behind a placeholder. That idea is engine-independent, and it
-  is the whole reason this file exists - 45 tabs at 8.1MB each in the Electron
-  build came from residency, not from making renderers smaller.
+  Nothing here hides from, or works around, Windows security. If Defender, Smart
+  App Control or a policy blocks a step, the app says so and stays on Classic.
 
-  UNTESTED. This was written on Linux; there is no mshta.exe here to run it
-  against. It is shipped separately from the browser precisely so that being
-  wrong costs nothing that works - it either runs on your machine or it does
-  not, and it cannot break anything else either way.
-
-  SECURITY, stated plainly and left visible in the UI. An HTA runs with your
-  full user privileges and no sandbox, on an engine that no longer receives
-  security updates for web content. Browsing arbitrary sites this way is not
-  safe, and mshta.exe is blocked outright in many managed environments. On old
-  Windows, Firefox ESR or a maintained Chromium fork are better choices for
-  real browsing. This is here because it is an interesting demonstration.
-
-  Run: mshta.exe debrowser.hta
+  Run: mshta.exe debrowser.hta [url ...]
 -->
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <title>Debrowser Legacy</title>
 <hta:application
   id="debrowserLegacy"
   applicationname="Debrowser Legacy"
+  version="3.0.0"
   border="thin"
   scroll="no"
-  singleinstance="yes"
+  singleinstance="no"
   contextmenu="no"
-  selection="no"
+  selection="yes"
   windowstate="maximize" />
 <style>
-  /* IE11 supports most of this; the -ms- prefixes cover flexbox, which shipped
-     in MSHTML under the older spec spelling. */
   html, body {
     height: 100%; margin: 0; overflow: hidden;
     background: #16181d; color: #e6e9ef;
@@ -51,12 +39,14 @@
   }
   #app { height: 100%; display: -ms-flexbox; display: flex;
          -ms-flex-direction: column; flex-direction: column; }
+  button { font: inherit; }
 
   #warn {
-    background: #4a1d1d; color: #ffd7d7; padding: 5px 10px; font-size: 11px;
-    border-bottom: 1px solid #6b2a2a;
+    background: #3a2417; color: #f3d9c6; padding: 4px 10px; font-size: 11px;
+    border-bottom: 1px solid #5a3a25;
   }
   #warn b { color: #fff; }
+  #warn a { color: #ffd2ad; cursor: pointer; text-decoration: underline; }
 
   #chrome { background: #1b1e25; border-bottom: 1px solid #2a2f3a; }
   #strip { white-space: nowrap; overflow-x: auto; overflow-y: hidden; padding: 6px 6px 0 6px; }
@@ -71,24 +61,36 @@
     display: inline-block; width: 7px; height: 7px; border-radius: 50%;
     margin-right: 6px; background: #5aa86d;
   }
+  .tab.modern .dot { background: #5b8fd9; }
   .tab.parked .dot { background: #6b7380; }
   .tab .x { margin-left: 8px; color: #8b93a3; }
   .tab .x:hover { color: #fff; }
+  #addtab { display: inline-block; padding: 6px 10px; color: #8b93a3; cursor: pointer; }
+  #addtab:hover { color: #fff; }
 
   #bar { padding: 6px 8px; display: -ms-flexbox; display: flex; }
-  #bar button {
+  #bar button, .btn {
     background: #232833; color: #cfd5e0; border: 1px solid #2f3542;
     border-radius: 4px; padding: 4px 9px; margin-right: 4px; cursor: pointer;
   }
-  #bar button:hover { background: #2d3444; }
+  #bar button:hover, .btn:hover { background: #2d3444; }
+  #bar button.on { color: #f2c94c; }
   #url {
     -ms-flex: 1; flex: 1; background: #12151b; color: #e6e9ef;
     border: 1px solid #2f3542; border-radius: 4px; padding: 5px 8px; margin: 0 4px;
   }
+  #engine { min-width: 74px; }
+
+  #findbar { display: none; padding: 0 8px 6px 8px; }
+  #findbar input {
+    background: #12151b; color: #e6e9ef; border: 1px solid #2f3542;
+    border-radius: 4px; padding: 4px 8px; width: 260px;
+  }
+  #findmsg { color: #8b93a3; margin-left: 6px; }
 
   #stage { -ms-flex: 1; flex: 1; position: relative; background: #101318; }
   #stage iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
-  #placeholder {
+  #placeholder, #panel {
     position: absolute; left: 0; top: 0; width: 100%; height: 100%;
     background: #16181d; display: none; z-index: 50;
   }
@@ -97,6 +99,28 @@
     text-align: center; color: #8b93a3;
   }
   #placeholder .card .t { color: #e6e9ef; font-size: 15px; margin-bottom: 6px; }
+
+  #panel { z-index: 60; overflow-y: auto; }
+  #panel .inner { max-width: 820px; margin: 0 auto; padding: 18px 24px 40px 24px; }
+  #panel h1 { font-size: 18px; font-weight: 600; margin: 0 0 14px 0; }
+  #panel h2 { font-size: 13px; font-weight: 600; margin: 22px 0 8px 0; color: #cfd5e0; }
+  #panel .row { padding: 6px 0; border-bottom: 1px solid #232833; }
+  #panel .row a { color: #9cc3ff; cursor: pointer; text-decoration: none; }
+  #panel .row a:hover { text-decoration: underline; }
+  #panel .muted, .muted { color: #8b93a3; font-size: 12px; }
+  #panel .rm { float: right; color: #8b93a3; cursor: pointer; margin-left: 10px; }
+  #panel .rm:hover { color: #fff; }
+  #panel label { display: block; padding: 5px 0; }
+  #panel input[type=text], #panel select {
+    background: #12151b; color: #e6e9ef; border: 1px solid #2f3542;
+    border-radius: 4px; padding: 4px 8px;
+  }
+  #panel input[type=text] { width: 420px; }
+  #panel pre {
+    background: #101318; border: 1px solid #2a2f3a; padding: 10px; font: 12px Consolas, monospace;
+    white-space: pre-wrap; word-wrap: break-word; color: #cfd5e0;
+  }
+  #panel .menu .btn { display: block; width: 260px; text-align: left; margin: 0 0 6px 0; }
 
   #status {
     background: #1b1e25; border-top: 1px solid #2a2f3a;
@@ -108,19 +132,27 @@
 <body>
 <div id="app">
   <div id="warn">
-    <b>Unsandboxed.</b> This runs with your full user privileges on an engine that
-    no longer gets security updates for web content. Fine for a look; not a browser
-    to trust with real browsing.
+    <b>Classic engine is unsandboxed:</b> pages run on IE11's engine inside a full-trust app.
+    It still gets Windows security fixes but no new web features.
+    For sites you don't trust, use the <a id="warn-modern">Modern engine</a>.
   </div>
 
   <div id="chrome">
     <div id="strip"></div>
     <div id="bar">
-      <button id="back" title="Back">&#8592;</button>
-      <button id="fwd" title="Forward">&#8594;</button>
-      <button id="reload" title="Reload">&#8635;</button>
-      <input id="url" type="text" placeholder="Type a URL and press Enter">
-      <button id="newtab" title="New tab">+</button>
+      <button id="back" title="Back (Alt+Left)">&#8592;</button>
+      <button id="fwd" title="Forward (Alt+Right)">&#8594;</button>
+      <button id="reload" title="Reload (F5)">&#8635;</button>
+      <input id="url" type="text" placeholder="Search or type a URL">
+      <button id="star" title="Bookmark this page (Ctrl+D)">&#9734;</button>
+      <button id="engine" title="Switch this tab's engine (Ctrl+E)">Classic</button>
+      <button id="menu" title="Menu">&#8801;</button>
+    </div>
+    <div id="findbar">
+      <input id="findtext" type="text" placeholder="Find in page">
+      <button class="btn" id="findnext">Next</button>
+      <button class="btn" id="findclose">Close</button>
+      <span id="findmsg"></span>
     </div>
   </div>
 
@@ -130,35 +162,570 @@
       <div id="ph-url"></div>
       <div style="margin-top:10px">restoring&#8230;</div>
     </div></div>
+    <div id="panel"><div class="inner" id="panel-body"></div></div>
   </div>
 
   <div id="status"></div>
 </div>
 
+<!-- The Modern engine's helper, as C# source. Not script: the HTA never runs
+     this, it writes it to disk and the .NET Framework's csc.exe compiles it.
+     C# 5 only, because that is what the in-box compiler understands. -->
+<script type="text/x-csharp" id="helper-src">
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Net;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows.Forms;
+
+static class Program {
+  // The official package, pinned. Anything that hashes differently is deleted.
+  const string PackageUrl = "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.4370.26";
+  const string PackageSha256 = "1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4";
+  public static readonly string Dir = Path.GetDirectoryName(Application.ExecutablePath);
+
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
+  [STAThread]
+  static int Main(string[] args) {
+    try {
+      if (args.Length >= 1 && args[0] == "--setup") return Setup();
+      if (args.Length >= 3 && args[0] == "--host") {
+        SetProcessDPIAware();
+        Application.EnableVisualStyles();
+        Application.Run(new Host(args[1], args[2]));
+        return 0;
+      }
+      return 2;
+    } catch (Exception e) {
+      Write(Path.Combine(Dir, "helper-error.txt"), e.ToString());
+      return 1;
+    }
+  }
+
+  public static void Write(string path, string text) {
+    File.WriteAllText(path + ".tmp", text, Encoding.Unicode);
+    if (File.Exists(path)) File.Delete(path);
+    File.Move(path + ".tmp", path);
+  }
+
+  static int Setup() {
+    string report = Path.Combine(Dir, "setup.txt");
+    try {
+      string arch = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE") == "ARM64"
+        ? "win-arm64" : (IntPtr.Size == 8 ? "win-x64" : "win-x86");
+      ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+      string pkg = Path.Combine(Dir, "webview2.nupkg");
+      using (WebClient wc = new WebClient()) wc.DownloadFile(PackageUrl, pkg);
+      string got;
+      using (FileStream s = File.OpenRead(pkg))
+      using (SHA256 h = SHA256.Create())
+        got = BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant();
+      if (got != PackageSha256) {
+        File.Delete(pkg);
+        Write(report, "error\tThe downloaded package did not match its expected SHA-256, so it was deleted.");
+        return 3;
+      }
+      using (ZipArchive zip = ZipFile.OpenRead(pkg)) {
+        Extract(zip, "lib/net462/Microsoft.Web.WebView2.Core.dll");
+        Extract(zip, "lib/net462/Microsoft.Web.WebView2.WinForms.dll");
+        Extract(zip, "runtimes/" + arch + "/native/WebView2Loader.dll");
+      }
+      File.Delete(pkg);
+      string version = RuntimeVersion();
+      Write(report, version == null
+        ? "noruntime\tThe WebView2 Runtime is not installed. Get it from https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+        : "ok\t" + version);
+      return 0;
+    } catch (Exception e) {
+      Write(report, "error\t" + e.Message.Replace("\r", " ").Replace("\n", " "));
+      return 1;
+    }
+  }
+
+  static void Extract(ZipArchive zip, string entry) {
+    ZipArchiveEntry e = zip.GetEntry(entry);
+    if (e == null) throw new Exception("The package has no " + entry);
+    e.ExtractToFile(Path.Combine(Dir, Path.GetFileName(entry)), true);
+  }
+
+  static string RuntimeVersion() {
+    try {
+      Assembly core = Assembly.LoadFrom(Path.Combine(Dir, "Microsoft.Web.WebView2.Core.dll"));
+      Type env = core.GetType("Microsoft.Web.WebView2.Core.CoreWebView2Environment", true);
+      MethodInfo m = env.GetMethod("GetAvailableBrowserVersionString", new Type[] { typeof(string) });
+      return (string)m.Invoke(null, new object[] { null });
+    } catch { return null; }
+  }
+}
+
+// One borderless window, owned by the HTA's window and kept over its page area.
+// It holds one WebView2 per Modern tab and shows the active one. The HTA talks
+// to it through files in an ipc folder: no ports, no firewall prompt.
+class Host : Form {
+  [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
+  [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong64(IntPtr h, int i, IntPtr v);
+  [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] static extern int SetLong32(IntPtr h, int i, int v);
+
+  readonly string ipc, title;
+  readonly Type viewType;
+  readonly Dictionary<int, Control> views = new Dictionary<int, Control>();
+  readonly HashSet<int> hooked = new HashSet<int>();
+  readonly Timer timer = new Timer();
+  IntPtr hta = IntPtr.Zero;
+  int shown = -1, missing, ticks, sx, sy, sw, sh, eventSeq;
+  double scale = 1;
+  string lastState = "";
+
+  public Host(string ipcDir, string htaTitle) {
+    ipc = ipcDir; title = htaTitle;
+    FormBorderStyle = FormBorderStyle.None;
+    ShowInTaskbar = false;
+    StartPosition = FormStartPosition.Manual;
+    BackColor = Color.FromArgb(16, 19, 24);
+    Bounds = new Rectangle(-32000, -32000, 10, 10);
+    Assembly wf = Assembly.LoadFrom(Path.Combine(Program.Dir, "Microsoft.Web.WebView2.WinForms.dll"));
+    viewType = wf.GetType("Microsoft.Web.WebView2.WinForms.WebView2", true);
+    Directory.CreateDirectory(ipc);
+    timer.Interval = 100;
+    timer.Tick += Tick;
+    timer.Start();
+  }
+
+  protected override bool ShowWithoutActivation { get { return true; } }
+  protected override CreateParams CreateParams {
+    get { CreateParams p = base.CreateParams; p.ExStyle |= 0x80; return p; } // WS_EX_TOOLWINDOW: not in Alt+Tab
+  }
+
+  void Tick(object s, EventArgs e) {
+    ticks++;
+    if (hta == IntPtr.Zero || !IsWindow(hta)) {
+      hta = FindWindow("HTML Application Host Window Class", title);
+      if (hta == IntPtr.Zero) { if (++missing > 50) Close(); return; } // HTA gone for 5 s
+      missing = 0;
+      if (IntPtr.Size == 8) SetLong64(Handle, -8, hta); else SetLong32(Handle, -8, hta.ToInt32()); // owner
+    }
+    string[] files = Directory.GetFiles(ipc, "cmd-*.txt");
+    Array.Sort(files, StringComparer.Ordinal);
+    foreach (string f in files) {
+      string[] lines;
+      try { lines = File.ReadAllLines(f); File.Delete(f); } catch { break; }
+      foreach (string line in lines) try { Run(line.Split('\t')); } catch { }
+    }
+    Follow();
+    if (ticks % 3 == 0) { Hook(); WriteState(); }
+  }
+
+  Control View(int id) {
+    Control v;
+    if (views.TryGetValue(id, out v)) return v;
+    v = (Control)Activator.CreateInstance(viewType);
+    v.Dock = DockStyle.Fill;
+    v.Visible = id == shown;
+    try { ((dynamic)v).DefaultBackgroundColor = BackColor; } catch { }
+    Controls.Add(v);
+    IntPtr created = v.Handle; // WebView2 starts once its window exists
+    views[id] = v;
+    return v;
+  }
+
+  void Run(string[] a) {
+    int id = a.Length > 1 ? int.Parse(a[1], CultureInfo.InvariantCulture) : -1;
+    Control v;
+    switch (a[0]) {
+      case "rect":
+        sx = id; sy = int.Parse(a[2]); sw = int.Parse(a[3]); sh = int.Parse(a[4]);
+        scale = double.Parse(a[5], CultureInfo.InvariantCulture);
+        return;
+      case "show":
+        shown = id;
+        foreach (KeyValuePair<int, Control> kv in views) kv.Value.Visible = kv.Key == shown;
+        return;
+      case "nav": ((dynamic)View(id)).Source = new Uri(a[2]); return;
+      case "quit": Close(); return;
+    }
+    if (!views.TryGetValue(id, out v)) return;
+    dynamic d = v;
+    switch (a[0]) {
+      case "close": views.Remove(id); hooked.Remove(id); Controls.Remove(v); v.Dispose(); break;
+      case "back": if (d.CanGoBack) d.GoBack(); break;
+      case "fwd": if (d.CanGoForward) d.GoForward(); break;
+      case "reload": d.Reload(); break;
+      case "stop": d.Stop(); break;
+      case "zoom": d.ZoomFactor = double.Parse(a[2], CultureInfo.InvariantCulture); break;
+      case "find": d.ExecuteScriptAsync("window.find(" + Js(a[2]) + ")"); break;
+      case "print": d.ExecuteScriptAsync("window.print()"); break;
+      case "devtools": d.CoreWebView2.OpenDevToolsWindow(); break;
+    }
+  }
+
+  void Follow() {
+    if (shown < 0 || !views.ContainsKey(shown) || IsIconic(hta) || sw <= 0 || sh <= 0) {
+      if (Visible) Hide();
+      return;
+    }
+    POINT p = new POINT();
+    ClientToScreen(hta, ref p);
+    Rectangle b = new Rectangle(
+      p.X + (int)Math.Round(sx * scale), p.Y + (int)Math.Round(sy * scale),
+      (int)Math.Round(sw * scale), (int)Math.Round(sh * scale));
+    if (Bounds != b) Bounds = b;
+    if (!Visible) Show();
+  }
+
+  // Pop-ups become tabs in the HTA rather than stray windows.
+  void Hook() {
+    MethodInfo m = typeof(Host).GetMethod("OnNewWindow", BindingFlags.NonPublic | BindingFlags.Instance);
+    foreach (KeyValuePair<int, Control> kv in views) {
+      if (hooked.Contains(kv.Key)) continue;
+      object core = null;
+      try { core = ((dynamic)kv.Value).CoreWebView2; } catch { }
+      if (core == null) continue;
+      EventInfo ev = core.GetType().GetEvent("NewWindowRequested");
+      ev.AddEventHandler(core, Delegate.CreateDelegate(ev.EventHandlerType, this, m));
+      hooked.Add(kv.Key);
+    }
+  }
+
+  void OnNewWindow(object sender, object args) {
+    dynamic a = args;
+    string uri = a.Uri;
+    a.Handled = true;
+    Program.Write(Path.Combine(ipc, "evt-" + (++eventSeq).ToString("D6") + "-" + Environment.TickCount + ".txt"), "popup\t" + uri);
+  }
+
+  void WriteState() {
+    StringBuilder sb = new StringBuilder();
+    foreach (KeyValuePair<int, Control> kv in views) {
+      dynamic d = kv.Value;
+      string url = "", t = "";
+      try { url = d.Source == null ? "" : d.Source.ToString(); } catch { }
+      try { if (d.CoreWebView2 != null) t = d.CoreWebView2.DocumentTitle; } catch { }
+      sb.Append(kv.Key).Append('\t').Append(Clean(url)).Append('\t').Append(Clean(t)).Append("\r\n");
+    }
+    string state = sb.ToString();
+    if (state == lastState) return;
+    lastState = state;
+    try { Program.Write(Path.Combine(ipc, "state.txt"), state); } catch { lastState = ""; }
+  }
+
+  static string Clean(string s) { return (s ?? "").Replace("\t", " ").Replace("\r", " ").Replace("\n", " "); }
+  static string Js(string s) {
+    return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "") + "\"";
+  }
+}
+</script>
+
 <script type="text/javascript">
-/* ES5 only. IE11 is the best MSHTML offers and it has no let, const, arrow
-   functions, template literals or classes. Written in the dialect the engine
-   actually speaks rather than transpiled down to it. */
+/* ES5 only, one script block. IE11's engine has no let, const, arrows or
+   classes, and on Windows 11 24H2+ globals may not carry across separate
+   script blocks, so everything lives here. */
 "use strict";
 
+var APP_TITLE = "Debrowser Legacy";
+
 /* ------------------------------------------------------------------ */
-/* Configuration                                                       */
+/* Platform                                                            */
 /* ------------------------------------------------------------------ */
 
-var CONFIG = {
-  /* The entire architecture, in one number. Tabs beyond this lose their frame;
-     they stay in the strip, keep their URL and title, and are rebuilt when
-     clicked. In the Electron build this is what took 45 tabs from 821MB to
-     365MB - not smaller renderers, just fewer of them resident. */
-  maxLiveTabs: 4,
+var sh = null, fso = null;
+try { sh = new ActiveXObject("WScript.Shell"); } catch (e) {}
+try { fso = new ActiveXObject("Scripting.FileSystemObject"); } catch (e) {}
 
-  /* How long a hidden tab may sit before its frame is released on time alone.
-     Shorter than the real browser's fifteen minutes because there is no memory
-     measurement here to drive it - a timer is all the signal available. */
-  parkAfterMs: 90 * 1000,
+function env(name) { return sh ? sh.ExpandEnvironmentStrings("%" + name + "%") : ""; }
+function now() { return (new Date()).getTime(); }
 
-  tickMs: 2000,
-  homeUrl: "https://example.com/"
+/* The command line. hta:application's commandLine is unreliable in IE=edge
+   documents, so fall back to asking WMI for this process's own command line. */
+function commandLine() {
+  try {
+    var hta = document.getElementById("debrowserLegacy");
+    if (hta && typeof hta.commandLine === "string" && hta.commandLine) return { text: hta.commandLine, via: "hta" };
+  } catch (e) {}
+  try {
+    var wmi = GetObject("winmgmts:\\\\.\\root\\cimv2");
+    var rows = wmi.ExecQuery("SELECT CommandLine, CreationDate FROM Win32_Process WHERE Name='mshta.exe'");
+    var best = null;
+    for (var en = new Enumerator(rows); !en.atEnd(); en.moveNext()) {
+      var r = en.item();
+      if (!/debrowser/i.test(r.CommandLine || "")) continue;
+      if (!best || r.CreationDate > best.CreationDate) best = { CommandLine: r.CommandLine, CreationDate: r.CreationDate };
+    }
+    if (best) return { text: best.CommandLine, via: "wmi" };
+  } catch (e) {}
+  return { text: "", via: "none" };
+}
+
+/* Everything after the .hta path, split on spaces with quotes respected. */
+function parseArgs(text) {
+  var tokens = [], re = /"([^"]*)"|(\S+)/g, m;
+  while ((m = re.exec(text))) tokens.push(m[1] !== undefined && m[1] !== "" ? m[1] : (m[2] || ""));
+  for (var i = 0; i < tokens.length; i++) if (/\.hta$/i.test(tokens[i])) return tokens.slice(i + 1);
+  return tokens;
+}
+
+/* ------------------------------------------------------------------ */
+/* Profile: JSON files in %APPDATA%, written to a temp file then swapped */
+/* ------------------------------------------------------------------ */
+
+var Store = {
+  dir: null,
+  memory: {},
+  init: function (dir) {
+    if (!fso || !sh) return;
+    try {
+      Store.mkdirs(dir);
+      Store.dir = dir;
+    } catch (e) { Store.dir = null; }
+  },
+  mkdirs: function (dir) {
+    if (fso.FolderExists(dir)) return;
+    Store.mkdirs(fso.GetParentFolderName(dir));
+    fso.CreateFolder(dir);
+  },
+  path: function (name) { return Store.dir + "\\" + name; },
+  readText: function (path) {
+    var f = fso.OpenTextFile(path, 1, false, -2); /* -2: system default, detects the Unicode BOM */
+    var s = f.AtEndOfStream ? "" : f.ReadAll();
+    f.Close();
+    return s;
+  },
+  writeText: function (path, text) {
+    var f = fso.CreateTextFile(path + ".tmp", true, true);
+    f.Write(text);
+    f.Close();
+    if (fso.FileExists(path)) fso.DeleteFile(path, true);
+    fso.MoveFile(path + ".tmp", path);
+  },
+  load: function (name, fallback) {
+    if (!Store.dir) return Store.memory.hasOwnProperty(name) ? Store.memory[name] : fallback;
+    var p = Store.path(name);
+    try {
+      /* A crash between delete and move leaves only the .tmp: use it. */
+      if (!fso.FileExists(p) && fso.FileExists(p + ".tmp")) fso.MoveFile(p + ".tmp", p);
+      if (!fso.FileExists(p)) return fallback;
+      return JSON.parse(Store.readText(p));
+    } catch (e) { return fallback; }
+  },
+  save: function (name, value) {
+    if (!Store.dir) { Store.memory[name] = value; return true; }
+    try { Store.writeText(Store.path(name), JSON.stringify(value)); return true; } catch (e) { return false; }
+  }
+};
+
+var DEFAULTS = {
+  homeUrl: "https://www.wikipedia.org/",
+  searchUrl: "https://duckduckgo.com/html/?q=",
+  restoreSession: true,
+  maxLiveTabs: 0,        /* 0 = automatic, from measured memory */
+  parkAfterMin: 5,
+  engineTweaks: true,
+  newTabEngine: "classic"
+};
+var settings = {};
+
+function loadSettings() {
+  var s = Store.load("settings.json", {});
+  for (var k in DEFAULTS) settings[k] = s.hasOwnProperty(k) ? s[k] : DEFAULTS[k];
+}
+function saveSettings() { Store.save("settings.json", settings); }
+
+var visits = [], bookmarks = [], downloads = [];
+var dirty = { visits: false, session: false };
+
+function addHistory(url, title) {
+  if (!/^https?:/i.test(url)) return;
+  var last = visits[visits.length - 1];
+  if (last && last.url === url) { if (title) last.title = title; dirty.history = true; return; }
+  visits.push({ url: url, title: title || url, t: now() });
+  if (visits.length > 5000) visits.splice(0, visits.length - 5000);
+  dirty.history = true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Classic engine tweaks: per-user Internet Explorer feature controls    */
+/* ------------------------------------------------------------------ */
+
+/* Documented FEATURE_* keys under HKCU, scoped to mshta.exe only. They take
+   effect the next time mshta starts. Turning the setting off deletes them. */
+var TWEAKS = [
+  ["FEATURE_BROWSER_EMULATION", 11001],     /* IE11 edge mode for every frame */
+  ["FEATURE_GPU_RENDERING", 1],             /* hardware rendering, off by default for hosts */
+  ["FEATURE_96DPI_PIXEL", 1],               /* scale pages on high-DPI screens */
+  ["FEATURE_NINPUT_LEGACYMODE", 0],         /* modern touchpad and touch scrolling */
+  ["FEATURE_AJAX_CONNECTIONEVENTS", 1],
+  ["FEATURE_DISABLE_NAVIGATION_SOUNDS", 1], /* no click on every frame navigation */
+  ["FEATURE_SCRIPTURL_MITIGATION", 1]       /* hardening: no script: URLs in attributes */
+];
+var TWEAK_ROOT = "HKCU\\Software\\Microsoft\\Internet Explorer\\Main\\FeatureControl\\";
+
+function tweakKey(t) { return TWEAK_ROOT + t[0] + "\\mshta.exe"; }
+function tweaksApplied() {
+  if (!sh) return false;
+  for (var i = 0; i < TWEAKS.length; i++) {
+    try { if (sh.RegRead(tweakKey(TWEAKS[i])) !== TWEAKS[i][1]) return false; } catch (e) { return false; }
+  }
+  return true;
+}
+function setTweaks(on) {
+  if (!sh) return false;
+  var ok = true;
+  for (var i = 0; i < TWEAKS.length; i++) {
+    try {
+      if (on) sh.RegWrite(tweakKey(TWEAKS[i]), TWEAKS[i][1], "REG_DWORD");
+      else sh.RegDelete(tweakKey(TWEAKS[i]));
+    } catch (e) { if (on) ok = false; }
+  }
+  return ok;
+}
+
+/* ------------------------------------------------------------------ */
+/* Modern engine: the WebView2 helper this file builds for itself       */
+/* ------------------------------------------------------------------ */
+
+var Modern = {
+  dir: null, ipc: null,
+  proc: null,
+  seq: 0,
+  lastRect: "",
+  status: "",   /* human-readable, shown in Settings */
+  busy: false,
+
+  init: function () {
+    if (!sh || !fso) { Modern.status = "Unavailable: this window cannot use Windows Script Host."; return; }
+    Modern.dir = env("LOCALAPPDATA") + "\\Debrowser Legacy\\engine";
+    Modern.ipc = Modern.dir + "\\ipc";
+    Modern.status = Modern.installed() ? "Ready (WebView2 " + Modern.setupResult()[1] + ")" : "Not set up";
+  },
+  file: function (name) { return Modern.dir + "\\" + name; },
+  setupResult: function () {
+    try { return Store.readText(Modern.file("setup.txt")).split("\t"); } catch (e) { return ["", ""]; }
+  },
+  installed: function () {
+    return !!Modern.dir && fso.FileExists(Modern.file("helper.exe")) &&
+      fso.FileExists(Modern.file("Microsoft.Web.WebView2.WinForms.dll")) && Modern.setupResult()[0] === "ok";
+  },
+  csc: function () {
+    var base = env("WINDIR") + "\\Microsoft.NET\\";
+    var candidates = [base + "Framework64\\v4.0.30319\\csc.exe", base + "Framework\\v4.0.30319\\csc.exe"];
+    for (var i = 0; i < candidates.length; i++) if (fso.FileExists(candidates[i])) return candidates[i];
+    return null;
+  },
+
+  /* Build the helper and fetch WebView2. Calls done(ok, message). */
+  setUp: function (done) {
+    if (Modern.busy) return;
+    Modern.busy = true;
+    var finish = function (ok, msg) { Modern.busy = false; Modern.status = msg; done(ok, msg); };
+    try {
+      Store.mkdirs(Modern.dir);
+      Store.writeText(Modern.file("helper.cs"), document.getElementById("helper-src").text);
+      var csc = Modern.csc();
+      if (!csc) return finish(false, "No .NET Framework 4 compiler on this PC (csc.exe not found).");
+      if (fso.FileExists(Modern.file("setup.txt"))) fso.DeleteFile(Modern.file("setup.txt"), true);
+      var refs = ["System.Windows.Forms.dll", "System.Drawing.dll", "Microsoft.CSharp.dll", "System.Core.dll",
+                  "System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll"];
+      var cmd = 'cmd.exe /c ""' + csc + '" /nologo /target:winexe /optimize+ /out:"' + Modern.file("helper.exe") +
+        '" /r:' + refs.join(" /r:") + ' "' + Modern.file("helper.cs") + '" > "' + Modern.file("compile.log") + '" 2>&1"';
+      var rc = sh.Run(cmd, 0, true);
+      if (rc !== 0 || !fso.FileExists(Modern.file("helper.exe"))) {
+        var log = "";
+        try { log = Store.readText(Modern.file("compile.log")); } catch (e) {}
+        return finish(false, "The helper did not compile (code " + rc + "). " + log.substr(0, 400) +
+          " If nothing else is wrong, security software may have blocked csc.exe.");
+      }
+      sh.Run('"' + Modern.file("helper.exe") + '" --setup', 0, false);
+    } catch (e) {
+      return finish(false, "Setup was stopped: " + e.message + ". Windows security or a policy may block this; Classic still works.");
+    }
+    var started = now();
+    var poll = window.setInterval(function () {
+      var r = Modern.setupResult();
+      if (r[0] === "ok") { window.clearInterval(poll); finish(true, "Ready (WebView2 " + r[1] + ")"); }
+      else if (r[0]) { window.clearInterval(poll); finish(false, r[1] || r[0]); }
+      else if (now() - started > 240000) {
+        window.clearInterval(poll);
+        var err = "";
+        try { err = Store.readText(Modern.file("helper-error.txt")); } catch (e) {}
+        finish(false, "Setup did not finish in 4 minutes. " + (err ? err.substr(0, 300) : "The helper may have been blocked by security software."));
+      }
+    }, 1000);
+  },
+
+  running: function () { return Modern.proc && Modern.proc.Status === 0; },
+  start: function () {
+    if (Modern.running()) return true;
+    if (!Modern.installed()) return false;
+    try {
+      Store.mkdirs(Modern.ipc);
+      var stale = new Enumerator(fso.GetFolder(Modern.ipc).Files);
+      for (; !stale.atEnd(); stale.moveNext()) { try { stale.item().Delete(true); } catch (e) {} }
+      Modern.proc = sh.Exec('"' + Modern.file("helper.exe") + '" --host "' + Modern.ipc + '" "' + APP_TITLE + '"');
+      Modern.lastRect = "";
+      return true;
+    } catch (e) {
+      Modern.status = "The helper could not start: " + e.message;
+      return false;
+    }
+  },
+  send: function (parts) {
+    if (!Modern.start()) return false;
+    var name = Modern.ipc + "\\cmd-" + ("00000000" + (++Modern.seq)).slice(-8) + "-" + now();
+    try {
+      var f = fso.CreateTextFile(name + ".tmp", true, true);
+      f.Write(parts.join("\t"));
+      f.Close();
+      fso.MoveFile(name + ".tmp", name + ".txt");
+      return true;
+    } catch (e) { return false; }
+  },
+  /* Keep the helper's window over the page area, in this window's CSS pixels. */
+  syncRect: function () {
+    if (!Modern.running()) return;
+    var r = document.getElementById("stage").getBoundingClientRect();
+    var scale = (screen.deviceXDPI && screen.logicalXDPI) ? screen.deviceXDPI / screen.logicalXDPI : 1;
+    var s = ["rect", Math.round(r.left), Math.round(r.top), Math.round(r.right - r.left), Math.round(r.bottom - r.top), scale].join("\t");
+    if (s === Modern.lastRect) return;
+    if (Modern.send(s.split("\t"))) Modern.lastRect = s;
+  },
+  poll: function () {
+    if (!Modern.running()) return;
+    Modern.syncRect();
+    var p = Modern.ipc + "\\state.txt";
+    try {
+      if (fso.FileExists(p)) {
+        var lines = Store.readText(p).split("\r\n");
+        for (var i = 0; i < lines.length; i++) {
+          var c = lines[i].split("\t");
+          var tab = byId(Number(c[0]));
+          if (!tab || tab.engine !== "modern") continue;
+          var changed = false;
+          if (c[1] && c[1] !== tab.url) { tab.url = c[1]; changed = true; if (tab.id === activeId) showUrl(tab); }
+          if (c[2] && c[2] !== tab.title) { tab.title = c[2]; changed = true; renderStrip(); }
+          if (changed) addHistory(tab.url, tab.title);
+        }
+      }
+      var events = new Enumerator(fso.GetFolder(Modern.ipc).Files), names = [];
+      for (; !events.atEnd(); events.moveNext()) if (/^evt-.*\.txt$/.test(events.item().Name)) names.push(events.item().Path);
+      names.sort();
+      for (var j = 0; j < names.length; j++) {
+        var ev = Store.readText(names[j]).split("\t");
+        fso.DeleteFile(names[j], true);
+        if (ev[0] === "popup" && ev[1]) newTab(ev[1], "modern");
+      }
+    } catch (e) { /* mid-write; next poll */ }
+  }
 };
 
 /* ------------------------------------------------------------------ */
@@ -169,53 +736,69 @@ var tabs = [];
 var activeId = null;
 var nextId = 1;
 var stats = { parked: 0, restored: 0 };
+var panelOpen = false;
+var lastMB = null;
 
-function Tab(url) {
+function Tab(url, engine) {
   this.id = nextId++;
   this.url = url;
   this.title = url;
-  this.frame = null;          /* null means parked: no frame, no memory */
+  this.engine = engine === "modern" && Modern.installed() ? "modern" : "classic";
+  this.frame = null;     /* classic: the live iframe, or null when parked */
+  this.live = false;     /* modern: whether the helper holds a view for it */
+  this.zoom = 1;
   this.lastActiveAt = now();
-  this.el = null;
 }
 
-function now() { return (new Date()).getTime(); }
 function byId(id) { for (var i = 0; i < tabs.length; i++) if (tabs[i].id === id) return tabs[i]; return null; }
 function activeTab() { return byId(activeId); }
+function isLive(tab) { return tab.engine === "modern" ? tab.live : !!tab.frame; }
 
-/** Give a tab a live frame. The only place one is created. */
+/* Read a classic frame's document, which only works when the page allows it. */
+function frameDoc(tab) {
+  try { var d = tab.frame.contentWindow.document; d.body; return d; } catch (e) { return null; }
+}
+
 function realise(tab) {
-  if (tab.frame) return;
+  if (isLive(tab)) return;
+  if (tab.engine === "modern") {
+    tab.live = Modern.send(["nav", tab.id, tab.url]);
+    if (!tab.live) { tab.engine = "classic"; return realise(tab); }
+    return;
+  }
   var f = document.createElement("iframe");
-  f.setAttribute("frameborder", "0");
+  f.setAttribute("frameBorder", "0");
+  /* Web content never gets the HTA's trust. "no" is the default; say it anyway. */
+  f.setAttribute("application", "no");
   f.style.display = "none";
   document.getElementById("stage").appendChild(f);
   tab.frame = f;
-
-  /* Cross-origin frames cannot be read from here - same-origin policy applies
-     inside an HTA exactly as it does in a page - so the title only updates for
-     documents that permit it. The URL is always known because we set it. */
   f.onload = function () {
-    try {
-      var d = f.contentWindow.document;
-      if (d && d.title) { tab.title = d.title; renderStrip(); }
-    } catch (e) { /* cross-origin: the URL is all we get, and that is fine */ }
-    if (activeId === tab.id) hidePlaceholder();
+    var d = frameDoc(tab);
+    if (d) {
+      try { if (d.location && /^https?:/i.test(d.location.href)) tab.url = d.location.href; } catch (e) {}
+      if (d.title) tab.title = d.title;
+      if (tab.zoom !== 1) applyZoom(tab);
+    }
+    addHistory(tab.url, tab.title);
+    if (activeId === tab.id) { hidePlaceholder(); showUrl(tab); }
+    renderStrip();
   };
   f.src = tab.url;
 }
 
-/**
- * Release a tab's frame, keeping everything needed to rebuild it.
- *
- * This is the whole trick. The tab object survives holding its URL and title;
- * only the frame - the expensive part - goes away.
- */
+/* Release a tab's engine, keeping its URL and title to rebuild it later. */
 function park(tab) {
-  if (!tab.frame) return;
-  try { tab.frame.src = "about:blank"; } catch (e) {}
-  if (tab.frame.parentNode) tab.frame.parentNode.removeChild(tab.frame);
-  tab.frame = null;
+  if (!isLive(tab)) return;
+  if (tab.engine === "modern") {
+    Modern.send(["close", tab.id]);
+    tab.live = false;
+  } else {
+    try { tab.frame.src = "about:blank"; } catch (e) {}
+    if (tab.frame.parentNode) tab.frame.parentNode.removeChild(tab.frame);
+    tab.frame = null;
+    try { CollectGarbage(); } catch (e) {}
+  }
   stats.parked++;
   renderStrip();
 }
@@ -225,22 +808,25 @@ function activate(id) {
   if (!tab) return;
   var previous = activeTab();
   if (previous && previous.frame) previous.frame.style.display = "none";
-
   activeId = id;
   tab.lastActiveAt = now();
-
-  if (!tab.frame) {
-    /* Restoring. Cover the gap with the tab's identity rather than a blank
-       stage - the same reason the real browser shows a thumbnail: the wait is
-       unavoidable, being unable to tell what is happening is not. */
-    showPlaceholder(tab);
+  if (!isLive(tab)) {
+    if (tab.engine === "classic") showPlaceholder(tab);
     stats.restored++;
     realise(tab);
   }
-  tab.frame.style.display = "block";
-  document.getElementById("url").value = tab.url;
+  if (tab.frame) tab.frame.style.display = "block";
+  showModernView();
+  showUrl(tab);
   enforceCap();
   renderStrip();
+  dirty.session = true;
+}
+
+function showModernView() {
+  var tab = activeTab();
+  var id = tab && tab.engine === "modern" && !panelOpen ? tab.id : -1;
+  if (id !== -1 || Modern.running()) Modern.send(["show", id]);
 }
 
 function closeTab(id) {
@@ -251,76 +837,380 @@ function closeTab(id) {
     if (activeId === id) {
       var next = tabs[i] || tabs[i - 1];
       activeId = null;
-      if (next) activate(next.id); else newTab(CONFIG.homeUrl);
+      if (next) activate(next.id); else newTab(settings.homeUrl);
     }
     renderStrip();
+    dirty.session = true;
     return;
   }
 }
 
-function newTab(url) {
-  var tab = new Tab(url || CONFIG.homeUrl);
+function newTab(url, engine) {
+  var tab = new Tab(url || settings.homeUrl, engine || settings.newTabEngine);
   tabs.push(tab);
   activate(tab.id);
   return tab;
 }
 
+function navigate(tab, url) {
+  tab.url = url;
+  tab.title = url;
+  if (!isLive(tab)) activate(tab.id);
+  else if (tab.engine === "modern") Modern.send(["nav", tab.id, url]);
+  else tab.frame.src = url;
+  addHistory(url, "");
+  showUrl(tab);
+  renderStrip();
+  dirty.session = true;
+}
+
+function switchEngine(tab) {
+  if (tab.engine === "classic" && !Modern.installed()) { openPanel("settings"); return; }
+  park(tab);
+  tab.engine = tab.engine === "modern" ? "classic" : "modern";
+  activate(tab.id);
+}
+
 /* ------------------------------------------------------------------ */
-/* The governor, such as it can be here                                */
+/* Residency: hold the live-engine count at a cap, least recent first    */
 /* ------------------------------------------------------------------ */
 
-/**
- * Hold the number of live frames at the cap, releasing least-recently-used
- * first. The visible tab is never a candidate.
- */
+/* Automatic cap: 8 live tabs on a quiet process, down to 2 as memory grows. */
+function liveCap() {
+  if (settings.maxLiveTabs > 0) return settings.maxLiveTabs;
+  if (lastMB === null) return 4;
+  return Math.max(2, Math.min(8, 8 - Math.floor(lastMB / 250)));
+}
+
 function enforceCap() {
   var live = [];
-  for (var i = 0; i < tabs.length; i++) {
-    if (tabs[i].frame && tabs[i].id !== activeId) live.push(tabs[i]);
-  }
-  var excess = (live.length + 1) - CONFIG.maxLiveTabs;
+  for (var i = 0; i < tabs.length; i++) if (isLive(tabs[i]) && tabs[i].id !== activeId) live.push(tabs[i]);
+  var excess = (live.length + 1) - liveCap();
   if (excess <= 0) return;
   live.sort(function (a, b) { return a.lastActiveAt - b.lastActiveAt; });
   for (var k = 0; k < excess && k < live.length; k++) park(live[k]);
 }
 
-/** Release frames nobody has looked at for a while, cap or no cap. */
-function tick() {
-  var t = now();
-  for (var i = 0; i < tabs.length; i++) {
-    var tab = tabs[i];
-    if (tab.id === activeId || !tab.frame) continue;
-    if (t - tab.lastActiveAt >= CONFIG.parkAfterMs) park(tab);
-  }
-  renderStatus();
-}
-
-/* ------------------------------------------------------------------ */
-/* Measurement                                                         */
-/* ------------------------------------------------------------------ */
-
-/**
- * This process's working set, in MB, via WMI.
- *
- * The one thing this environment offers that Electron does not: an HTA can ask
- * the OS about itself directly. Without it there would be no way to tell
- * whether parking frames achieves anything, and an unmeasured memory feature is
- * exactly what the real project deletes.
- *
- * Sums every mshta.exe, because an HTA cannot easily learn its own pid - so the
- * figure is this window plus any other HTA running. Returns null if WMI is
- * unavailable, which is common on locked-down machines.
- */
+/* This app's memory in MB, via WMI: mshta plus the helper (WebView2's own
+   browser processes are not counted). Null if WMI is blocked. */
 function workingSetMB() {
   try {
     var wmi = GetObject("winmgmts:\\\\.\\root\\cimv2");
-    var rows = wmi.ExecQuery("SELECT WorkingSetSize FROM Win32_Process WHERE Name='mshta.exe'");
+    var rows = wmi.ExecQuery("SELECT WorkingSetSize FROM Win32_Process WHERE Name='mshta.exe' OR Name='helper.exe'");
     var total = 0;
-    var e = new Enumerator(rows);
-    for (; !e.atEnd(); e.moveNext()) total += Number(e.item().WorkingSetSize) || 0;
+    for (var e = new Enumerator(rows); !e.atEnd(); e.moveNext()) total += Number(e.item().WorkingSetSize) || 0;
     return total / 1048576;
-  } catch (err) {
-    return null;
+  } catch (err) { return null; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Single window: a second launch hands its URLs to the first            */
+/* ------------------------------------------------------------------ */
+
+var Instance = {
+  lock: function () { return Store.dir ? Store.path("instance.txt") : null; },
+  otherIsRunning: function () {
+    var p = Instance.lock();
+    if (!p || !fso.FileExists(p)) return false;
+    try { return now() - Number(Store.readText(p)) < 7000; } catch (e) { return false; }
+  },
+  heartbeat: function () { var p = Instance.lock(); if (p) try { Store.writeText(p, String(now())); } catch (e) {} },
+  release: function () { var p = Instance.lock(); if (p) try { fso.DeleteFile(p, true); } catch (e) {} },
+  handOff: function (urls) {
+    var dir = Store.path("inbox");
+    Store.mkdirs(dir);
+    Store.writeText(dir + "\\" + now() + ".txt", urls.length ? urls.join("\n") : "");
+  },
+  readInbox: function () {
+    if (!Store.dir) return;
+    var dir = Store.path("inbox");
+    if (!fso.FolderExists(dir)) return;
+    var files = [];
+    for (var e = new Enumerator(fso.GetFolder(dir).Files); !e.atEnd(); e.moveNext()) files.push(e.item().Path);
+    for (var i = 0; i < files.length; i++) {
+      if (/\.tmp$/i.test(files[i])) continue;
+      var text = "";
+      try { text = Store.readText(files[i]); fso.DeleteFile(files[i], true); } catch (err) { continue; }
+      var urls = text.split("\n");
+      for (var j = 0; j < urls.length; j++) { var u = normaliseUrl(urls[j]); if (u) newTab(u); }
+      try { window.focus(); } catch (err) {}
+    }
+  }
+};
+
+/* ------------------------------------------------------------------ */
+/* Page tools: find, zoom, print, source, downloads                     */
+/* ------------------------------------------------------------------ */
+
+function notice(msg) { document.getElementById("findmsg").innerHTML = escapeHtml(msg); }
+
+function findInPage(text) {
+  var tab = activeTab();
+  if (!tab || !text) return;
+  if (tab.engine === "modern") { Modern.send(["find", tab.id, text]); return; }
+  var d = frameDoc(tab);
+  if (!d) { notice("This site doesn't let Classic search inside it."); return; }
+  var range = tab.findText === text && tab.findRange ? tab.findRange : null;
+  if (range) range.collapse(false); else range = d.body.createTextRange();
+  if (!range.findText(text)) {
+    range = d.body.createTextRange(); /* wrap around */
+    if (!range.findText(text)) { tab.findRange = null; notice("Not found"); return; }
+  }
+  range.select(); range.scrollIntoView();
+  tab.findRange = range; tab.findText = text;
+  notice("");
+}
+
+function applyZoom(tab) {
+  if (tab.engine === "modern") { Modern.send(["zoom", tab.id, tab.zoom]); return; }
+  var d = frameDoc(tab);
+  if (d && d.body) d.body.style.zoom = tab.zoom;
+  else if (tab.frame) tab.frame.style.zoom = tab.zoom;
+}
+function zoomBy(step) {
+  var tab = activeTab();
+  if (!tab) return;
+  tab.zoom = step === 0 ? 1 : Math.max(0.3, Math.min(3, Math.round((tab.zoom + step) * 10) / 10));
+  applyZoom(tab);
+  renderStatus();
+}
+
+function printPage() {
+  var tab = activeTab();
+  if (!tab) return;
+  if (tab.engine === "modern") { Modern.send(["print", tab.id]); return; }
+  try { tab.frame.contentWindow.focus(); tab.frame.contentWindow.print(); }
+  catch (e) { try { tab.frame.focus(); document.execCommand("Print"); } catch (e2) { notice("This page can't be printed from Classic."); } }
+}
+
+function http(url, binary, done) {
+  var req = new ActiveXObject("MSXML2.XMLHTTP.6.0"); /* WinINet: the same cookies and TLS as Classic tabs */
+  req.open("GET", url, true);
+  req.onreadystatechange = function () {
+    if (req.readyState !== 4) return;
+    var ok = req.status >= 200 && req.status < 300;
+    done(ok, ok ? (binary ? req.responseBody : req.responseText) : null, req.status);
+  };
+  req.send();
+}
+
+function viewSource() {
+  var tab = activeTab();
+  if (!tab) return;
+  openPanel("source");
+  var body = document.getElementById("panel-body");
+  body.innerHTML = "<h1>Source of " + escapeHtml(trim(tab.url, 80)) + "</h1><p class='muted'>Loading&#8230;</p>";
+  try {
+    http(tab.url, false, function (ok, text, status) {
+      body.innerHTML = "<h1>Source of " + escapeHtml(trim(tab.url, 80)) + "</h1>" +
+        (ok ? "<pre>" + escapeHtml(text) + "</pre>" : "<p class='muted'>Could not fetch it (HTTP " + status + ").</p>");
+    });
+  } catch (e) { body.innerHTML += "<p class='muted'>" + escapeHtml(e.message) + "</p>"; }
+}
+
+function downloadsDir() { return env("USERPROFILE") + "\\Downloads"; }
+
+function fileNameFor(url) {
+  var name = String(url).split("#")[0].split("?")[0].replace(/\/+$/, "").split("/").pop() || "download";
+  try { name = decodeURIComponent(name); } catch (e) {}
+  name = name.replace(/[\\\/:*?"<>|\x00-\x1f]/g, "_").substr(0, 120);
+  if (!/\./.test(name)) name += ".html";
+  var base = name.replace(/(\.[^.]*)$/, ""), ext = name.substr(base.length), path = downloadsDir() + "\\" + name;
+  for (var n = 1; fso.FileExists(path); n++) path = downloadsDir() + "\\" + base + " (" + n + ")" + ext;
+  return path;
+}
+
+/* Save a URL to Downloads. Never opened automatically, and marked as coming
+   from the internet, as every browser does, so Windows treats it with care. */
+function download(url) {
+  var item = { url: url, path: "", state: "downloading", t: now() };
+  downloads.unshift(item);
+  if (downloads.length > 200) downloads.length = 200;
+  if (panelOpen === "downloads") renderPanel("downloads");
+  try {
+    http(url, true, function (ok, bytes, status) {
+      if (!ok) { item.state = "failed (HTTP " + status + ")"; }
+      else {
+        try {
+          item.path = fileNameFor(url);
+          var s = new ActiveXObject("ADODB.Stream");
+          s.Type = 1; s.Open(); s.Write(bytes); s.SaveToFile(item.path, 1); s.Close();
+          try {
+            var z = fso.CreateTextFile(item.path + ":Zone.Identifier", true);
+            z.Write("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=" + url.replace(/[\r\n]/g, "") + "\r\n");
+            z.Close();
+          } catch (e) { /* not NTFS: nowhere to put the mark */ }
+          item.state = "done";
+        } catch (e) { item.state = "failed (" + e.message + ")"; }
+      }
+      Store.save("downloads.json", downloads);
+      if (panelOpen === "downloads") renderPanel("downloads");
+    });
+  } catch (e) { item.state = "failed (" + e.message + ")"; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Panels: menu, visits, bookmarks, downloads, settings, about          */
+/* ------------------------------------------------------------------ */
+
+function openPanel(name) {
+  panelOpen = name;
+  document.getElementById("panel").style.display = "block";
+  showModernView();
+  if (name !== "source") renderPanel(name);
+}
+function closePanel() {
+  if (!panelOpen) return;
+  panelOpen = false;
+  document.getElementById("panel").style.display = "none";
+  showModernView();
+}
+
+function link(action, arg, text) {
+  return "<a data-act='" + action + "' data-arg='" + escapeHtml(String(arg)) + "'>" + escapeHtml(text) + "</a>";
+}
+function row(html, removeAct, arg) {
+  return "<div class='row'>" + (removeAct ? "<span class='rm' data-act='" + removeAct + "' data-arg='" + arg + "' title='Remove'>&#215;</span>" : "") + html + "</div>";
+}
+
+function renderPanel(name) {
+  var b = [], i;
+  if (name === "menu") {
+    b.push("<h1>Menu</h1><div class='menu'>");
+    var items = [["newtab", "New tab (Ctrl+T)"], ["history", "History (Ctrl+H)"], ["bookmarks", "Bookmarks (Ctrl+B)"],
+      ["downloads", "Downloads (Ctrl+J)"], ["find", "Find in page (Ctrl+F)"], ["zoomin", "Zoom in (Ctrl+=)"],
+      ["zoomout", "Zoom out (Ctrl+-)"], ["zoomreset", "Actual size (Ctrl+0)"], ["print", "Print (Ctrl+P)"],
+      ["source", "View source (Ctrl+U)"], ["devtools", "Developer tools (Modern tabs, F12)"],
+      ["settings", "Settings"], ["about", "About this browser"]];
+    for (i = 0; i < items.length; i++) b.push("<button class='btn' data-act='" + items[i][0] + "'>" + items[i][1] + "</button>");
+    b.push("</div>");
+  } else if (name === "history") {
+    b.push("<h1>History</h1><p><input type='text' id='hfilter' placeholder='Filter'> <button class='btn' data-act='clearhistory'>Clear all</button></p><div id='hlist'></div>");
+  } else if (name === "bookmarks") {
+    b.push("<h1>Bookmarks</h1>");
+    if (!bookmarks.length) b.push("<p class='muted'>Press the star or Ctrl+D to keep a page here.</p>");
+    for (i = 0; i < bookmarks.length; i++) b.push(row(link("open", bookmarks[i].url, bookmarks[i].title) + "<div class='muted'>" + escapeHtml(trim(bookmarks[i].url, 90)) + "</div>", "unbookmark", i));
+  } else if (name === "downloads") {
+    b.push("<h1>Downloads</h1><p><button class='btn' data-act='savepage'>Save this page</button> " +
+      "<input type='text' id='dlurl' placeholder='Paste a link to save'> <button class='btn' data-act='savelink'>Save</button> " +
+      "<button class='btn' data-act='opendownloads'>Open folder</button></p>" +
+      "<p class='muted'>Files are saved to your Downloads folder and never opened automatically. Links clicked inside Classic pages use Windows' own download prompt.</p>");
+    for (i = 0; i < downloads.length; i++) {
+      var d = downloads[i];
+      b.push(row((d.path ? link("reveal", d.path, d.path.split("\\").pop()) : escapeHtml(trim(d.url, 80))) +
+        "<div class='muted'>" + escapeHtml(d.state) + " &middot; " + escapeHtml(trim(d.url, 80)) + "</div>"));
+    }
+  } else if (name === "settings") {
+    var cap = "<select id='s-cap'><option value='0'>Automatic</option>";
+    for (i = 1; i <= 12; i++) cap += "<option value='" + i + "'>" + i + "</option>";
+    cap += "</select>";
+    b.push("<h1>Settings</h1>",
+      "<h2>General</h2>",
+      "<label>Home page <input type='text' id='s-home'></label>",
+      "<label>Search with <input type='text' id='s-search'></label>",
+      "<label><input type='checkbox' id='s-restore'> Reopen my tabs when I start</label>",
+      "<h2>Memory</h2>",
+      "<label>Tabs kept loaded " + cap + "</label>",
+      "<label>Unload a hidden tab after <input type='text' id='s-park' style='width:50px'> minutes</label>",
+      "<h2>Classic engine</h2>",
+      "<label><input type='checkbox' id='s-tweaks'> Use the faster, sharper settings (GPU drawing, high-DPI scaling, modern touchpad, quiet navigation). Per-user registry settings for mshta.exe only; they apply next time you start.</label>",
+      "<div class='muted'>Status: " + (tweaksApplied() ? "on" : "off") + "</div>",
+      "<h2>Modern engine (Microsoft Edge WebView2)</h2>",
+      "<div class='row'>Status: <b id='m-status'>" + escapeHtml(Modern.status) + "</b></div>",
+      "<p class='muted'>Runs modern sites in a sandboxed Chromium engine. Setting it up compiles a small helper from source inside this file with Windows' own C# compiler, then downloads Microsoft's official WebView2 package (about 10 MB) from nuget.org and checks its SHA-256. Everything goes into " + escapeHtml(Modern.dir || "%LOCALAPPDATA%") + ". If Windows security blocks any step, Classic keeps working.</p>",
+      "<p><button class='btn' data-act='setupmodern'>" + (Modern.installed() ? "Set up again" : "Set up Modern engine") + "</button></p>",
+      "<label>New tabs open in <select id='s-engine'><option value='classic'>Classic</option><option value='modern'>Modern</option></select></label>",
+      "<p><button class='btn' data-act='savesettings'>Save</button></p>");
+  } else if (name === "about") {
+    var bits = env("PROCESSOR_ARCHITECTURE");
+    b.push("<h1>About Debrowser Legacy</h1><pre>" + escapeHtml([
+      "Version            3.0.0 (single .hta)",
+      "Document mode      " + document.documentMode,
+      "Script engine      " + ScriptEngine() + " " + ScriptEngineMajorVersion() + "." + ScriptEngineMinorVersion() + "." + ScriptEngineBuildVersion(),
+      "Process            " + bits + (bits === "x86" ? " (32-bit mshta; the 64-bit one in System32 has more room)" : ""),
+      "User agent         " + navigator.userAgent,
+      "Profile            " + (Store.dir || "memory only (file access blocked)"),
+      "Classic tweaks     " + (tweaksApplied() ? "on" : "off"),
+      "Modern engine      " + Modern.status
+    ].join("\n")) + "</pre>");
+  }
+  document.getElementById("panel-body").innerHTML = b.join("");
+  if (name === "history") { renderHistory(""); document.getElementById("hfilter").onkeyup = function () { renderHistory(this.value); }; }
+  if (name === "settings") {
+    document.getElementById("s-home").value = settings.homeUrl;
+    document.getElementById("s-search").value = settings.searchUrl;
+    document.getElementById("s-restore").checked = !!settings.restoreSession;
+    document.getElementById("s-cap").value = String(settings.maxLiveTabs);
+    document.getElementById("s-park").value = String(settings.parkAfterMin);
+    document.getElementById("s-tweaks").checked = !!settings.engineTweaks;
+    document.getElementById("s-engine").value = settings.newTabEngine;
+  }
+}
+
+function renderHistory(filter) {
+  var out = [], f = String(filter || "").toLowerCase();
+  for (var i = visits.length - 1; i >= 0 && out.length < 300; i--) {
+    var h = visits[i];
+    if (f && (h.title + " " + h.url).toLowerCase().indexOf(f) < 0) continue;
+    out.push(row(link("open", h.url, trim(h.title, 90)) + "<div class='muted'>" + escapeHtml(new Date(h.t).toLocaleString()) + " &middot; " + escapeHtml(trim(h.url, 80)) + "</div>"));
+  }
+  document.getElementById("hlist").innerHTML = out.length ? out.join("") : "<p class='muted'>Nothing here yet.</p>";
+}
+
+function bookmarkIndex(url) { for (var i = 0; i < bookmarks.length; i++) if (bookmarks[i].url === url) return i; return -1; }
+function toggleBookmark() {
+  var tab = activeTab();
+  if (!tab) return;
+  var i = bookmarkIndex(tab.url);
+  if (i >= 0) bookmarks.splice(i, 1); else bookmarks.push({ url: tab.url, title: tab.title });
+  Store.save("bookmarks.json", bookmarks);
+  showUrl(tab);
+}
+
+function act(name, arg) {
+  var tab = activeTab();
+  switch (name) {
+    case "newtab": closePanel(); newTab(); focusUrl(); break;
+    case "history": case "bookmarks": case "downloads": case "settings": case "about": openPanel(name); break;
+    case "find": closePanel(); showFind(); break;
+    case "zoomin": zoomBy(0.1); break;
+    case "zoomout": zoomBy(-0.1); break;
+    case "zoomreset": zoomBy(0); break;
+    case "print": closePanel(); printPage(); break;
+    case "source": viewSource(); break;
+    case "devtools":
+      closePanel();
+      if (tab && tab.engine === "modern") Modern.send(["devtools", tab.id]);
+      else notice("Developer tools need a Modern tab.");
+      break;
+    case "open": closePanel(); if (tab) navigate(tab, arg); else newTab(arg); break;
+    case "unbookmark": bookmarks.splice(Number(arg), 1); Store.save("bookmarks.json", bookmarks); renderPanel("bookmarks"); break;
+    case "clearhistory": visits = []; dirty.history = true; renderPanel("history"); break;
+    case "savepage": if (tab) download(tab.url); break;
+    case "savelink": var u = normaliseUrl(document.getElementById("dlurl").value); if (u) download(u); break;
+    case "opendownloads": sh.Run('explorer.exe "' + downloadsDir() + '"'); break;
+    case "reveal": sh.Run('explorer.exe /select,"' + arg + '"'); break;
+    case "setupmodern":
+      if (!window.confirm("Set up the Modern engine?\n\nThis compiles a small helper from the source inside this file with Windows' own C# compiler, then downloads Microsoft's WebView2 package (about 10 MB) from nuget.org and checks its fingerprint. Nothing is installed system-wide.")) return;
+      document.getElementById("m-status").innerHTML = "Setting up&#8230; this can take a minute.";
+      window.setTimeout(function () {
+        Modern.setUp(function () { if (panelOpen === "settings") renderPanel("settings"); });
+      }, 50);
+      break;
+    case "savesettings":
+      settings.homeUrl = normaliseUrl(document.getElementById("s-home").value) || DEFAULTS.homeUrl;
+      settings.searchUrl = document.getElementById("s-search").value || DEFAULTS.searchUrl;
+      settings.restoreSession = document.getElementById("s-restore").checked;
+      settings.maxLiveTabs = Number(document.getElementById("s-cap").value) || 0;
+      settings.parkAfterMin = Math.max(1, Number(document.getElementById("s-park").value) || DEFAULTS.parkAfterMin);
+      settings.newTabEngine = document.getElementById("s-engine").value;
+      var tweaks = document.getElementById("s-tweaks").checked;
+      if (tweaks !== settings.engineTweaks) setTweaks(tweaks);
+      settings.engineTweaks = tweaks;
+      saveSettings();
+      enforceCap();
+      renderPanel("settings");
+      break;
   }
 }
 
@@ -334,105 +1224,391 @@ function renderStrip() {
   for (var i = 0; i < tabs.length; i++) {
     (function (tab) {
       var el = document.createElement("div");
-      el.className = "tab" + (tab.id === activeId ? " active" : "") + (tab.frame ? "" : " parked");
-      el.title = (tab.frame ? "Live" : "Parked - rebuilt when opened") + "\n" + tab.url;
-
+      el.className = "tab" + (tab.id === activeId ? " active" : "") + (isLive(tab) ? "" : " parked") + (tab.engine === "modern" ? " modern" : "");
+      el.title = (tab.engine === "modern" ? "Modern" : "Classic") + (isLive(tab) ? "" : ", unloaded until opened") + "\n" + tab.url;
       var dot = document.createElement("span");
       dot.className = "dot";
       el.appendChild(dot);
       el.appendChild(document.createTextNode(trim(tab.title, 24)));
-
       var x = document.createElement("span");
       x.className = "x";
       x.innerHTML = "&#215;";
-      x.onclick = function (ev) {
-        closeTab(tab.id);
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        return false;
-      };
+      x.onclick = function (ev) { closeTab(tab.id); (ev || window.event).cancelBubble = true; return false; };
       el.appendChild(x);
-      el.onclick = function () { activate(tab.id); };
+      el.onclick = function () { closePanel(); activate(tab.id); };
       strip.appendChild(el);
     })(tabs[i]);
   }
+  var add = document.createElement("span");
+  add.id = "addtab"; add.title = "New tab (Ctrl+T)"; add.innerHTML = "+";
+  add.onclick = function () { act("newtab"); };
+  strip.appendChild(add);
 }
 
 function renderStatus() {
   var live = 0;
-  for (var i = 0; i < tabs.length; i++) if (tabs[i].frame) live++;
-  var mb = workingSetMB();
+  for (var i = 0; i < tabs.length; i++) if (isLive(tabs[i])) live++;
+  var tab = activeTab();
   var parts = [
     "<b>" + tabs.length + "</b> tabs",
-    "<b>" + live + "</b> live (cap " + CONFIG.maxLiveTabs + ")",
-    "<b>" + stats.parked + "</b> parked, <b>" + stats.restored + "</b> restored"
+    "<b>" + live + "</b> loaded (limit " + liveCap() + (settings.maxLiveTabs ? "" : ", automatic") + ")"
   ];
-  if (mb !== null) {
-    parts.push("working set <b>" + Math.round(mb) + " MB</b>");
-    if (tabs.length) parts.push("<b>" + (mb / tabs.length).toFixed(1) + " MB</b> per open tab");
-  } else {
-    parts.push("working set unavailable (WMI blocked)");
-  }
+  if (lastMB !== null) parts.push("memory <b>" + Math.round(lastMB) + " MB</b>");
+  if (tab && tab.zoom !== 1) parts.push("zoom <b>" + Math.round(tab.zoom * 100) + "%</b>");
+  if (!Store.dir) parts.push("<b>not saving</b>: file access is blocked here");
   document.getElementById("status").innerHTML = parts.join(" &middot; ");
+}
+
+function showUrl(tab) {
+  if (tab.id !== activeId) return;
+  var url = document.getElementById("url");
+  if (document.activeElement !== url) url.value = tab.url;
+  var star = document.getElementById("star");
+  var on = bookmarkIndex(tab.url) >= 0;
+  star.innerHTML = on ? "&#9733;" : "&#9734;";
+  star.className = on ? "on" : "";
+  document.getElementById("engine").innerHTML = tab.engine === "modern" ? "Modern" : "Classic";
 }
 
 function showPlaceholder(tab) {
   document.getElementById("ph-title").innerHTML = escapeHtml(trim(tab.title, 60));
   document.getElementById("ph-url").innerHTML = escapeHtml(trim(tab.url, 70));
   document.getElementById("placeholder").style.display = "block";
-  /* Never let a placeholder outlive its page: a stuck one looks like a hang.
-     The real browser uses the same ceiling for the same reason. */
-  window.setTimeout(hidePlaceholder, 4000);
+  window.setTimeout(hidePlaceholder, 4000); /* a stuck placeholder looks like a hang */
 }
 function hidePlaceholder() { document.getElementById("placeholder").style.display = "none"; }
 
-function trim(s, n) { s = String(s); return s.length > n ? s.substr(0, n - 1) + "…" : s; }
+function showFind() {
+  document.getElementById("findbar").style.display = "block";
+  var f = document.getElementById("findtext");
+  f.focus(); f.select();
+  Modern.lastRect = "";
+}
+function hideFind() { document.getElementById("findbar").style.display = "none"; notice(""); Modern.lastRect = ""; }
+function focusUrl() { var u = document.getElementById("url"); u.focus(); u.select(); }
+
+function trim(s, n) { s = String(s); return s.length > n ? s.substr(0, n - 1) + "\u2026" : s; }
 function escapeHtml(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "&#39;").replace(/"/g, "&quot;");
 }
 
 function normaliseUrl(raw) {
   var s = String(raw || "").replace(/^\s+|\s+$/g, "");
   if (!s) return null;
-  if (/^[a-z]+:/i.test(s)) return s;
-  if (/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(s)) return "https://" + s;
-  return "https://duckduckgo.com/?q=" + encodeURIComponent(s);
+  if (/^(https?|ftp|file):/i.test(s)) return s;
+  if (/^(javascript|vbscript|data|res|mk|ms-its):/i.test(s)) return null; /* never run script URLs from the address bar */
+  if (/^about:blank$/i.test(s)) return s;
+  if (/^(localhost|[\w-]+(\.[\w-]+)*\.[a-z]{2,}|\d{1,3}(\.\d{1,3}){3})(:\d+)?(\/|$)/i.test(s) && !/\s/.test(s)) return "https://" + s;
+  return settings.searchUrl + encodeURIComponent(s);
+}
+
+/* ------------------------------------------------------------------ */
+/* Session and periodic work                                           */
+/* ------------------------------------------------------------------ */
+
+function saveSession() {
+  var list = [];
+  for (var i = 0; i < tabs.length; i++) list.push({ url: tabs[i].url, title: tabs[i].title, engine: tabs[i].engine, active: tabs[i].id === activeId });
+  Store.save("session.json", list);
+}
+
+function restoreSession() {
+  var list = Store.load("session.json", []);
+  if (!settings.restoreSession || !list || !list.length) return false;
+  var activeIndex = 0;
+  for (var i = 0; i < list.length; i++) {
+    var t = new Tab(list[i].url, list[i].engine);
+    t.title = list[i].title || list[i].url;
+    tabs.push(t);
+    if (list[i].active) activeIndex = i;
+  }
+  activate(tabs[activeIndex].id); /* only this one loads; the rest wait until opened */
+  return true;
+}
+
+var tickCount = 0;
+function tick() {
+  tickCount++;
+  var t = now(), limit = settings.parkAfterMin * 60000;
+  for (var i = 0; i < tabs.length; i++) {
+    var tab = tabs[i];
+    if (tab.id !== activeId && isLive(tab) && t - tab.lastActiveAt >= limit) park(tab);
+  }
+  if (tickCount % 3 === 1) { lastMB = workingSetMB(); enforceCap(); }
+  if (dirty.session) { saveSession(); dirty.session = false; }
+  if (dirty.history && tickCount % 5 === 0) { Store.save("history.json", visits); dirty.history = false; }
+  if (!SELFTEST) { Instance.heartbeat(); Instance.readInbox(); }
+  renderStatus();
 }
 
 /* ------------------------------------------------------------------ */
 /* Wiring                                                              */
 /* ------------------------------------------------------------------ */
 
-document.getElementById("newtab").onclick = function () { newTab(CONFIG.homeUrl); };
-document.getElementById("reload").onclick = function () {
+function cancel(e) { e.returnValue = false; try { e.keyCode = 0; } catch (x) {} e.cancelBubble = true; return false; }
+
+document.onkeydown = function (ev) {
+  var e = ev || window.event, k = e.keyCode, ctrl = e.ctrlKey, tab = activeTab();
+  if (k === 116 || (ctrl && k === 82)) { reload(); return cancel(e); } /* F5 would reload the whole app */
+  if (k === 27) { closePanel(); hideFind(); return; }
+  if (e.altKey && k === 37) { goBack(); return cancel(e); }
+  if (e.altKey && k === 39) { goForward(); return cancel(e); }
+  if (k === 123) { act("devtools"); return cancel(e); }
+  if (!ctrl) return;
+  var map = { 84: "newtab", 72: "history", 66: "bookmarks", 74: "downloads", 80: "print", 85: "source", 48: "zoomreset", 96: "zoomreset",
+    187: "zoomin", 107: "zoomin", 189: "zoomout", 109: "zoomout" };
+  if (map[k]) { act(map[k]); return cancel(e); }
+  if (k === 87) { if (tab) closeTab(tab.id); return cancel(e); }
+  if (k === 76) { focusUrl(); return cancel(e); }
+  if (k === 68) { toggleBookmark(); return cancel(e); }
+  if (k === 70) { showFind(); return cancel(e); }
+  if (k === 69) { if (tab) switchEngine(tab); return cancel(e); }
+  if (k === 9 && tabs.length > 1) {
+    var i = 0;
+    while (tabs[i].id !== activeId) i++;
+    activate(tabs[(i + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length].id);
+    return cancel(e);
+  }
+};
+
+function reload() {
   var t = activeTab();
   if (!t) return;
-  if (t.frame) { try { t.frame.contentWindow.location.reload(); } catch (e) { t.frame.src = t.url; } }
-  else activate(t.id);
-};
-document.getElementById("back").onclick = function () {
+  if (!isLive(t)) { activate(t.id); return; }
+  if (t.engine === "modern") { Modern.send(["reload", t.id]); return; }
+  try { t.frame.contentWindow.location.reload(); } catch (e) { t.frame.src = t.url; }
+}
+function goBack() {
   var t = activeTab();
-  try { if (t && t.frame) t.frame.contentWindow.history.back(); } catch (e) {}
-};
-document.getElementById("fwd").onclick = function () {
+  if (t && t.engine === "modern") Modern.send(["back", t.id]);
+  else try { if (t && t.frame) t.frame.contentWindow.history.back(); } catch (e) {}
+}
+function goForward() {
   var t = activeTab();
-  try { if (t && t.frame) t.frame.contentWindow.history.forward(); } catch (e) {}
+  if (t && t.engine === "modern") Modern.send(["fwd", t.id]);
+  else try { if (t && t.frame) t.frame.contentWindow.history.forward(); } catch (e) {}
+}
+
+document.getElementById("reload").onclick = reload;
+document.getElementById("back").onclick = goBack;
+document.getElementById("fwd").onclick = goForward;
+document.getElementById("star").onclick = toggleBookmark;
+document.getElementById("menu").onclick = function () { if (panelOpen === "menu") closePanel(); else openPanel("menu"); };
+document.getElementById("engine").onclick = function () { var t = activeTab(); if (t) switchEngine(t); };
+document.getElementById("warn-modern").onclick = function () { openPanel("settings"); };
+document.getElementById("findnext").onclick = function () { findInPage(document.getElementById("findtext").value); };
+document.getElementById("findclose").onclick = hideFind;
+document.getElementById("findtext").onkeydown = function (ev) {
+  var e = ev || window.event;
+  if (e.keyCode === 13) { findInPage(this.value); return cancel(e); }
 };
 document.getElementById("url").onkeydown = function (ev) {
   var e = ev || window.event;
   if (e.keyCode !== 13) return;
-  var target = normaliseUrl(document.getElementById("url").value);
+  var target = normaliseUrl(this.value);
   if (!target) return;
-  var t = activeTab() || newTab(target);
-  t.url = target;
-  t.title = target;
-  if (t.frame) t.frame.src = target; else activate(t.id);
-  renderStrip();
+  closePanel();
+  var t = activeTab();
+  if (t) navigate(t, target); else newTab(target);
+  this.blur();
+};
+document.getElementById("panel").onclick = function (ev) {
+  var el = (ev || window.event).srcElement;
+  while (el && el !== this && !el.getAttribute("data-act")) el = el.parentNode;
+  if (el && el !== this) act(el.getAttribute("data-act"), el.getAttribute("data-arg"));
+};
+window.onresize = function () { Modern.lastRect = ""; Modern.syncRect(); };
+window.onbeforeunload = function () {
+  saveSession();
+  if (dirty.history) Store.save("history.json", visits);
+  if (Modern.running()) Modern.send(["quit"]);
+  if (!SELFTEST) Instance.release();
 };
 
+/* ------------------------------------------------------------------ */
+/* Self-test: /selftest:<file.json> [/modern]                           */
+/* Runs checks on a real Windows machine, writes the results, and exits. */
+/* ------------------------------------------------------------------ */
+
+var SELFTEST = null;
+
+function runSelftest(out, withModern) {
+  var r = { started: new Date().toString(), checks: {} };
+  var steps = [];
+  var pass = function (name, ok, detail) { r.checks[name] = { ok: !!ok, detail: detail === undefined ? null : detail }; };
+
+  r.env = {
+    documentMode: document.documentMode,
+    scriptEngine: ScriptEngine() + " " + ScriptEngineMajorVersion() + "." + ScriptEngineMinorVersion() + "." + ScriptEngineBuildVersion(),
+    userAgent: navigator.userAgent,
+    arch: env("PROCESSOR_ARCHITECTURE"),
+    dpi: [screen.deviceXDPI, screen.logicalXDPI],
+    commandLineVia: SELFTEST.via
+  };
+  pass("documentMode is 11", document.documentMode === 11, document.documentMode);
+  pass("ActiveX: shell and files", !!sh && !!fso);
+  pass("JSON available", typeof JSON === "object");
+
+  steps.push(function (next) {
+    var probe = { text: "Caf\u00e9 \u2713 \u65e5\u672c", n: 42 };
+    Store.save("roundtrip.json", probe);
+    var back = Store.load("roundtrip.json", null);
+    pass("profile round-trip (Unicode)", back && back.text === probe.text && back.n === 42, Store.dir);
+    pass("parseArgs", parseArgs('"C:\\a b\\debrowser.hta" /x:"y z" https://e.com').join("|") === "/x:y z|https://e.com");
+    pass("normaliseUrl", normaliseUrl("example.com") === "https://example.com" && normaliseUrl("javascript:alert(1)") === null &&
+      normaliseUrl("two words").indexOf(settings.searchUrl) === 0);
+    next();
+  });
+
+  steps.push(function (next) {
+    var ok = setTweaks(true);
+    pass("engine tweaks written (HKCU)", ok && tweaksApplied());
+    next();
+  });
+
+  steps.push(function (next) {
+    try {
+      http("https://www.howsmyssl.com/a/check", false, function (ok, text) {
+        var v = null;
+        try { v = JSON.parse(text).tls_version; } catch (e) {}
+        r.env.tls = v;
+        pass("TLS 1.2+ through WinINet", /1\.[23]/.test(v || ""), v);
+        next();
+      });
+    } catch (e) { pass("TLS 1.2+ through WinINet", false, e.message); next(); }
+  });
+
+  var sites = ["https://example.com/", "https://en.wikipedia.org/wiki/Web_browser", "https://github.com/", "https://duckduckgo.com/html/?q=debrowser", "https://www.google.com/"];
+  r.sites = [];
+  for (var s = 0; s < sites.length; s++) (function (url) {
+    steps.push(function (next) {
+      var tab = newTab(url, "classic"), started = now(), done = false;
+      var finish = function () {
+        if (done) return;
+        done = true;
+        var d = frameDoc(tab), info = { url: url, loadMs: now() - started, readable: !!d };
+        if (d) { try { info.title = d.title; info.href = d.location.href; info.textLength = d.body.innerText.length; } catch (e) {} }
+        r.sites.push(info);
+        next();
+      };
+      var wait = window.setInterval(function () {
+        if (now() - started > 25000) { window.clearInterval(wait); finish(); }
+      }, 500);
+      tab.frame.addEventListener("load", function () { window.clearInterval(wait); window.setTimeout(finish, 1500); });
+    });
+  })(sites[s]);
+
+  steps.push(function (next) {
+    var tab = activeTab();
+    tab.zoom = 1.5; applyZoom(tab);
+    pass("residency cap holds", (function () { var n = 0; for (var i = 0; i < tabs.length; i++) if (isLive(tabs[i])) n++; return n <= liveCap(); })(), liveCap());
+    saveSession();
+    var back = Store.load("session.json", []);
+    pass("session saved", back.length === tabs.length, back.length);
+    lastMB = workingSetMB();
+    r.env.memoryMB = lastMB;
+    next();
+  });
+
+  if (withModern) {
+    steps.push(function (next) {
+      var started = now();
+      Modern.setUp(function (ok, msg) {
+        pass("modern: set up", ok, msg);
+        r.env.modernSetupMs = now() - started;
+        next();
+      });
+    });
+    steps.push(function (next) {
+      if (!Modern.installed()) { next(); return; }
+      var tab = newTab("https://example.com/", "modern"), started = now();
+      var wait = window.setInterval(function () {
+        Modern.poll();
+        if (tab.title === "Example Domain" || now() - started > 60000) {
+          window.clearInterval(wait);
+          pass("modern: page loads in WebView2", tab.title === "Example Domain", { title: tab.title, ms: now() - started, rect: Modern.lastRect });
+          next();
+        }
+      }, 500);
+    });
+    steps.push(function (next) {
+      if (!Modern.installed()) { next(); return; }
+      var tab = activeTab();
+      navigate(tab, "https://www.youtube.com/");
+      var started = now();
+      var wait = window.setInterval(function () {
+        Modern.poll();
+        if (/YouTube/.test(tab.title) || now() - started > 45000) {
+          window.clearInterval(wait);
+          r.env.modernYouTube = tab.title; /* informational: cloud IPs can be refused */
+          next();
+        }
+      }, 500);
+    });
+  }
+
+  steps.push(function () {
+    r.finished = new Date().toString();
+    var all = true;
+    for (var k in r.checks) if (!r.checks[k].ok) all = false;
+    r.ok = all;
+    renderStatus();
+    try { Store.writeText(out, JSON.stringify(r, null, 2)); } catch (e) {}
+    /* Stay open long enough for CI to take a screenshot, then leave. */
+    window.setTimeout(function () { if (Modern.running()) Modern.send(["quit"]); window.close(); }, 12000);
+  });
+
+  var i = 0;
+  var next = function () { var f = steps[i++]; if (f) window.setTimeout(function () { try { f(next); } catch (e) { pass("step " + i + " threw", false, e.message); next(); } }, 0); };
+  next();
+}
+
+/* ------------------------------------------------------------------ */
+/* Start                                                               */
+/* ------------------------------------------------------------------ */
+
 window.onload = function () {
-  newTab(CONFIG.homeUrl);
-  window.setInterval(tick, CONFIG.tickMs);
+  var cl = commandLine();
+  var args = parseArgs(cl.text), urls = [], selftestOut = null, withModern = false;
+  for (var i = 0; i < args.length; i++) {
+    var m = /^\/selftest:(.+)$/i.exec(args[i]);
+    if (m) selftestOut = m[1];
+    else if (/^\/modern$/i.test(args[i])) withModern = true;
+    else { var u = normaliseUrl(args[i]); if (u) urls.push(u); }
+  }
+
+  if (selftestOut) {
+    SELFTEST = { via: cl.via };
+    Store.init(env("TEMP") + "\\debrowser-legacy-selftest");
+  } else {
+    Store.init(env("APPDATA") + "\\Debrowser Legacy");
+    if (Instance.otherIsRunning()) {
+      try { Instance.handOff(urls); window.close(); return; } catch (e) {}
+    }
+  }
+
+  loadSettings();
+  visits = Store.load("history.json", []);
+  bookmarks = Store.load("bookmarks.json", []);
+  downloads = Store.load("downloads.json", []);
+  Modern.init();
+
+  if (!SELFTEST && Store.load("tweaks-asked.json", null) === null) {
+    if (settings.engineTweaks) setTweaks(true);
+    Store.save("tweaks-asked.json", true);
+  }
+
+  if (!SELFTEST) {
+    var restored = restoreSession();
+    for (var j = 0; j < urls.length; j++) newTab(urls[j]);
+    if (!restored && !urls.length) newTab(settings.homeUrl);
+    Instance.heartbeat();
+  }
+  renderStrip();
+  window.setInterval(tick, 2000);
+  window.setInterval(Modern.poll, 250);
   renderStatus();
+  if (SELFTEST) runSelftest(selftestOut, withModern);
 };
 </script>
 </body>
