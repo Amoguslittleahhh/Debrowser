@@ -367,6 +367,9 @@ module.exports = async function settingsCombos(t) {
       await tabs.activate(siteTab.id).catch(() => {});
       const count = tabs.all().length;
       // A real click: the redirect guard (Labs) lets only real input open a tab.
+      // On screen and painted first: just after launch the view can still be settling, and a click then lands nowhere.
+      await waitFor(() => siteTab.wc.executeJavaScript(`document.visibilityState === 'visible' && document.hasFocus() !== undefined &&
+        new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`), { timeoutMs: 5000, pollMs: 50 });
       siteTab.wc.focus();
       siteTab.wc.sendInputEvent({ type: 'mouseMove', x: 40, y: 30 });
       await sleep(30);
