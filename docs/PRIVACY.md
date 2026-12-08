@@ -18,7 +18,8 @@ operating system's keystore holds. Private windows keep nothing at all.
 | --- | --- | --- | --- |
 | Update check | GitHub (the project's releases) | The version you have and your system, as any download does | Settings > Updates |
 | Dangerous-site lists, once a day | URLhaus (abuse.ch), Phishing Army | Nothing about you: the whole list is downloaded and every check is made on your computer | Settings > Search and startup > Warn before dangerous sites |
-| Ad and tracker block lists, at most weekly | GitHub (EasyList, Peter Lowe's and uBlock Origin's lists, as Ghostery's blocker publishes them) | Nothing about you: the lists are downloaded whole | Settings > Search and startup > Block ads and trackers |
+| Ad and tracker block lists, at most weekly | GitHub (EasyList, Peter Lowe's and uBlock Origin's lists, as Ghostery's blocker publishes them; Disconnect's fingerprinting and cryptomining lists, as Mozilla publishes them for Firefox) | Nothing about you: the lists are downloaded whole | Settings > Search and startup > Block ads and trackers |
+| New releases, for the Release Notes page, at most hourly | GitHub's releases list for this project | Nothing about you; an unchanged list costs a "not modified" reply | |
 | Video DRM component (Widevine), so streaming sites play | castLabs and Google's component servers | A check for the component and its updates when the browser starts, as Chrome makes | Can't be turned off |
 | Secure DNS | The provider chosen in Settings (Cloudflare, Quad9, Google, Mullvad), or your system's | The names of the sites you visit, encrypted, instead of to your network's DNS | Settings > Search and startup > Secure DNS |
 | Site icons | The site you visited | The icon request | |
@@ -40,14 +41,23 @@ operating system's keystore holds. Private windows keep nothing at all.
   start to open a GitHub issue, filled in with the version, your system and the
   error, with web addresses and your user name taken out. Nothing is sent
   unless you read it and press Submit on GitHub.
-- **Search** goes to the search engine you chose. The address bar's suggestions
-  come from your own tabs, bookmarks and history; what you type is not sent
-  anywhere until you press Enter.
+- **Search** goes to the search engine you chose. As you type in the address
+  bar or the new tab page's search field, the words are sent, without your
+  cookies, to that engine's suggestion service (Google, DuckDuckGo, Bing or
+  Startpage; Mojeek has none), so it can suggest searches. Nothing is sent for
+  something that looks like a web address, private windows never send it, and
+  Settings > Search and startup > Show search suggestions turns it off. The
+  other suggestions come from your own tabs, bookmarks and history.
+- **Extensions** are downloaded from the Chrome Web Store, Edge Add-ons or
+  Firefox Add-ons when you add one; those from the Chrome and Edge stores have
+  their signatures checked.
 
 ## Private windows
 
 Private windows send everything through Tor, keep nothing on your computer,
-and make none of the background connections above.
+and make none of the background connections above. The countries shown for
+a site's Tor circuit are looked up on your computer, from the GeoIP file that
+ships with Tor; no relay address is sent anywhere to be looked up.
 
 ## Questions
 

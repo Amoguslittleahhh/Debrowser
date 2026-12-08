@@ -118,7 +118,7 @@ Debrowser.exe --smoke-test              # Windows
 /opt/Debrowser/debrowser --smoke-test   # Linux
 ```
 
-165 checks on real pages. Worth doing here rather than taking it on trust: this
+Over 700 checks on real pages. Worth doing here rather than taking it on trust: this
 project is tested on Linux and only *expected* to work on Windows and macOS.
 
 ---
@@ -134,16 +134,21 @@ for what you are typing (Google, DuckDuckGo, Bing or Startpage; never in a
 private window, and off with Settings → Show search suggestions). The new tab
 page's search field suggests the same way. The top row is
 always what Enter will do. Esc puts back what you typed, and pressing it again
-puts back the page's address. Local addresses (`localhost:3000`, `192.168.1.1`,
+puts back the page's address. Click into an empty address bar and, before you
+type, it lists the sites you visit most. At rest the bar shows a tidy address
+without `https://` (Calm shows just the site); clicking shows the full address,
+and an address hiding a user name before an `@` reads as the real site. Local addresses (`localhost:3000`, `192.168.1.1`,
 `printer.local`) open over `http://` without a detour.
 
-**Designs.** Settings → Appearance → Design picks the look: **Ledger** (the default: sage by day, near-black green by night), **Paper** (warm paper, tabs as underlined words, a serif search), **Grid** (black and white, square, numbered tabs, the one in front inverted) **Calm** (quiet colours and no animation, after Arc and Zen) or **Legacy design**, the look Debrowser had up to 1.7. Each works in light and dark, tabs across the top or down the side, and keeps your accent colour, tab bar colour and translucency. In every design but Legacy the new tab page shows the mark above a search field boxed like an address bar, and "Continue with these tabs" (your last few pages) right under it; its ⋮ menu hides it, and Settings brings it back. Private windows never show it.
+**Designs.** Settings → Appearance → Design picks the look: **Ledger** (the default: sage by day, near-black green by night), **Paper** (warm paper, tabs as underlined words, a serif search), **Grid** (black and white, square, numbered tabs, the one in front inverted) **Calm** (quiet colours and calm motion, after Arc and Zen: across the top, the tabs and toolbar are one tinted frame with the page as a rounded card inside it) or **Legacy design**, the look Debrowser had up to 1.7. Each works in light and dark, tabs across the top or down the side, and keeps your accent colour, tab bar colour and translucency; the window's Mica or Acrylic stays behind the tab and address bars, never behind pages. The interface is set in IBM Plex Sans (San Francisco on a Mac; Grid keeps its own face). In every design but Legacy the new tab page shows the mark above a search field boxed like an address bar, and "Continue with these tabs" right under it, listing the sites you visit most with how many times you have gone to each, counted from this device's history only; its ⋮ menu hides it, and Settings brings it back. Private windows never show it.
+
+**New tab wallpaper.** Settings → Appearance → New tab wallpaper puts a picture of your own behind the new tab page (PNG, JPEG, GIF, WebP, AVIF, BMP or SVG, up to 25 MB). The text stays readable over it in every design, websites cannot see it, and private windows show none.
 
 **Tabs.** Drag to reorder, across the top or down the side (Settings →
 Appearance). Down the side they can be detached (the button at the foot of the strip): the page gets the whole window, and pointing at the left edge brings the tabs out as a floating panel. Right-click a tab to pin, mute, duplicate or close several at
 once. The speaker appears while a tab plays sound; click it to mute. Each start
 begins with a fresh tab unless you turn on "Reopen your tabs when you start"
-in Settings. A tab you haven't looked at in a while gives its memory back and
+in Settings. Importing from Zen, Firefox or Floorp (Settings → Bookmarks) also brings the tabs you had open there, pinned ones pinned, each asleep until you click it. A tab you haven't looked at in a while gives its memory back and
 reloads when you return to it, behind a picture of how you left it.
 
 **Windows.** Ctrl+N opens another, and a tab dragged out of the strip and let
@@ -157,9 +162,29 @@ same colour beside it. A window keeps its colour when Debrowser reopens it.
 **Sign-in pop-ups.** Signing in with Google, Microsoft, Apple and other
 providers opens a window of its own, with a strip naming the site it is really
 on, as Chrome does, and the site that asked hears back when you finish. Other
-pop-ups open as a Peek over the page. If Google refuses to sign in from
-Debrowser ("This browser or app may not be secure"), Debrowser says so and
-offers to open the site in your usual browser.
+pop-ups open as a Peek over the page. A pop-up you open yourself and click or
+type in (Okta, a school or work account, any provider) keeps its cookies on
+the site you came from until Debrowser restarts, so the sign-in works; one you
+never touch gets nothing. Google's sign-in pages are told exactly what
+Debrowser is, its own name and engine, which Google accepts; every other site
+sees the plain Chrome description. If Google still refuses ("This browser or
+app may not be secure"), Debrowser says so and offers to open the site in your
+usual browser.
+
+**Redirects and pop-ups.** Settings → Search and startup → Follow redirects to
+other sites is on by default; turned off, Debrowser asks before any site sends
+you to a different one. In Labs, "Stop sites sending you elsewhere on their
+own" goes further: it blocks pop-ups you didn't ask for and stops a page
+jumping to another site when you didn't click a link to it, in normal windows,
+private windows and the terminal, with a notice and a button to go anyway.
+Well-known sites, banks, government sites and the sites you have bookmarked or
+saved passwords for are trusted.
+
+**Blocking.** The built-in blocker (Settings → Search and startup → Block ads
+and trackers) uses the EasyList, Peter Lowe's and uBlock Origin lists, plus
+the fingerprinting and cryptomining lists Firefox blocks by default, the
+latter only on other companies' sites. A page that keeps asking for something
+blocked gets a slower answer each time, so it cannot burn the processor.
 
 **Passwords.** Off until you set a passcode (Settings → Passwords and
 payment). Then the browser offers to remember sign-ins, fills a site's own
@@ -184,11 +209,18 @@ imported from other browsers in Settings. History (Ctrl+H) is searchable and
 can be paused. Downloads show progress on the toolbar button, which opens the
 list (Ctrl+J).
 
-**Settings** (Ctrl+,) has a search box and a side list. An option that doesn't
-apply on your system is greyed out and says why.
+**Menu.** The ⋮ menu keeps the everyday items; Save page, Install this site
+as an app, Screenshot page, Print, Task manager and Developer tools are under
+More tools, and Keyboard shortcuts, Report a problem and Copy version info are
+under Help. The arrow keys open and leave them.
 
-**Task manager** (Ctrl+M) shows what each tab costs and lets you set the memory
-budget.
+**Settings** (Ctrl+,) has a search box and a side list. An option that doesn't
+apply on your system is greyed out and says why. Labs holds experiments, off
+until you turn them on: tab groups, a small window for links from other apps,
+and the redirect guard above.
+
+**Task manager** (Ctrl+M) shows what each tab costs and the memory budget; set
+the budget in Settings → Memory.
 
 ### Keyboard
 
@@ -250,7 +282,7 @@ Where the command is:
   `sudo ln -s /Applications/Debrowser.app/Contents/MacOS/Debrowser /usr/local/bin/debrowser`.
   It shows no Dock icon while it runs.
 
-In kitty, WezTerm, Ghostty and terminals with sixel graphics, each page is
+In kitty, WezTerm, Ghostty, Windows Terminal 1.22 or newer and terminals with sixel graphics, each page is
 shown as a real picture at the window's own size, with the site's fonts and
 images (`DEBROWSER_TERMINAL_GRAPHICS=kitty`, `sixel` or `blocks` forces one;
 inside tmux it is always blocks). Elsewhere the picture - layout,
@@ -270,6 +302,7 @@ underneath, so sites work as they do there, scripts and sign-ins included.
 | New tab · close tab | `Ctrl+T` · `Ctrl+W`, or `+` and `×` in the tab row |
 | Next · previous tab · tab 1–8 · last tab | `Ctrl+Page Down` · `Ctrl+Page Up` · `Alt+1`…`Alt+8` · `Alt+9`, or click it |
 | Find on the page | `Ctrl+F`, then `Enter` or `↓` for the next, `↑` for the one before, `Esc` to close |
+| Go where the redirect guard stopped a page | `Ctrl+G` (with the Labs redirect guard on) |
 | Quit | `Ctrl+Q` or `Ctrl+C` |
 
 Tabs are along the top row, the one in front highlighted; with more than fit,
@@ -315,7 +348,13 @@ you choose another engine for them.
   tripwire that watches every socket and closes the window is what it has.
 - **A Tor circuit per tab**, a new one on request (Ctrl+Shift+L), and new
   identity (Ctrl+Shift+U). A site that blocks one exit is retried from others
-  before you are told it refuses Tor.
+  before you are told it refuses Tor. After ten minutes, a tab that is not
+  loading anything moves to a new circuit with no reload; one still
+  downloading or holding a live connection keeps its circuit until that ends.
+- **See the circuit.** The padlock shows the site's Tor circuit: the guard,
+  middle and exit relays with each one's country and address (a bridge shows
+  only its kind), and "New circuit for this site". Countries are looked up on
+  your computer from the GeoIP file that ships with Tor.
 - **One fingerprint for every private window**: the same user agent (with no
   Electron or Debrowser in it), UTC, en-US, four cores, a letterboxed screen,
   no WebGL - checked by the window itself at start
@@ -354,7 +393,7 @@ npm run start:minimal      # least memory - DISABLES SITE ISOLATION, read below
 npm run start:merged       # + page merging (KSM) - side-channel risk, read below
 npm run start:performance  # most headroom
 
-npm run smoke              # 178-check end-to-end test against real renderers
+npm run smoke              # end-to-end test (over 700 checks) against real renderers
 npm run bench              # memory benchmark
 npm run speed              # how long new tabs, typed addresses and links take
 ```
@@ -418,7 +457,7 @@ you left it. Sized from host RAM (4 live at ≤4 GB, 6 at 8 GB, 8 at 16 GB, 12
 above); `--max-live-tabs=0` turns it off, `--max-live-tabs=N` sets it.
 
 `balanced` sizes its budget from the host's actual RAM. Override with
-`--budget=1200`, or drag the slider in the task manager.
+`--budget=1200`, or set it in Settings → Memory.
 
 ---
 
@@ -959,15 +998,14 @@ tried, measured and removed — live on the `claude/research-build` branch.
   `build/intune/README.md`. A machine-wide install turns its own updater off,
   since it cannot write to its install directory and update scheduling belongs
   to whoever deployed it.
-- **The interface is set in Atkinson Hyperlegible Next**, in the Ledger and
-  Paper designs on Windows and Linux. The Braille Institute drew it so that
-  letters easily mistaken for each other - I, l and 1; O and 0 - never are,
-  including at small sizes and for people who see less well. It is bundled
-  (`src/renderer/fonts/`, Latin only, 110 KB, SIL Open Font License), so the
+- **The interface is set in IBM Plex Sans** on Windows and Linux, in every
+  design but Grid and Legacy, which keep their own faces; a Mac keeps San Francisco. It is
+  bundled (`src/renderer/fonts/`, Latin only, SIL Open Font License), so the
   browser looks the same on every system; before, the stack began with Aptos and
   Calibri, which are Microsoft's and cannot be shipped, and Linux got whatever
-  stood in for them. A Mac keeps San Francisco, and Grid and Legacy keep their
-  own faces. Secondary text is at least 7:1 against its background (WCAG AAA)
+  stood in for them. Atkinson Hyperlegible Next, drawn by the Braille Institute
+  so that I, l and 1 or O and 0 are never mistaken, is bundled too and backs
+  up the Ledger and Paper stacks. Secondary text is at least 7:1 against its background (WCAG AAA)
   and nothing is set below 12px. The new tab page keeps its original face and
   colours, as its layout is frozen.
 - **Extensions are off until you turn them on.** Settings → Extensions →
@@ -977,9 +1015,11 @@ tried, measured and removed — live on the `claude/research-build` branch.
   the window, for the tab it was opened on, and choosing the extension again
   closes it. Extensions can sign in to their own service and, if they asked
   for the debugger permission, read and operate a tab, which Debrowser says
-  when it starts. Not everything Chrome lets an extension do is here yet: the
-  keyboard shortcuts it declares, tab groups and talking to programs on the
-  computer do nothing so far. Never in private windows.
+  when it starts. Extensions that work with a desktop program (Claude in Chrome
+  with Claude Code or the Claude app, for one) reach it as they do from Chrome,
+  using the setup that program already made for Chrome. Not everything Chrome
+  lets an extension do is here yet: the keyboard shortcuts it declares and
+  tab groups do nothing so far. Never in private windows.
 - Anything not in Settings is not a setting yet, which is deliberate: a control
   that does nothing is worse than a short page.
 - `legacy/debrowser.hta` ports the residency model to MSHTML for machines that

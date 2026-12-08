@@ -18,6 +18,11 @@ npm run pack           # unpacked tree only, for a quick look
 
 Output lands in `dist/`.
 
+The Labs redirect guard is a Rust module (`native/adblock/`), built with
+`npm run build:adblock` (needs `cargo`). The release workflow builds it on
+every system before packaging; a build without it still runs, and Settings
+says the Lab is unavailable in that copy.
+
 ## What each platform gets
 
 | Platform | Artifact | Notes |
@@ -395,7 +400,7 @@ Debrowser.exe --smoke-test
 /opt/Debrowser/debrowser --smoke-test
 ```
 
-41 checks, on real pages, in the build that will actually run. This is why 12KB
+Over 700 checks, on real pages, in the build that will actually run. This is why 12KB
 of test fixtures ships inside the asar: the project is tested on Linux and only
 *expected* to work elsewhere, so the means to check has to travel with it.
 
@@ -406,7 +411,7 @@ password page being screenshotted) and was not.
 
 ## The macOS smoke gate is advisory
 
-`release.yml` runs the 89-check suite on each platform before packaging it. On
+`release.yml` runs the full smoke suite on each platform before packaging it. On
 Linux and Windows a failure blocks the build. On macOS it is reported and does
 not.
 
@@ -437,19 +442,36 @@ annotation when it fails, so a silently-degrading macOS build is still visible.
 
 ## Release process
 
-1. Bump `version` in `package.json`, and add the section to `CHANGELOG.md`.
-   Do **not** hard-wrap that section: it becomes the release body, GitHub
-   reflows it, and a wrap landing inside a hyphenated compound renders with a
-   stray hyphen. See `CLAUDE.md`.
-2. Commit, tag `vX.Y.Z`, push the tag.
+1. Bump `version` in `package.json`, and rename `## Unreleased` in
+   `CHANGELOG.md` to that version. The section opens with a few plain
+   sentences saying what changed, then its items under `### New`,
+   `Improved`, `Fixed`, `Security` and so on. Do **not** hard-wrap that
+   section: GitHub reflows it, and a wrap landing inside a hyphenated compound
+   renders with a stray hyphen. See `CLAUDE.md`.
+2. Commit, then tag `vX.Y.Z` and push the tag, or run the workflow by hand
+   with the `tag` input (below).
 3. `.github/workflows/release.yml` builds all three platforms on native
    runners, runs the smoke suite on each **before** packaging, and publishes
-   the release with the artifacts attached.
+   the release with the artifacts attached. For a release that is not a beta,
+   it then starts
+   `terminal-publish.yml` on the `claude/terminal-debrowser` branch, which
+   publishes the `terminal-debrowser` npm package if npm does not have that
+   version yet.
 
-The release body is that version's `## ` section alone, extracted by
-`.github/scripts/release-notes.py`, plus a footer crediting the owner and the
-bot. Publishing the whole changelog would make every download page repeat the
-notes for versions the reader already has.
+The release body is short: the summary paragraph that opens that version's
+`## ` section, extracted by `.github/scripts/release-notes.py`, with a header
+(version, commit, date, Chromium version and a table of the file to download
+for each system) and a footer (run and compare links, each file's SHA-256 and
+a line crediting the owner and the bot). The in-browser Release Notes page
+carries every item. Publishing the whole changelog would make every download
+page repeat the notes for versions the reader already has.
+
+Two inputs shape who gets a release. `beta: true` publishes it as a
+prerelease, offered only to the Beta update channel and never marked Latest.
+`rollout` (1-100) offers it to that share of installs at first; raise it by
+editing `stagingPercentage` in the release's `latest*.yml`, or remove the line
+to offer it to everyone. A failed run is re-run by hand with `test` set to
+2, 3 and so on, which only changes the run's name.
 
 The workflow can also be run by hand from the Actions tab
 (`workflow_dispatch`). With the `tag` input filled in it creates the tag and
