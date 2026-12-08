@@ -364,6 +364,14 @@ class Host : Form {
       if (core == null) continue;
       EventInfo ev = core.GetType().GetEvent("NewWindowRequested");
       ev.AddEventHandler(core, Delegate.CreateDelegate(ev.EventHandlerType, this, m));
+      // Offer to save passwords and fill forms, as Edge does. WebView2 stores
+      // them in this profile, encrypted to the Windows account.
+      dynamic st = ((dynamic)kv.Value).CoreWebView2.Settings;
+      try { st.IsPasswordAutosaveEnabled = true; st.IsGeneralAutofillEnabled = true; } catch { }
+      try {
+        Program.Write(Path.Combine(ipc, "settings.txt"),
+          "passwords\t" + st.IsPasswordAutosaveEnabled + "\r\nautofill\t" + st.IsGeneralAutofillEnabled);
+      } catch { }
       hooked.Add(kv.Key);
     }
   }
@@ -672,21 +680,9 @@ var Modern = {
     var finish = function (ok, msg) { Modern.busy = false; Modern.status = msg; done(ok, msg); };
     try {
       Store.mkdirs(Modern.dir);
-      Store.writeText(Modern.file("helper.cs"), document.getElementById("helper-src").text);
-      var csc = Modern.csc();
-      if (!csc) return finish(false, "No .NET Framework 4 compiler on this PC (csc.exe not found).");
       if (fso.FileExists(Modern.file("setup.txt"))) fso.DeleteFile(Modern.file("setup.txt"), true);
-      var refs = ["System.Windows.Forms.dll", "System.Drawing.dll", "Microsoft.CSharp.dll", "System.Core.dll",
-                  "System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll"];
-      var cmd = 'cmd.exe /c ""' + csc + '" /nologo /target:winexe /optimize+ /out:"' + Modern.file("helper.exe") +
-        '" /r:' + refs.join(" /r:") + ' "' + Modern.file("helper.cs") + '" > "' + Modern.file("compile.log") + '" 2>&1"';
-      var rc = sh.Run(cmd, 0, true);
-      if (rc !== 0 || !fso.FileExists(Modern.file("helper.exe"))) {
-        var log = "";
-        try { log = Store.readText(Modern.file("compile.log")); } catch (e) {}
-        return finish(false, "The helper did not compile (code " + rc + "). " + log.substr(0, 400) +
-          " If nothing else is wrong, security software may have blocked csc.exe.");
-      }
+      var err = Modern.compile();
+      if (err) return finish(false, err);
       sh.Run('"' + Modern.file("helper.exe") + '" --setup', 0, false);
     } catch (e) {
       return finish(false, "Setup was stopped: " + e.message + ". Windows security or a policy may block this; Classic still works.");
@@ -709,10 +705,39 @@ var Modern = {
     }, 1000);
   },
 
+  /* Compile the helper from the source in this file. Returns an error or null.
+     The source is remembered, so a newer .hta rebuilds an older helper. */
+  compile: function () {
+    var src = document.getElementById("helper-src").text;
+    Store.writeText(Modern.file("helper.cs"), src);
+    var csc = Modern.csc();
+    if (!csc) return "No .NET Framework 4 compiler on this PC (csc.exe not found).";
+    var refs = ["System.Windows.Forms.dll", "System.Drawing.dll", "Microsoft.CSharp.dll", "System.Core.dll",
+                "System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll"];
+    var cmd = 'cmd.exe /c ""' + csc + '" /nologo /target:winexe /optimize+ /out:"' + Modern.file("helper.exe") +
+      '" /r:' + refs.join(" /r:") + ' "' + Modern.file("helper.cs") + '" > "' + Modern.file("compile.log") + '" 2>&1"';
+    var rc = sh.Run(cmd, 0, true);
+    if (rc !== 0 || !fso.FileExists(Modern.file("helper.exe"))) {
+      var log = "";
+      try { log = Store.readText(Modern.file("compile.log")); } catch (e) {}
+      return "The helper did not compile (code " + rc + "). " + log.substr(0, 400) +
+        " If nothing else is wrong, security software may have blocked csc.exe.";
+    }
+    Store.writeText(Modern.file("helper-built-from.cs"), src);
+    return null;
+  },
+  current: function () {
+    try { return Store.readText(Modern.file("helper-built-from.cs")) === document.getElementById("helper-src").text; } catch (e) { return false; }
+  },
+
   running: function () { return Modern.proc && Modern.proc.Status === 0; },
   start: function () {
     if (Modern.running()) return true;
     if (!Modern.installed()) return false;
+    if (!Modern.current()) {
+      var err = Modern.compile();
+      if (err) { Modern.status = err; return false; }
+    }
     try {
       Store.mkdirs(Modern.ipc);
       var stale = new Enumerator(fso.GetFolder(Modern.ipc).Files);
@@ -1635,6 +1660,9 @@ function runSelftest(out, withModern) {
         if (tab.title === "Example Domain" || now() - started > 60000) {
           window.clearInterval(wait);
           pass("modern: page loads in WebView2", tab.title === "Example Domain", { title: tab.title, ms: now() - started, rect: Modern.lastRect });
+          var set = "";
+          try { set = Store.readText(Modern.ipc + "\\settings.txt"); } catch (e) {}
+          pass("modern: password saving and autofill on", /passwords\tTrue/.test(set) && /autofill\tTrue/.test(set), set);
           next();
         }
       }, 500);
