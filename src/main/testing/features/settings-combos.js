@@ -6,7 +6,9 @@
  *   DEBROWSER_SMOKE_ONLY=features DEBROWSER_SMOKE_FEATURE=settings-combos
  *   SETTINGS_WALK=each|pairs|boot|group   each value alone / all-pairs rows / check a launch /
  *                                   every combination of SETTINGS_KEYS=a,b,c
- *   SETTINGS_ROWS=a..b              only these rows of the walk
+ *   SETTINGS_ROWS=a..b              only these rows of the walk (or SETTINGS_SHARD=i/N)
+ *   SETTINGS_WALK=tway SETTINGS_T=3|4  a t-way covering array, built here, or read from
+ *                                   SETTINGS_ROWS_FILE (node src/main/testing/covering.js)
  *   SETTINGS_OUT=<dir>              results (summary + failures as JSON lines)
  *   SETTINGS_BOOT_ROW=<n>           with boot: the pairs row the profile was written from
  *
@@ -28,6 +30,7 @@ const os = require('os');
 const path = require('path');
 const pages = require('../../pages');
 const { SCHEMA } = require('../../prefs');
+const { covering } = require('../covering');
 
 // Preferences with no row in Settings: kept by the browser itself.
 const HIDDEN = {
@@ -150,7 +153,7 @@ module.exports = async function settingsCombos(t) {
 
   const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' });
-    res.end('<!doctype html><title>combo site</title><body><p id=ok>ok</p><a id=l href="/b">b</a>');
+    res.end('<!doctype html><title>combo site</title><body style="margin:0"><a id=pop href="/?popped" target="_blank" style="display:block;width:300px;height:80px">pop</a><p id=ok>ok</p>');
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const site = `http://127.0.0.1:${server.address().port}/`;
@@ -186,13 +189,17 @@ module.exports = async function settingsCombos(t) {
   }
   // The system accent: only where the system has one.
   // No system accent on Linux: the System button is not offered there.
-  if (process.platform === 'linux') domains.accentFromSystem = [false];
+  const systemAccent = process.platform === 'win32' || process.platform === 'darwin';
+  if (!systemAccent) domains.accentFromSystem = [false];
   check('settings-combos: every preference has its values listed', !missing.length, missing.join('; '));
   const keys = Object.keys(domains);
   const total = keys.reduce((a, k) => a * BigInt(domains[k].length), 1n);
   const singles = keys.reduce((a, k) => a + domains[k].length, 0);
   console.log(`  ${keys.length} preferences, ${singles} values; full product ${total} (${total.toString().length} digits)`);
-  fs.writeFileSync(path.join(outDir, 'domains.json'), JSON.stringify({ total: total.toString(), singles, domains }, null, 1));
+  // The t-way lists, the same on every system so one array (covering.js, built once) serves all three:
+  // long lists cut to representatives, and the system accent offered everywhere (Linux, which has none, reads it as off).
+  const tway = Object.fromEntries(keys.map((k) => [k, k === 'accentFromSystem' ? [false, true] : PAIR_REPS[k] || domains[k]]));
+  fs.writeFileSync(path.join(outDir, 'domains.json'), JSON.stringify({ total: total.toString(), singles, domains, tway }, null, 1));
 
   // Rows of the walk: each a {key: value} on top of the defaults.
   const defaults = Object.fromEntries(keys.map((k) => [k, SCHEMA[k].def]));
@@ -208,6 +215,28 @@ module.exports = async function settingsCombos(t) {
     console.log(`  group ${group.join(' x ')}: ${rows.length} combinations`);
     // For settings read only at launch: write the rows for test/settings-boot.js --file, and stop.
     if (process.env.SETTINGS_DRY) { fs.writeFileSync(path.join(outDir, 'group.json'), JSON.stringify(rows.map((r) => ({ ...defaults, ...r })))); server.close(); return; }
+  } else if (walk === 'tway' && process.env.SETTINGS_ROWS_FILE) {
+    // Rows built beforehand (node src/main/testing/covering.js), as indexes into domains.json's tway lists.
+    const file = JSON.parse(fs.readFileSync(process.env.SETTINGS_ROWS_FILE, 'utf8'));
+    const lists = Object.entries(file.domains);
+    const drift = lists.filter(([k, v]) => !domains[k] || v.some((x) => !SCHEMA[k].ok(x) && k !== 'newtabWallpaper')).map(([k]) => k);
+    check('settings-combos: the prebuilt rows fit these settings', !drift.length && lists.length === keys.length, `${drift.join(', ')}; ${lists.length} lists for ${keys.length} settings`);
+    rows = file.rows.map((r) => Object.fromEntries(r.map((a, i) => [lists[i][0], lists[i][1][a]])));
+    if (!systemAccent) for (const r of rows) r.accentFromSystem = false;
+    console.log(`  ${file.t}-way (prebuilt): ${rows.length} rows cover all ${file.combinations} ${file.t}-way value combinations`);
+  } else if (walk === 'tway') {
+    // Every combination of the values of any SETTINGS_T settings (3 or 4) is in some row.
+    // SETTINGS_CAP trims a long list to its first values plus its last, so 4-way stays runnable.
+    const T = Number(process.env.SETTINGS_T || 3);
+    const cap = Number(process.env.SETTINGS_CAP || 99);
+    const trim = (v) => (v.length <= cap ? v : [...v.slice(0, cap - 1), v[v.length - 1]]);
+    const params = keys.map((k) => [k, trim(PAIR_REPS[k] || domains[k])]);
+    const t0 = Date.now();
+    const built = covering(params.map(([, v]) => v.length), T, { candidates: Number(process.env.SETTINGS_CANDIDATES || 30),
+      log: (m) => console.log(`  building: ${m}`) });
+    rows = built.rows.map((r) => Object.fromEntries(r.map((a, i) => [params[i][0], params[i][1][a]])));
+    console.log(`  ${T}-way: ${rows.length} rows cover all ${built.combinations} ${T}-way value combinations (built in ${Math.round((Date.now() - t0) / 1000)}s)`);
+    fs.writeFileSync(path.join(outDir, `tway${T}.json`), JSON.stringify({ combinations: built.combinations, rows: rows.length }));
   } else {
     const params = keys.map((k) => [k, PAIR_REPS[k] || domains[k]]);
     rows = allPairs(params).map((r) => Object.fromEntries(r.map((a, i) => [params[i][0], params[i][1][a]])));
@@ -295,7 +324,7 @@ module.exports = async function settingsCombos(t) {
     try { await js(shell.chromeView.webContents, 'document.readyState'); } catch (e) { bad.push(`chrome: ${e.message}`); }
     newTab.wc.reload();
     try {
-      await waitFor(() => !newTab.wc.isLoading(), { timeoutMs: 10_000 });
+      await waitFor(() => !newTab.wc.isLoading(), { timeoutMs: 10_000, pollMs: 20 });
       const ok = await js(newTab.wc, '!!document.querySelector("input") && document.body.childElementCount > 0');
       expect(ok, 'newtab: no search field');
     } catch (e) { bad.push(`newtab: ${e.message}`); }
@@ -304,14 +333,63 @@ module.exports = async function settingsCombos(t) {
       await siteTab.wc.loadURL(site);
       expect(await js(siteTab.wc, 'document.getElementById("ok")?.textContent') === 'ok', 'site: page not shown');
     } catch (e) { bad.push(`site: ${e.message}`); }
+    // What each page draws from the settings (theme.js applyThemePrefs), on the chrome, Settings and the new tab page.
+    const eff = prefs.all();
+    const look = { theme: eff.theme, look: eff.design, tabs: eff.tabWidth, layout: eff.tabBarPosition === 'left' ? 'left' : 'top',
+      meter: eff.showMemoryMeter ? 'on' : 'off', dots: eff.showTierDots ? 'on' : 'off', hoverCards: eff.hoverCards === false ? 'off' : 'on',
+      translucent: eff.windowOpacity < 1 ? 'on' : 'off', calm: eff.reduceMotion === true, accent: eff.accent };
+    const LOOK = `(() => { const b = document.body, d = b.dataset; return { theme: d.theme, look: d.look, tabs: d.tabs, layout: d.layout,
+      meter: d.meter, dots: d.dots, hoverCards: d.hoverCards, translucent: d.translucent, calm: b.classList.contains('calm'),
+      accent: b.style.getPropertyValue('--accent'), card: document.getElementById('continue') ? document.getElementById('continue').hidden : null }; })()`;
+    for (const [name, wc] of [['chrome', shell.chromeView.webContents], ['settings', settingsTab.wc], ['newtab', newTab.wc]]) {
+      let got = null;
+      for (let i = 0; i < 40; i++) {
+        try { got = await js(wc, LOOK); } catch (e) { got = { error: e.message }; break; }
+        if (Object.keys(look).every((k) => got[k] === look[k])) break;
+        await sleep(50);
+      }
+      if (got.error) { bad.push(`${name}: ${got.error}`); continue; }
+      for (const k of Object.keys(look)) expect(got[k] === look[k], `${name} draws ${k}=${JSON.stringify(got[k])} not ${JSON.stringify(look[k])}`);
+      // The card under the search: hidden whenever it is turned off.
+      if (name === 'newtab' && eff.continueCard === false) expect(got.card !== false, 'newtab: continue card shown while turned off');
+    }
+    // Default zoom on a website not zoomed by hand.
+    expect(Math.abs(siteTab.wc.getZoomFactor() - eff.defaultZoom) < 0.01, `site zoom ${siteTab.wc.getZoomFactor()} not ${eff.defaultZoom}`);
+    // Link cleaning takes the tracking off. (History records nothing under --smoke-test, so saveHistory is not checked here.)
+    try {
+      const mark = `${site}?utm_source=combo&n=${Math.random().toString(36).slice(2)}`;
+      await siteTab.wc.loadURL(mark);
+      const landed = siteTab.wc.getURL();
+      expect(/utm_source/.test(landed) === (eff.cleanLinks === false), `cleanLinks=${eff.cleanLinks} but landed on ${landed}`);
+    } catch (e) { bad.push(`links: ${e.message}`); }
+    // A link a page opens in a new tab: beside it or at the end, behind it or in front.
+    try {
+      await tabs.activate(siteTab.id).catch(() => {});
+      const count = tabs.all().length;
+      // A real click: the redirect guard (Labs) lets only real input open a tab.
+      siteTab.wc.focus();
+      siteTab.wc.sendInputEvent({ type: 'mouseMove', x: 40, y: 30 });
+      await sleep(30);
+      for (const type of ['mouseDown', 'mouseUp']) siteTab.wc.sendInputEvent({ type, x: 40, y: 30, button: 'left', clickCount: 1 });
+      if (!(await waitFor(() => tabs.all().length === count + 1, { timeoutMs: 5000, pollMs: 20 }))) throw new Error('a clicked target=_blank link opened no tab');
+      const list = tabs.all();
+      const popped = list.find((x) => ![siteTab, settingsTab, newTab].includes(x));
+      const want = eff.newTabPosition === 'after-current' ? list.indexOf(siteTab) + 1 : list.length - 1;
+      expect(list.indexOf(popped) === want, `newTabPosition=${eff.newTabPosition} but the link opened at ${list.indexOf(popped)} of ${list.length}`);
+      const front = tabs.activeTab();
+      expect((front === popped) === (eff.linkTabsInBackground === false), `linkTabsInBackground=${eff.linkTabsInBackground} but the ${front === popped ? 'link' : 'opener'} is in front`);
+      tabs.close(popped.id);
+      if (!(await waitFor(() => tabs.all().length === count, { timeoutMs: 5000, pollMs: 20 }))) throw new Error('link tab not closed');
+    } catch (e) { bad.push(`link tab: ${e.message}`); }
+    await tabs.activate(siteTab.id).catch(() => {});
     // A new tab opens and closes.
     const before = tabs.all().length;
     runCommand('new-tab');
     try {
-      await waitFor(() => tabs.all().length === before + 1, { timeoutMs: 5000 });
+      if (!(await waitFor(() => tabs.all().length === before + 1, { timeoutMs: 5000, pollMs: 20 }))) throw new Error('no new tab');
       const added = tabs.all().find((x) => ![siteTab, settingsTab, newTab].includes(x) && !x.closed);
       if (added) runCommand('close-tab', { id: added.id });
-      await waitFor(() => tabs.all().length === before, { timeoutMs: 5000 });
+      if (!(await waitFor(() => tabs.all().length === before, { timeoutMs: 5000, pollMs: 20 }))) throw new Error('not closed');
     } catch { bad.push(`tabs: ${before} -> ${tabs.all().length}`); }
     await tabs.activate(siteTab.id).catch(() => {});
     watch();
@@ -325,7 +403,10 @@ module.exports = async function settingsCombos(t) {
     return bad;
   }
 
-  const [from, to] = (process.env.SETTINGS_ROWS || `0..${rows.length}`).split('..').map(Number);
+  // SETTINGS_SHARD=i/N: this runner's slice of the rows.
+  const [si, sn] = (process.env.SETTINGS_SHARD || '0/1').split('/').map(Number);
+  const [from, to] = (process.env.SETTINGS_ROWS ||
+    `${Math.floor(rows.length * si / sn)}..${Math.floor(rows.length * (si + 1) / sn)}`).split('..').map(Number);
   if (walk === 'boot') {
     // The profile was written from pairs row N before launch: it must read back as written.
     const n = Number(process.env.SETTINGS_BOOT_ROW);
@@ -339,7 +420,7 @@ module.exports = async function settingsCombos(t) {
   let failed = 0;
   const started = Date.now();
   for (let n = from; n < Math.min(to, rows.length); n++) {
-    const combo = walk === 'pairs' ? rows[n] : { ...defaults, ...rows[n] };
+    const combo = walk === 'pairs' || walk === 'tway' ? rows[n] : { ...defaults, ...rows[n] };
     apply(combo);
     await sleep(30);
     const bad = await verify(combo);

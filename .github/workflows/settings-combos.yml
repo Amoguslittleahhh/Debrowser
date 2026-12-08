@@ -2,20 +2,96 @@
 # (src/main/testing/features/settings-combos.js, test/settings-boot.js): each
 # value on its own, an all-pairs covering array of every setting, every
 # combination of the closely linked groups below, and each pairs row and the
-# graphics group written to a fresh profile before launch. About an hour, so
+# graphics group written to a fresh profile before launch; then 3-way and 4-way
+# covering arrays of every setting, with behaviour checks per row. Hours, so
 # only by hand or when it or its test files change on research-build.
 name: Settings combinations
 
 on:
   push:
     branches: [claude/research-build]
-    paths: [.github/workflows/settings-combos.yml, src/main/testing/features/settings-combos.js, test/settings-boot.js]
+    paths: [.github/workflows/settings-combos.yml, src/main/testing/features/settings-combos.js, test/settings-boot.js, src/main/testing/covering.js]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # The 3-way and 4-way covering arrays, built once for all three systems (the
+  # 4-way one takes about an hour) from the lists Settings itself offers.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      DEBROWSER_SMOKE_ONLY: features
+      DEBROWSER_SMOKE_FEATURE: settings-combos
+      SETTINGS_OUT: ${{ github.workspace }}/plan
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Ensure the Electron binary is present
+        run: node -e "require('electron')" > /dev/null || npm rebuild electron || node node_modules/electron/install.js
+      - name: Build the arrays
+        run: |
+          mkdir -p plan
+          SETTINGS_WALK=each SETTINGS_ROWS=0..0 xvfb-run -a npx electron . --smoke-test --no-sandbox --disable-gpu > /dev/null
+          node src/main/testing/covering.js plan/domains.json 3 plan/tway3.json 30
+          node --max-old-space-size=12000 src/main/testing/covering.js plan/domains.json 4 plan/tway4.json 15
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tway
+          path: plan/tway*.json
+          retention-days: 7
+
+  tway:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        part: ['3 0/1', '4 0/4', '4 1/4', '4 2/4', '4 3/4']
+    name: ${{ matrix.os }} ${{ matrix.part }}-way
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    env:
+      DEBROWSER_SMOKE_ONLY: features
+      DEBROWSER_SMOKE_FEATURE: settings-combos
+      SETTINGS_OUT: ${{ github.workspace }}/settings-out
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Ensure the Electron binary is present
+        shell: bash
+        run: node -e "require('electron')" > /dev/null || npm rebuild electron || node node_modules/electron/install.js
+      - name: Build the Rust engine
+        run: npm run build:adblock
+      - uses: actions/download-artifact@v7
+        with:
+          name: tway
+          path: plan
+      - name: Walk
+        shell: bash
+        run: |
+          set -- ${{ matrix.part }}
+          mkdir -p "$SETTINGS_OUT"
+          export SETTINGS_WALK=tway SETTINGS_ROWS_FILE="$PWD/plan/tway$1.json" SETTINGS_SHARD=$2
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npx electron . --smoke-test --no-sandbox --disable-gpu
+          else npx electron . --smoke-test --no-sandbox --disable-gpu; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: settings-${{ matrix.os }}-tway-${{ strategy.job-index }}
+          path: settings-out
+          if-no-files-found: ignore
+
   walk:
     strategy:
       fail-fast: false
