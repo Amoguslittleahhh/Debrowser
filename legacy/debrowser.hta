@@ -1638,12 +1638,35 @@ function runSelftest(out, withModern) {
         window.setTimeout(function () {
           var d = frameDoc(tab), info = { url: url, blocked: !!tab.blocked, loaded: tab.loaded, loadMs: now() - started, readable: !!d, title: tab.title, finalUrl: tab.url };
           if (d) { try { info.documentMode = d.documentMode; info.textLength = d.body.innerText.length; } catch (e) {} }
+          if (d && /bing/.test(url)) {
+            var as = d.getElementsByTagName("a"), targets = {}, first = null;
+            for (var q = 0; q < as.length; q++) { var tg = as[q].getAttribute("target") || "(none)"; targets[tg] = (targets[tg] || 0) + 1; }
+            var cands = d.querySelectorAll("#b_results h2 a, li.b_algo a");
+            if (cands.length) first = cands[0];
+            info.links = { count: as.length, targets: targets, first: first ? { href: first.href, target: first.target, onclick: !!first.getAttribute("onclick"), h: first.getAttribute("h") } : null };
+            if (first) {
+              var before = d.location.href;
+              try { first.click(); info.links.clicked = "ok"; } catch (e) { info.links.clicked = "throws: " + e.message; }
+              r.bingClick = { tab: tab, before: before };
+            }
+          }
           r.sites.push(info);
           next();
         }, 1500);
       }, 500);
     });
   })(sites[s]);
+
+  steps.push(function (next) {
+    /* Did clicking a Bing result navigate the Classic frame? */
+    if (!r.bingClick) { next(); return; }
+    window.setTimeout(function () {
+      var t = r.bingClick.tab, d = frameDoc(t), after = null;
+      try { after = d.location.href; } catch (e) { after = "unreadable"; }
+      r.bingClick = { before: r.bingClick.before, after: after, title: d ? d.title : null };
+      next();
+    }, 6000);
+  });
 
   steps.push(function (next) {
     var tab = activeTab();
