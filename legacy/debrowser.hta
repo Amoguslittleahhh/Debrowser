@@ -803,9 +803,16 @@ function realise(tab) {
   f.onload = function () {
     tab.loaded = true;
     var d = frameDoc(tab);
+    tab.blocked = false;
     if (d) {
       try { if (d.location && /^https?:/i.test(d.location.href)) tab.url = d.location.href; } catch (e) {}
-      if (d.title) tab.title = d.title;
+      /* IE's own page for a site that refuses to be framed (X-Frame-Options),
+         as GitHub, Google and DuckDuckGo do. Hand those to Modern if it's there. */
+      if (d.title === "Framing Forbidden") {
+        tab.blocked = true;
+        tab.title = hostOf(tab.url);
+        if (Modern.installed() && !SELFTEST) { window.setTimeout(function () { switchEngine(tab); }, 0); return; }
+      } else if (d.title) tab.title = d.title;
       if (tab.zoom !== 1) applyZoom(tab);
     }
     addHistory(tab.url, tab.title);
@@ -1291,6 +1298,7 @@ function renderStatus() {
   ];
   if (lastMB !== null) parts.push("memory <b>" + Math.round(lastMB) + " MB</b>");
   if (tab && tab.zoom !== 1) parts.push("zoom <b>" + Math.round(tab.zoom * 100) + "%</b>");
+  if (tab && tab.blocked && tab.engine === "classic") parts.push("<b>this site refuses Classic</b>: set up the Modern engine in Settings");
   if (!Store.dir) parts.push("<b>not saving</b>: file access is blocked here");
   document.getElementById("status").innerHTML = parts.join(" &middot; ");
 }
@@ -1514,7 +1522,8 @@ function runSelftest(out, withModern) {
     } catch (e) { pass("TLS 1.2+ through WinINet", false, e.message); next(); }
   });
 
-  var sites = ["https://example.com/", "https://en.wikipedia.org/wiki/Web_browser", "https://github.com/", "https://duckduckgo.com/html/?q=debrowser", "https://www.google.com/"];
+  var sites = ["https://example.com/", "https://en.wikipedia.org/wiki/Web_browser", "https://github.com/", "https://duckduckgo.com/html/?q=debrowser",
+    "https://www.google.com/", "https://lite.duckduckgo.com/lite/?q=debrowser", "https://www.bing.com/search?q=debrowser", "https://www.startpage.com/do/search?q=debrowser"];
   r.sites = [];
   for (var s = 0; s < sites.length; s++) (function (url) {
     steps.push(function (next) {
@@ -1523,7 +1532,7 @@ function runSelftest(out, withModern) {
         if (!tab.loaded && now() - started < 25000) return;
         window.clearInterval(wait);
         window.setTimeout(function () {
-          var d = frameDoc(tab), info = { url: url, loaded: tab.loaded, loadMs: now() - started, readable: !!d, title: tab.title, finalUrl: tab.url };
+          var d = frameDoc(tab), info = { url: url, blocked: !!tab.blocked, loaded: tab.loaded, loadMs: now() - started, readable: !!d, title: tab.title, finalUrl: tab.url };
           if (d) { try { info.documentMode = d.documentMode; info.textLength = d.body.innerText.length; } catch (e) {} }
           r.sites.push(info);
           next();
