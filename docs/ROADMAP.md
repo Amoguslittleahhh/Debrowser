@@ -23,7 +23,9 @@ package, `terminal-debrowser`, ships its next version (0.2.0) with it.
 
 In Labs, to try before they become ordinary settings: **tab groups**, **a
 small window for links from other apps**, and **stop sites sending you
-elsewhere on their own**.
+elsewhere on their own**. On this research branch only, also **faster ad
+blocking** with Brave's open-source engine, which stays here until it has
+been tried for real.
 
 ## After that
 

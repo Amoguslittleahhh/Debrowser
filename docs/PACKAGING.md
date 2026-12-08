@@ -18,10 +18,11 @@ npm run pack           # unpacked tree only, for a quick look
 
 Output lands in `dist/`.
 
-The Labs redirect guard is a Rust module (`native/adblock/`), built with
+The Labs redirect guard and the Labs Faster ad blocking are a Rust module
+(`native/adblock/`), built with
 `npm run build:adblock` (needs `cargo`). The release workflow builds it on
 every system before packaging; a build without it still runs, and Settings
-says the Lab is unavailable in that copy.
+says those Labs are unavailable in that copy.
 
 ## What each platform gets
 

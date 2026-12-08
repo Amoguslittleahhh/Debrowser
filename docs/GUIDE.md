@@ -217,7 +217,8 @@ under Help. The arrow keys open and leave them.
 **Settings** (Ctrl+,) has a search box and a side list. An option that doesn't
 apply on your system is greyed out and says why. Labs holds experiments, off
 until you turn them on: tab groups, a small window for links from other apps,
-and the redirect guard above.
+the redirect guard above, and Faster ad blocking, which checks each request
+with Brave's open-source engine, about twice as fast for a few MB more memory.
 
 **Task manager** (Ctrl+M) shows what each tab costs and the memory budget; set
 the budget in Settings → Memory.
