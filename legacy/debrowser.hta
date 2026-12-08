@@ -534,6 +534,7 @@ var DEFAULTS = {
   maxLiveTabs: 0,        /* 0 = automatic, from measured memory */
   parkAfterMin: 5,
   engineTweaks: true,
+  classicScripts: false,
   newTabEngine: "classic"
 };
 var settings = {};
@@ -572,19 +573,6 @@ var TWEAKS = [
   ["FEATURE_SCRIPTURL_MITIGATION", 1]       /* hardening: no script: URLs in attributes */
 ];
 var TWEAK_ROOT = "HKCU\\Software\\Microsoft\\Internet Explorer\\Main\\FeatureControl\\";
-/* Pages' script errors otherwise stop everything behind a modal dialog. These
-   are IE's own per-user preferences (the same as "Display a notification about
-   every script error" off); Internet Explorer itself is retired. */
-var QUIET = [["Error Dlg Display On Every Error", "no"], ["Disable Script Debugger", "yes"], ["DisableScriptDebuggerIE", "yes"]];
-var IE_MAIN = "HKCU\\Software\\Microsoft\\Internet Explorer\\Main\\";
-function quietScriptErrors() {
-  for (var i = 0; i < QUIET.length; i++) {
-    try { if (sh.RegRead(IE_MAIN + QUIET[i][0]) !== QUIET[i][1]) sh.RegWrite(IE_MAIN + QUIET[i][0], QUIET[i][1], "REG_SZ"); } catch (e) {
-      try { sh.RegWrite(IE_MAIN + QUIET[i][0], QUIET[i][1], "REG_SZ"); } catch (e2) {}
-    }
-  }
-}
-
 function tweakKey(t) { return TWEAK_ROOT + t[0] + "\\mshta.exe"; }
 function tweaksApplied() {
   if (!sh) return false;
@@ -804,6 +792,11 @@ function realise(tab) {
   f.setAttribute("frameBorder", "0");
   /* Web content never gets the HTA's trust. "no" is the default; say it anyway. */
   f.setAttribute("application", "no");
+  /* Scripts off by default. IE11 can't run today's JavaScript anyway, and every
+     failure is a modal error box (Windows 2026-12-08: even example.com's).
+     Without scripts most reading sites still work, and the unsandboxed engine
+     has far less to be attacked through. Cookies and forms keep working. */
+  if (!settings.classicScripts) f.setAttribute("sandbox", "allow-forms allow-popups allow-same-origin");
   f.style.display = "none";
   document.getElementById("stage").appendChild(f);
   tab.frame = f;
@@ -1152,6 +1145,7 @@ function renderPanel(name) {
       "<h2>Classic engine</h2>",
       "<label><input type='checkbox' id='s-tweaks'> Use the faster, sharper settings (GPU drawing, high-DPI scaling, modern touchpad, quiet navigation). Per-user registry settings for mshta.exe only; they apply next time you start.</label>",
       "<div class='muted'>Status: " + (tweaksApplied() ? "on" : "off") + "</div>",
+      "<label><input type='checkbox' id='s-scripts'> Let Classic pages run scripts. Only for older sites: today's scripts fail on this engine and each failure shows an error box.</label>",
       "<h2>Modern engine (Microsoft Edge WebView2)</h2>",
       "<div class='row'>Status: <b id='m-status'>" + escapeHtml(Modern.status) + "</b></div>",
       "<p class='muted'>Runs modern sites in a sandboxed Chromium engine. Setting it up compiles a small helper from source inside this file with Windows' own C# compiler, then downloads Microsoft's official WebView2 package (about 10 MB) from nuget.org and checks its SHA-256. Everything goes into " + escapeHtml(Modern.dir || "%LOCALAPPDATA%") + ". If Windows security blocks any step, Classic keeps working.</p>",
@@ -1180,6 +1174,7 @@ function renderPanel(name) {
     document.getElementById("s-cap").value = String(settings.maxLiveTabs);
     document.getElementById("s-park").value = String(settings.parkAfterMin);
     document.getElementById("s-tweaks").checked = !!settings.engineTweaks;
+    document.getElementById("s-scripts").checked = !!settings.classicScripts;
     document.getElementById("s-engine").value = settings.newTabEngine;
   }
 }
@@ -1241,6 +1236,7 @@ function act(name, arg) {
       settings.maxLiveTabs = Number(document.getElementById("s-cap").value) || 0;
       settings.parkAfterMin = Math.max(1, Number(document.getElementById("s-park").value) || DEFAULTS.parkAfterMin);
       settings.newTabEngine = document.getElementById("s-engine").value;
+      settings.classicScripts = document.getElementById("s-scripts").checked;
       var tweaks = document.getElementById("s-tweaks").checked;
       if (tweaks !== settings.engineTweaks) setTweaks(tweaks);
       settings.engineTweaks = tweaks;
@@ -1627,7 +1623,6 @@ window.onload = function () {
   }
 
   /* Feature keys are read once per process: after writing them, start again. */
-  if (sh) quietScriptErrors();
   if (sh && !emulationSet() && !relaunched) {
     setTweaks(true);
     if (emulationSet()) {
