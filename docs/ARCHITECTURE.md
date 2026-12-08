@@ -247,8 +247,10 @@ written to cost nothing:
 - it transmits only when the reported tier *changes*, so a settled page sends
   nothing at all;
 - all listeners are passive, and nothing on `window` or the DOM is modified;
-- `getAnimations()` scanning stops early once enough running animations have
-  been seen to classify the tab.
+- running animations are counted from the page's own animation and transition
+  start and end events, for nothing; `document.getAnimations()`, whose cost
+  grows with the square of the number of animations, is only a budgeted
+  fallback scan for what fires no events (Web Animations, shadow roots).
 
 Reports are recorded from any tab, not only the visible one — the probe
 transmits on change, so dropping a report would leave the page believing the
@@ -257,9 +259,10 @@ the boost controller, not in the transport.
 
 ## Testing
 
-`npm run smoke` drives the real browser headlessly through 21 checks: the idle
-ladder, freezing a background CPU burner, the animation boost engaging and
-decaying, every protection, and a discard/restore round trip. It asserts on
+`npm run smoke` drives the real browser headlessly through over 700 checks: the
+idle ladder, freezing a background CPU burner, the animation boost engaging and
+decaying, every protection, a discard/restore round trip, and the features one
+by one (`src/main/testing/features/`). It asserts on
 measured memory and CPU, not on internal state alone, because every claim this
 project makes is empirical.
 
@@ -370,6 +373,9 @@ kinds of window then share no memory. `src/main/incognito/` holds it:
   Onion-Location, and the block-page classifier.
 - `circuits.js` - a partition and a SOCKS port per tab, new circuit, and
   moving a blocked tab to another exit.
+- `launch.js`, `clipboard.js`, `slowjs.js` - starting the private process from
+  the normal one, clearing what a private window copied when it closes, and
+  the hint when Balanced JavaScript is too slow for a page.
 - `fingerprint.js` - the user agent, time zone, language, cores and screen
   every private window reports, applied through the DevTools protocol before a
   tab loads anything, and the self-check that reads them back.
