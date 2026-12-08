@@ -529,7 +529,7 @@ var Store = {
 
 var DEFAULTS = {
   homeUrl: "https://www.wikipedia.org/",
-  searchUrl: "https://duckduckgo.com/html/?q=",
+  searchUrl: "https://www.bing.com/search?q=", /* frames in Classic; DuckDuckGo and Google refuse (Windows, 2026-12-08) */
   restoreSession: true,
   maxLiveTabs: 0,        /* 0 = automatic, from measured memory */
   parkAfterMin: 5,
@@ -766,9 +766,9 @@ function byId(id) { for (var i = 0; i < tabs.length; i++) if (tabs[i].id === id)
 function activeTab() { return byId(activeId); }
 function isLive(tab) { return tab.engine === "modern" ? tab.live : !!tab.frame; }
 
-/* A classic tab's document, readable only when the page is same-origin.
-   (Tried on Windows 2026-12-08: the WebBrowser control is no better. Once it
-   loads another site, even Navigate and Refresh are "Access is denied".) */
+/* A classic tab's document. The HTA can read its own frames' pages on Windows
+   (checked 2026-12-08); the WebBrowser control could not: once it loads
+   another site, even Navigate and Refresh are "Access is denied". */
 function frameDoc(tab) {
   try { var d = tab.frame.contentWindow.document; d.body; return d; } catch (e) { return null; }
 }

@@ -1,120 +1,86 @@
-# Debrowser Legacy (.hta)
+# Debrowser Legacy
 
-The residency architecture, on an engine from 2013, in one file.
-
-```
-mshta.exe debrowser.hta
-```
-
-## Run the probe first
+A whole browser in one file, `debrowser.hta`, run by Windows' own `mshta.exe`.
+Download it and double-click it, or:
 
 ```
-mshta.exe probe.hta
+mshta.exe debrowser.hta [url ...]
 ```
 
-`probe.hta` answers whether a **WebView2** engine can exist inside an HTA on
-your machine, which decides whether this can ever render the modern web. It
-installs nothing and changes nothing: it reads registry keys, tries to compile
-one trivial C# class, and reports.
+Use the 64-bit `C:\Windows\System32\mshta.exe` (the default on 64-bit
+Windows). If the file came from the internet, Windows may block it: right-click
+it, choose Properties, and tick Unblock if you trust where it came from. Smart
+App Control and some workplace policies block `.hta` files outright; the app
+can't and won't get around that.
 
-It ends in one of three verdicts:
+## Two engines
 
-- **GO** — WebView2 runtime present, `WebView2Loader.dll` found, and C# compiles
-  here. The modern engine is worth building.
-- **MAYBE** — runtime and compiler present but no loader DLL. Interop might
-  still work through the registered COM class; needs one small spike first.
-- **STOP** — the WebView2 engine cannot be built on this machine, and the honest
-  answer is MSHTML only.
-
-The reason this exists rather than being reasoned about: `WebView2Loader.dll` is
-distributed *with applications*, not with the Evergreen Runtime, so whether it
-is present at all is a property of your machine and not something that can be
-settled from a spec.
-
-The report is also written to `%TEMP%\debrowser-legacy\probe-report.txt`, which
-is easier to send than copying out of a textarea — and a report that has been
-retyped or truncated is worse than none, since its exact contents decide what
-gets built next.
-
-### How far this has been verified
-
-Wine cannot run it: Wine implements `mshtml` through Gecko but its `mshta.exe`
-is a stub that prints `mshta.exe is a stub!` and exits, so `.hta` files do not
-run there at all. That was tried and abandoned.
-
-Run `node legacy/verdict-test.js` to check that yourself; it extracts the script
-straight out of `probe.hta`, so it always tests the file that ships rather than a
-copy of it.
-
-What *was* verified, by executing the probe's own script with stubs: the JScript
-parses and is ES5-clean, the markup is balanced, the generated PowerShell renders
-with balanced braces, parens and quotes, and the GO / MAYBE / STOP verdict logic
-returns the right answer for all five combinations of runtime present or absent,
-loader found or not, and `Add-Type` working or blocked.
-
-None of that touches Windows. It means the probe is not broken; it does not mean
-the answer is known.
-
-## Read this first
-
-**It is unsandboxed.** An HTA runs with your full user privileges, and MSHTML no
-longer receives security updates for web content. Browsing arbitrary sites this
-way is not safe. `mshta.exe` is also blocked by default in many managed
-environments, so it may simply refuse to start. On old Windows, Firefox ESR or a
-maintained Chromium fork are better choices for real browsing.
-
-**It is untested.** This was written on Linux, where there is no `mshta.exe` to
-run it against. It lives outside `src/` precisely so that being wrong costs
-nothing that works: it either runs on your machine or it does not, and it cannot
-affect the Electron browser either way. The embedded script was checked for
-IE11-parseable syntax (no `let`, `const`, arrows, template literals or classes)
-and nothing more.
-
-## What ports, and what does not
-
-Almost nothing of the real browser transfers. There is no Node, no Chromium, no
-DevTools protocol, and no multi-process model — `mshta.exe` puts every frame in
-one process. So per-tab memory measurement, freezing, hibernation, the
-square-root heap rule, process priority and page merging are all unavailable, not
-merely unimplemented.
-
-What does port is the thing that actually produced the wins: **residency**.
-
-| | Electron build | here |
+| | Classic | Modern |
 |---|---|---|
-| live-tab cap, LRU released | yes | **yes** |
-| restore from saved state | history, scroll, form input | URL and title only |
-| placeholder while restoring | page thumbnail | title + URL card |
-| idle timer releases frames | yes | **yes** |
-| per-tab memory | PSS per renderer | whole process only, via WMI |
-| freeze / hibernate / heap limit | yes | impossible |
+| Engine | MSHTML, Internet Explorer 11's | Microsoft Edge WebView2 (Chromium) |
+| Sandboxed | no | yes |
+| Modern sites (YouTube, GitHub, Google) | no | yes |
+| Needs | nothing | one-time setup, about 10 MB |
 
-The Electron build reached 8.1 MB per open tab at 45 tabs, and it got there by
-holding fewer renderers resident rather than by making them smaller. That idea
-needs no Chromium, which is why it is the one worth porting.
+**Classic** is always there. Its tabs are frames inside the app, with page
+scripts **off** by default: today's JavaScript fails on IE11's engine, every
+failure is a modal error box, and without scripts the unsandboxed engine has
+far less to be attacked through. Reading sites (Wikipedia, docs, blogs, Bing
+search) work. Sites that refuse to be framed (GitHub, Google, DuckDuckGo) are
+handed to Modern automatically once it's set up. Settings has a switch to let
+Classic run scripts for older sites.
 
-## Measuring it
+**Modern** is opt-in, from Settings. The `.hta` carries the C# source of a
+small helper; setting it up:
 
-The one capability this environment has that Electron does not: an HTA can ask
-the OS about itself. The status bar reads the process working set through WMI
-and divides by open tabs, so the claim is checkable rather than asserted — open
-twenty tabs and watch the per-tab figure fall as the cap holds the live count
-flat.
+1. writes that source to `%LOCALAPPDATA%\Debrowser Legacy\engine`,
+2. compiles it with the .NET Framework's own `csc.exe` (in every Windows 10/11),
+3. the helper downloads Microsoft's official WebView2 package from nuget.org
+   and deletes it unless its SHA-256 matches the one in the file,
+4. it extracts three DLLs and checks the WebView2 Runtime is installed.
 
-Two caveats. It sums every `mshta.exe`, because an HTA cannot easily learn its
-own pid, so another HTA running will be counted too. And working set is not PSS:
-it counts shared pages in full, which is the same overstatement the Electron
-build had to correct. Treat it as a trend, not a number to quote.
+The helper then shows Modern tabs in a window kept exactly over the page area,
+and talks to the `.hta` through files in an `ipc` folder (no ports, no firewall
+prompt). Pop-ups open as tabs, and F12 opens real developer tools. After setup,
+new tabs open in Modern. If Windows security blocks any step, Settings says
+which one and Classic keeps working.
 
-## Limits worth knowing
+## What's in it
 
-- Cross-origin frames cannot be read, so a tab's title only updates for sites
-  that permit it, and scroll position is never restored. Same-origin policy
-  applies inside an HTA exactly as it does in a page.
-- Restoring a parked tab reloads it. There is no back/forward cache and no way
-  to preserve in-page state, so anything typed into a parked tab is gone.
-- Back and forward act on the frame's own history and fail silently
-  cross-origin.
-- MSHTML in `IE=edge` mode is roughly IE11: ES5, partial flexbox, no `fetch`, no
-  `Promise`. Most of the modern web will not render correctly, and some of it
-  will not render at all.
+Tabs with a memory limit (unused tabs unload and come back on click; automatic
+limit from measured memory), session restore, history, bookmarks, downloads
+(saved to Downloads, never opened automatically, marked as from the internet),
+find, zoom, print, view source, keyboard shortcuts (Ctrl+T/W/L/D/F/H/J/P/U/E,
+Ctrl+Tab, Alt+arrows, F5, F12), and a second launch hands its links to the
+running window. Settings, history and bookmarks are JSON files in
+`%APPDATA%\Debrowser Legacy`.
+
+On first start it writes a few per-user Internet Explorer feature settings for
+`mshta.exe` only (IE11 mode, GPU drawing, high-DPI scaling, modern touchpad,
+no navigation click sound, script-URL hardening) and restarts once, since
+Windows reads them at process start. Turning the setting off removes them,
+except IE11 mode, which Classic needs.
+
+## Tested on Windows
+
+`.github/workflows/hta.yml` runs it for real on Windows Server 2022 and 2025
+(`mshta debrowser.hta /selftest:<file.json> /modern`): it checks the profile,
+settings, TLS (1.3 through WinINet), Classic page loads, residency, session,
+sets up Modern end to end and loads pages in it, writes the results, and the
+workflow screenshots it. Results and screenshots are the run's artifacts.
+
+Learned on those runs, and now in the code: `<hta:application>` settings are
+ignored in IE11-mode documents (so the app maximises itself and reads its
+command line from WMI); `GetObject("winmgmts:")` doesn't exist in that mode
+(the `SWbemLocator` object does); the WebBrowser control is locked by Windows
+once it loads another site, so it can't be a tab; and IE's "don't show script
+errors" preferences don't reach `mshta`'s frames.
+
+## Limits
+
+- Classic: no content blocking, and frozen at about 2015's web.
+- Modern runs in a separate helper window, so it can trail a window drag by a
+  frame, and keyboard shortcuts only reach the app when its own bar has focus.
+- No Windows 7/8.1 Modern engine (WebView2 ended there in 2023).
+- Microsoft supports MSHTML and `mshta.exe` until at least 2029; nothing
+  guarantees them after that.
