@@ -831,7 +831,7 @@ function pollClassic() {
         renderStrip();
         dirty.session = true;
       }
-    } catch (e) {}
+    } catch (e) { tab.pollError = e.message; }
   }
 }
 
@@ -1585,6 +1585,11 @@ function runSelftest(out, withModern) {
           pollClassic();
           var d = frameDoc(tab), info = { url: url, via: tab.wb ? "WebBrowser control" : "iframe", loaded: tab.loaded, loadMs: now() - started, readable: !!d, title: tab.title, finalUrl: tab.url };
           if (d) { try { info.documentMode = d.documentMode; info.textLength = d.body.innerText.length; } catch (e) {} }
+          info.pollError = tab.pollError || null;
+          var props = ["Silent", "ReadyState", "Busy", "LocationURL", "LocationName", "Document"], probe = {};
+          for (var q = 0; q < props.length; q++) { try { var v = tab.wb[props[q]]; probe[props[q]] = typeof v === "object" ? (v ? "object" : "null") : String(v); } catch (e) { probe[props[q]] = "throws: " + e.message; } }
+          try { probe.elementObject = typeof tab.frame.firstChild.object; } catch (e) { probe.elementObject = "throws: " + e.message; }
+          info.probe = probe;
           r.sites.push(info);
           next();
         }, 1500);
