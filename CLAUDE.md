@@ -42,6 +42,9 @@ Changed at the owner's request (2026-10-18): the page has no most-used sites
 row in any design, and under Calm it takes Calm's colours and face
 (`data-look`).
 
+Changed at the owner's request (2026-12-08): its CSP allows `font-src 'self'`,
+so its typefaces load without console errors. It looks the same.
+
 ## Releases
 
 Release only when the owner says to. Fixes, however urgent, go under

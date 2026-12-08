@@ -33,6 +33,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Fixed
 
+- **Built-in pages no longer fill the developer console with errors.** The new tab page loads its typefaces without blocked-font errors, and a site with no icon no longer logs a "Failed to load resource" error on the new tab page or in History. Nothing looks different.
 - **Report a problem opens a filled-in bug report.** It used to land on a GitHub "page not found" for anyone but the owner, and its prefilled text was dropped; it now opens the Bug form with the version, system and any error already filled in.
 
 - **microsoft.com and Outlook open again.** Both turned Debrowser away with "Your request has been blocked", taking it for an automated program, because it left out the browser-identifying headers every Chrome-based browser sends. It now sends them, with its own engine's details, in windows and in the terminal.
