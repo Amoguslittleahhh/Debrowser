@@ -683,9 +683,15 @@ var Modern = {
       if (fso.FileExists(Modern.file("setup.txt"))) fso.DeleteFile(Modern.file("setup.txt"), true);
       var err = Modern.compile();
       if (err) return finish(false, err);
+      /* Antivirus can remove a freshly built program within moments. Say so
+         plainly rather than failing on a missing file. */
+      var waitUntil = now() + 1500;
+      while (now() < waitUntil) {}
+      if (!fso.FileExists(Modern.file("helper.exe"))) return finish(false, Modern.removedMessage);
       sh.Run('"' + Modern.file("helper.exe") + '" --setup', 0, false);
     } catch (e) {
-      return finish(false, "Setup was stopped: " + e.message + ". Windows security or a policy may block this; Classic still works.");
+      if (!fso.FileExists(Modern.file("helper.exe"))) return finish(false, Modern.removedMessage);
+      return finish(false, "Setup was stopped (" + (e.message || "error 0x" + (e.number >>> 0).toString(16)) + "). Windows security or a policy may block this; Classic still works.");
     }
     var started = now();
     var poll = window.setInterval(function () {
@@ -729,6 +735,9 @@ var Modern = {
   current: function () {
     try { return Store.readText(Modern.file("helper-built-from.cs")) === document.getElementById("helper-src").text; } catch (e) { return false; }
   },
+
+  removedMessage: "Windows Security removed the helper right after it was built, so the Modern engine can't run. " +
+    "You can see why in Windows Security > Virus & threat protection > Protection history. Classic still works.",
 
   running: function () { return Modern.proc && Modern.proc.Status === 0; },
   start: function () {
