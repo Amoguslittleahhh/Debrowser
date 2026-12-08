@@ -3514,13 +3514,16 @@ class BrowserShell {
     // renderer crashes it. It catches up on the next tick after it is shown.
     //
     // A page out of sight gets one copy once it has loaded, enough to draw
-    // itself, and no more until it is shown ('activated' publishes again).
-    // Every copy to every hidden new tab page made a burst of Ctrl+T
-    // quadratic, and most of the main process's time.
+    // itself, and no more until it is shown ('activated' publishes again) -
+    // unless a setting changed. Every copy to every hidden new tab page made a
+    // burst of Ctrl+T quadratic, and most of the main process's time; but a
+    // page that missed a new theme or design showed the old one when brought
+    // forward, until the next publish reached it.
+    const prefsSeen = JSON.stringify(full.prefs);
     for (const tab of this.tabs.all()) {
       if (!tab.internal) continue;
-      if (!tab.visible && tab.stateCaughtUp && !tab.loading) continue;
-      if (tab.sendToPage('debrowser:state', full)) tab.stateCaughtUp = !tab.loading;
+      if (!tab.visible && tab.stateCaughtUp && !tab.loading && tab.statePrefs === prefsSeen) continue;
+      if (tab.sendToPage('debrowser:state', full)) { tab.stateCaughtUp = !tab.loading; tab.statePrefs = prefsSeen; }
     }
   }
 
