@@ -3,13 +3,13 @@
 # value on its own, an all-pairs covering array of every setting, every
 # combination of the closely linked groups below, and each pairs row and the
 # graphics group written to a fresh profile before launch. About an hour, so
-# only by hand or when this file changes on research-build.
+# only by hand or when it or its test files change on research-build.
 name: Settings combinations
 
 on:
   push:
     branches: [claude/research-build]
-    paths: [.github/workflows/settings-combos.yml]
+    paths: [.github/workflows/settings-combos.yml, src/main/testing/features/settings-combos.js, test/settings-boot.js]
   workflow_dispatch:
 
 permissions:

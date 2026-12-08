@@ -258,6 +258,8 @@ module.exports = async function settingsCombos(t) {
     let disk = null;
     try { disk = JSON.parse(fs.readFileSync(prefsFile, 'utf8')); } catch { /* none yet */ }
     for (const [k, v] of Object.entries(combo)) {
+      // Following the system, the accent is whatever the system's is (taken at launch and on change).
+      if (k === 'accent' && combo.accentFromSystem === true) continue;
       const now = prefs.chosen(k);
       const want = k === 'newtabWallpaper' ? Boolean(v) : v;
       const got = k === 'newtabWallpaper' ? Boolean(now) : now;
@@ -280,7 +282,8 @@ module.exports = async function settingsCombos(t) {
         if (s.type === 'number') return shown[k] !== (v == null ? '' : String(v));
         if (s.type === 'text' || s.type === 'textarea') return shown[k] !== (v || '');
         if (s.type === 'stripColor') return shown[k] !== 1;
-        if (s.type === 'accent') return shown[k] !== (prefs.chosen('accentFromSystem') ? 0 : 1);
+        // One pressed: a swatch, or the System button.
+        if (s.type === 'accent') return shown[k] !== 1;
         return false;
       });
       if (!wrong.length) { shown = null; break; }
