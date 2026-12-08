@@ -157,11 +157,14 @@ function allowed(raw) {
 /**
  * Serve `debrowser://icon?url=…`.
  *
- * Every refusal is a 404 rather than a 403, and that is deliberate: the `<img>`
- * fires `error` either way and falls back to the site's letter, so there is one
- * failure path for "not allowed", "did not answer", "answered with a page
- * instead of an image" and "took too long".
+ * Every refusal is a 204 with no body, and that is deliberate: the `<img>`
+ * fires `error` and falls back to the site's letter, so there is one failure
+ * path for "not allowed", "did not answer", "answered with a page instead of
+ * an image" and "took too long". Not a 404: showIcon (theme.js) tries up to six
+ * addresses per site, and each 404 was a "Failed to load resource" error in
+ * the page's console - 24 of them on one new tab page.
  */
+const NONE = () => new Response(null, { status: 204 });
 /** The asking page's origin when it is one of the browser's own, else null. */
 function ownOrigin(request) {
   const origin = request.headers && request.headers.get && request.headers.get('origin');
@@ -172,7 +175,7 @@ async function serve(request, log = () => {}) {
   const target = new URL(request.url).searchParams.get('url');
   if (!allowed(target)) {
     log('icons', `refused ${String(target).slice(0, 120)}`);
-    return new Response('Not found', { status: 404 });
+    return NONE();
   }
 
   try {
@@ -191,17 +194,17 @@ async function serve(request, log = () => {}) {
       });
       if (res.status < 300 || res.status >= 400) break;
       const next = parse(new URL(res.headers.get('location') || '', at).href);
-      if (!next || require('./incognito/policy').isLocalHost(next.hostname)) return new Response('Not found', { status: 404 });
+      if (!next || require('./incognito/policy').isLocalHost(next.hostname)) return NONE();
       at = next.href;
       res = null;
     }
-    if (!res || !res.ok) return new Response('Not found', { status: 404 });
+    if (!res || !res.ok) return NONE();
 
     const type = res.headers.get('content-type') || '';
-    if (!/^image\//i.test(type)) return new Response('Not found', { status: 404 });
+    if (!/^image\//i.test(type)) return NONE();
 
     const body = Buffer.from(await res.arrayBuffer());
-    if (!body.length || body.length > MAX_BYTES) return new Response('Not found', { status: 404 });
+    if (!body.length || body.length > MAX_BYTES) return NONE();
 
     return new Response(body, {
       headers: {
@@ -216,7 +219,7 @@ async function serve(request, log = () => {}) {
     });
   } catch (err) {
     log('icons', `${target}: ${err.message}`);
-    return new Response('Not found', { status: 404 });
+    return NONE();
   }
 }
 
