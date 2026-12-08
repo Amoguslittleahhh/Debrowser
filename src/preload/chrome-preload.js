@@ -110,7 +110,6 @@ const COMMANDS = new Set([
   'revive-chrome',
   'stop',
   'toggle-panel',
-  'set-budget',
   'discard-tab',
   'move-tab',
   // A tab dragged out of the strip: its picture following the pointer, and

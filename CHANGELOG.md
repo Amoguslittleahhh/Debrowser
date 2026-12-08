@@ -15,6 +15,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **The task manager no longer has a budget slider.** The memory budget is still shown at the top, and you change it in Settings under Memory budget.
 - **Follow redirects to other sites can be turned off.** In Settings › Search and startup; Debrowser then asks before any site sends you to a different one.
 - **The address bar fills the toolbar.** It now stretches all the way to the buttons on either side, at any window width, instead of stopping at a fixed width in the middle.
 - **Settings, History and the other built-in pages look more like each design.** Calm, Ledger and Grid take their layout from published design systems people made (Firefox's, Radix and IBM's Carbon): a quieter mark on the selected section, plainer labels, and no glow on Calm's tab bar. Each design also has a touch of its own: Calm's boxes carry a hint of the accent, Ledger has a double rule under the header, Paper sets its notes in italics, and Grid has a large, light title.
