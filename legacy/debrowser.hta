@@ -1590,6 +1590,12 @@ function runSelftest(out, withModern) {
           for (var q = 0; q < props.length; q++) { try { var v = tab.wb[props[q]]; probe[props[q]] = typeof v === "object" ? (v ? "object" : "null") : String(v); } catch (e) { probe[props[q]] = "throws: " + e.message; } }
           try { probe.elementObject = typeof tab.frame.firstChild.object; } catch (e) { probe.elementObject = "throws: " + e.message; }
           info.probe = probe;
+          if (url.indexOf("wikipedia") >= 0 && tab.wb) {
+            var calls = { zoom: function () { tab.wb.ExecWB(63, 2, 120, null); }, refresh: function () { tab.wb.Refresh(); },
+              navigate: function () { tab.wb.Navigate("https://en.wikipedia.org/wiki/HTML_Application"); }, back: function () { tab.wb.GoBack(); } };
+            info.calls = {};
+            for (var c in calls) { try { calls[c](); info.calls[c] = "ok"; } catch (e) { info.calls[c] = "throws: " + e.message; } }
+          }
           r.sites.push(info);
           next();
         }, 1500);
