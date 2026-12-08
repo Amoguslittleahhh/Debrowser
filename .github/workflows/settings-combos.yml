@@ -1,0 +1,69 @@
+# Every setting's values, alone and in combination, on all three systems
+# (src/main/testing/features/settings-combos.js, test/settings-boot.js): each
+# value on its own, an all-pairs covering array of every setting, every
+# combination of the closely linked groups below, and each pairs row and the
+# graphics group written to a fresh profile before launch. About an hour, so
+# only by hand or when this file changes on research-build.
+name: Settings combinations
+
+on:
+  push:
+    branches: [claude/research-build]
+    paths: [.github/workflows/settings-combos.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        walk: [each, pairs, tabs, protection, resources, boot]
+    name: ${{ matrix.os }} ${{ matrix.walk }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      DEBROWSER_SMOKE_ONLY: features
+      DEBROWSER_SMOKE_FEATURE: settings-combos
+      SETTINGS_OUT: ${{ github.workspace }}/settings-out
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Ensure the Electron binary is present
+        shell: bash
+        run: node -e "require('electron')" > /dev/null || npm rebuild electron || node node_modules/electron/install.js
+      # The Labs Rust blocker's engine. Not bash on Windows: Git's link shadows MSVC's.
+      - name: Build the Rust engine
+        run: npm run build:adblock
+      - name: Walk
+        shell: bash
+        run: |
+          mkdir -p "$SETTINGS_OUT"
+          run() {
+            if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npx electron . --smoke-test --no-sandbox --disable-gpu "$@"
+            else npx electron . --smoke-test --no-sandbox --disable-gpu "$@"; fi
+          }
+          case "${{ matrix.walk }}" in
+            each|pairs) SETTINGS_WALK=${{ matrix.walk }} run ;;
+            tabs) SETTINGS_WALK=group SETTINGS_KEYS=tabBarPosition,sidebarPinned,showBookmarksBar,tabWidth,tabCloseButton,newTabPosition,linkTabsInBackground,lastTabCloses,labTabGroups run ;;
+            protection) SETTINGS_WALK=group SETTINGS_KEYS=blockAds,hideCookieBanners,blockThirdPartyCookies,cleanLinks,httpsMode,warnDangerousSites,hardenJavaScript,followRedirects,redirectGuard,labRustBlocker run ;;
+            resources) SETTINGS_WALK=group SETTINGS_KEYS=memoryBudgetMB,maxLiveTabs,tabSleep,batteryMode,autoArchiveDays run ;;
+            boot)
+              SETTINGS_WALK=pairs SETTINGS_ROWS=0..0 run
+              node test/settings-boot.js --out="$SETTINGS_OUT" --jobs=3
+              SETTINGS_WALK=group SETTINGS_DRY=1 SETTINGS_KEYS=hardwareAcceleration,gpuIgnoreBlocklist,vmGpu,graphicsMode,extensions run
+              node test/settings-boot.js --out="$SETTINGS_OUT" --jobs=3 --file=group.json ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: settings-${{ matrix.os }}-${{ matrix.walk }}
+          path: settings-out
+          if-no-files-found: ignore

@@ -3,6 +3,7 @@
 # time, so only when started by hand, or when this file changes on
 # research-build (workflow_dispatch needs the file on the default branch),
 # so a full rerun is a push of an edit here.
+# Re-run 2026-12-08: colours and tokens changed (793aad0) since the 2026-12-06 pass.
 name: Appearance matrix
 
 on:
