@@ -87,24 +87,6 @@ h1 { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-bold); letter-s
   white-space: nowrap;
 }
 
-.budget-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 14px 8px;
-  color: var(--text-dim);
-}
-/* Vertical padding, not height: the slider draws the same thin track and the
-   pointer gets a 32px band to find it in. `content-box` keeps `flex: 1` sizing
-   the track rather than the track plus its padding. */
-.budget-row input {
-  flex: 1;
-  accent-color: var(--accent);
-  padding: 8px 0;
-  box-sizing: content-box;
-}
-.budget-row output { font-variant-numeric: tabular-nums; min-width: 54px; text-align: right; }
-
 /* A sentence, not a callout box: it is usually "under budget", which needs no
    frame round it. It takes a colour only when there is something to say. */
 .pressure {
