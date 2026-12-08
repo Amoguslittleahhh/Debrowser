@@ -15,6 +15,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **Opening or closing many tabs quickly no longer stutters.** Holding Ctrl+T or Ctrl+W through 100 tabs now stays smooth in every design, with tabs across the top or down the side.
 - **The task manager no longer has a budget slider.** The memory budget is still shown at the top, and you change it in Settings under Memory budget.
 - **Follow redirects to other sites can be turned off.** In Settings › Search and startup; Debrowser then asks before any site sends you to a different one.
 - **The address bar fills the toolbar.** It now stretches all the way to the buttons on either side, at any window width, instead of stopping at a fixed width in the middle.

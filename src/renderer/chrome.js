@@ -686,7 +686,7 @@ function renderTabs(tabs, groups = null) {
   if (tabsRendered && fresh.length <= 3) fresh.forEach(openTabElement);
   if (before && !fresh.length) slideToPlaces(before);
   tabsRendered = true;
-  updateStripFades();
+  stripFadesSoon();
 }
 let tabsRendered = false;
 
@@ -744,7 +744,28 @@ function updateStripFades() {
   if (t.style.getPropertyValue('--fade-start') !== start) t.style.setProperty('--fade-start', start);
   if (t.style.getPropertyValue('--fade-end') !== end) t.style.setProperty('--fade-end', end);
 }
-el.tabs.addEventListener('scroll', () => { updateStripFades(); hoverCardHide(); }, { passive: true });
+/*
+ * Both of these read layout. Called from every state broadcast, they forced a
+ * full layout of the strip each time - a burst of Ctrl+T/Ctrl+W sends dozens a
+ * second - so they wait for the next frame and run once there.
+ */
+let stripFrame = 0;
+let revealNode = null;
+function stripFadesSoon() {
+  if (!stripFrame) stripFrame = requestAnimationFrame(stripFrameRun);
+}
+function revealTab(root) {
+  revealNode = root;
+  stripFadesSoon();
+}
+function stripFrameRun() {
+  stripFrame = 0;
+  const root = revealNode;
+  revealNode = null;
+  if (root && root.isConnected) root.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  updateStripFades();
+}
+el.tabs.addEventListener('scroll', () => { stripFadesSoon(); hoverCardHide(); }, { passive: true });
 window.addEventListener('resize', updateStripFades);
 
 /**
@@ -1571,7 +1592,7 @@ function updateTabElement(node, tab) {
     // Now that the strip scrolls, the tab you switched to can be off the end of
     // it - Ctrl+Tab through thirty tabs and the highlight walks out of the
     // window. `nearest` so a tab already on screen does not move the strip.
-    if (tab.visible) node.root.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (tab.visible) revealTab(node.root);
   }
 
   if (prev.pinned !== tab.pinned) {
