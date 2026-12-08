@@ -10,6 +10,7 @@
 
 ### Improved
 
+- **Opening or closing many tabs quickly no longer stutters.** Holding Ctrl+T or Ctrl+W through 100 tabs now stays smooth in every design, with tabs across the top or down the side.
 - **Follow redirects to other sites can be turned off.** In Settings › Search and startup; Debrowser then asks before any site sends you to a different one.
 - **The task manager no longer has a budget slider.** The memory budget is still shown at the top, and you change it in Settings under Memory budget.
 - **Private windows change Tor circuits over time, without reloading anything.** Tor moves to a new circuit every ten minutes, but the browser kept reusing a site's open connection, so a tab could stay on its first circuit for hours. Now, after ten minutes, a tab that is not loading anything quietly drops its connections and its next request goes over a new circuit, with no reload and the page left exactly as it was. Going to another page of the same site does the same. A tab still downloading or holding a live connection, such as a chat, keeps its circuit until that ends.
