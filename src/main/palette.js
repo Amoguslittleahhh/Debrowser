@@ -77,4 +77,4 @@ function surfaceFor(url) {
   return design !== 'legacy' && pages.pageName(url) === 'newtab' ? p.raised : p.bg;
 }
 
-module.exports = { PALETTES, DESIGNS, paletteFor, useTheme, current, surfaceFor };
+module.exports = { DESIGNS, paletteFor, useTheme, current, surfaceFor };

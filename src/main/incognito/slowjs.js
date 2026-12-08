@@ -47,4 +47,4 @@ class SlowJsHint {
   }
 }
 
-module.exports = { SlowJsHint, BUSY_CPU, BUSY_MS };
+module.exports = { SlowJsHint };

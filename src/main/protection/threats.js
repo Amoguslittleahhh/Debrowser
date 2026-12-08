@@ -298,4 +298,4 @@ class Threats {
   }
 }
 
-module.exports = { Threats, hash64, domainsIn, distance, compileThreats };
+module.exports = { Threats, domainsIn, distance, compileThreats };

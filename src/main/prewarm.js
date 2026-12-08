@@ -253,4 +253,4 @@ class Prewarm {
   }
 }
 
-module.exports = { Prewarm, TTL_MS, SITE_TTL_MS };
+module.exports = { Prewarm };

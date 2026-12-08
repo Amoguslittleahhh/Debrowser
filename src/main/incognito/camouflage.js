@@ -132,4 +132,4 @@ class Camouflage {
   }
 }
 
-module.exports = { Camouflage, DECOYS };
+module.exports = { Camouflage };

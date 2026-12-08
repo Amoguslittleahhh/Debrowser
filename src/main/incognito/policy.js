@@ -277,8 +277,8 @@ function install(ses) {
 }
 
 module.exports = {
-  isLocalHost, judge, upgradeFailed, allowHttp, install, onionFrom, looksBlocked, BLOCK_STATUSES, isOnion,
-  siteOf, headersFor,
+  isLocalHost, judge, upgradeFailed, allowHttp, install, onionFrom,
+  looksBlocked, BLOCK_STATUSES, isOnion, siteOf,
   onTopLevel: (fn) => { beforeTopLevel = fn; },
   onionFor: (wcId) => offered.get(wcId) || null,
   /** Whether nothing is loading or held open under this session. */

@@ -416,4 +416,4 @@ function newId() {
   return `h-${Date.now().toString(36)}-${idCounter.toString(36)}`;
 }
 
-module.exports = { History, MAX_ENTRIES, safeUrl, customIcon, arrivalsOf };
+module.exports = { History, safeUrl, customIcon, arrivalsOf };

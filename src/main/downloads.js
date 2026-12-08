@@ -967,14 +967,6 @@ async function openUnique(dir, name) {
 }
 
 module.exports = {
-  markFromInternet,
-  DownloadManager,
-  Download,
-  sanitiseName,
-  filenameFor,
-  strongValidator,
-  clampConnections,
-  MIN_SEGMENTED_BYTES,
-  MAX_CONNECTIONS,
-  runsAsProgram
+  DownloadManager, Download, sanitiseName, strongValidator,
+  MIN_SEGMENTED_BYTES, runsAsProgram
 };

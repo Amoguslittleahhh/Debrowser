@@ -59,14 +59,6 @@ function setProcessPriority(pid, priority) {
   }
 }
 
-function getProcessPriority(pid) {
-  try {
-    return os.getPriority(pid);
-  } catch {
-    return null;
-  }
-}
-
 function clampPriority(priority) {
   if (!Number.isFinite(priority)) return 0;
   return Math.max(-20, Math.min(19, Math.round(priority)));
@@ -800,18 +792,6 @@ function recommendedLiveTabs() {
   return 12;
 }
 
-/**
- * True when we are root on Linux without `--no-sandbox` on the command line -
- * the configuration where Chromium aborts at startup rather than running
- * unsandboxed by accident. Only containers and CI hit this; a normal desktop
- * install never should, and the sandbox must stay on there.
- */
-function runningRootUnsandboxed() {
-  if (!isLinux) return false;
-  if (typeof process.getuid !== 'function' || process.getuid() !== 0) return false;
-  return !process.argv.includes('--no-sandbox');
-}
-
 function systemInfo() {
   return {
     platform: PLATFORM,
@@ -957,7 +937,7 @@ function chromiumSwitches(cfg, incognito = null) {
     // Note: `--no-sandbox` cannot be added here. Chromium reads it during
     // pre-sandbox startup, which happens before any of this code runs, so it
     // has to be on the process command line itself. Containers and CI images
-    // running as root need it on the argv; see `runningRootUnsandboxed`.
+    // running as root need it on the argv.
   }
 
   // Not `HardwareSecureDecryption`, tried in 1.9.3 for Windows' PlayReady:
@@ -986,28 +966,10 @@ function chromiumSwitches(cfg, incognito = null) {
 }
 
 module.exports = {
-  measureProcess, measureCapability, measureFailures, stopMeasureHelper, probeBinaryPath, helperPath,
-  PLATFORM,
-  isLinux,
-  isMac,
-  isWindows,
-  setProcessPriority,
-  getProcessPriority,
-  setEfficiency,
-  efficiencyOf,
-  trimProcessMemory,
-  untrimProcessMemory,
-  trimBackoffMs,
-  forgetProcess,
-  trimCapability,
-  availableMemory,
-  stopTrimHelper,
-  canRaisePriority,
-  clampPriority,
-  runningRootUnsandboxed,
-  recommendedBudgetMB,
-  recommendedLiveTabs,
-  systemInfo,
-  chromiumSwitches,
-  helperPath
+  measureProcess, measureCapability, measureFailures, stopMeasureHelper,
+  probeBinaryPath, helperPath, PLATFORM, isLinux, isWindows,
+  setProcessPriority, setEfficiency, efficiencyOf, trimProcessMemory,
+  untrimProcessMemory, trimBackoffMs, forgetProcess, trimCapability,
+  availableMemory, stopTrimHelper, canRaisePriority, recommendedBudgetMB,
+  recommendedLiveTabs, systemInfo, chromiumSwitches, helperPath
 };

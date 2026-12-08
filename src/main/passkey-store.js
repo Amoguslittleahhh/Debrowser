@@ -194,4 +194,4 @@ class PasskeyStore {
   }
 }
 
-module.exports = { PasskeyStore, toB64, toB64url };
+module.exports = { PasskeyStore };

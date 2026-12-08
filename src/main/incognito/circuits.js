@@ -281,4 +281,4 @@ class Circuits {
   }
 }
 
-module.exports = { Circuits, FIRST_TAB_SLOT, MAX_ROTATIONS, ROTATE_MS };
+module.exports = { Circuits, ROTATE_MS };

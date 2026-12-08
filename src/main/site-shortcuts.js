@@ -82,4 +82,4 @@ function resolveShortcut(text, list) {
   return { key: hit.key, name: hit.name, query, url: hit.url.replace('%s', encodeURIComponent(query)) };
 }
 
-module.exports = { DEFAULT_SHORTCUTS, DEFAULT_SHORTCUTS_TEXT, cleanShortcut, parseShortcuts, resolveShortcut };
+module.exports = { DEFAULT_SHORTCUTS_TEXT, resolveShortcut };

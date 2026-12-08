@@ -33,14 +33,6 @@ const stem = (url) => String(url || '').replace(/^https?:\/\//i, '').replace(/^w
 const looksLikeAddress = (text) => classifyAddress(text) !== null;
 
 /**
- * How well `words` match a title and an address, or 0 for no match. Every word
- * must appear somewhere; where it appears decides the score.
- */
-function matchScore(words, title, url) {
-  return scoreLower(words, String(title || '').toLowerCase(), stem(url).toLowerCase());
-}
-
-/**
  * The best place a word appears in `text`, scored by `at`. Every occurrence is
  * looked at, not only the first: "art" is inside "smart" before it starts
  * "Art Gallery", and the first `indexOf` alone scored that title as no match.
@@ -272,4 +264,4 @@ function suggest({ text, tabs = [], bookmarks = [], history = [], engine = 'the 
   };
 }
 
-module.exports = { suggest, looksLikeAddress, matchScore, stem, MAX_ROWS, TAB_SCOPE };
+module.exports = { suggest, looksLikeAddress, stem, MAX_ROWS, TAB_SCOPE };

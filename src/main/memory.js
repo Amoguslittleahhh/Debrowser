@@ -397,6 +397,6 @@ function accountingMode() {
 }
 
 module.exports = {
-  footprintMB, readProcessMemory, accountingMode, detectPss, pageMergingStatus, processMergeable,
-  unreportedProcessesMB, compressionStatus
+  footprintMB, readProcessMemory, accountingMode, pageMergingStatus,
+  processMergeable, unreportedProcessesMB, compressionStatus
 };

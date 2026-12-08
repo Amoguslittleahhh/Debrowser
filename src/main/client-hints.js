@@ -83,4 +83,4 @@ function attach(session) {
   });
 }
 
-module.exports = { attach, brands, headers, secure, isGoogleSignIn, honestUserAgent, signInHeaders };
+module.exports = { attach, brands, headers, secure, signInHeaders };

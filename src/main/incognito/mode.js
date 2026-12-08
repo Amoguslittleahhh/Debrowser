@@ -470,7 +470,7 @@ function configureSession(ses, ctx, slot = creating ?? slots.get(ses) ?? 0) {
 }
 
 module.exports = {
-  INCOGNITO, JS_LEVELS, DEFAULT_JS_LEVEL, RESOLVER_RULES, BYPASS_RULES,
-  profileRoot, isPrivateDir, ensureRoot, sweep, wipe, startReaper, prepare, switches, configureSession,
-  movePort, pickPort, killSwitch, POOL_SIZE, sessionWithSlot, setSlot, slotOf: (ses) => slots.get(ses)
+  INCOGNITO, JS_LEVELS, profileRoot, ensureRoot, sweep, wipe, startReaper,
+  prepare, switches, configureSession, movePort, killSwitch, POOL_SIZE,
+  sessionWithSlot, setSlot, slotOf: (ses) => slots.get(ses)
 };

@@ -173,4 +173,4 @@ function centre(parent, size, axis) {
   return Math.round(axis === 'x' ? b.x + (b.width - size) / 2 : b.y + Math.max(0, (b.height - size) / 3));
 }
 
-module.exports = { createPopupWindow, isPriorityPopup, restyleAll, stripHtml };
+module.exports = { createPopupWindow, isPriorityPopup, restyleAll };

@@ -181,4 +181,4 @@ class ReleaseFeed {
   }
 }
 
-module.exports = { ReleaseFeed, parseVersion, compare, eligible, pick, bodyNotes, RELEASES_URL };
+module.exports = { ReleaseFeed, compare, eligible, pick, bodyNotes };

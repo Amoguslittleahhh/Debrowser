@@ -1970,5 +1970,6 @@ class Extensions {
 }
 
 module.exports = {
-  restrictAccess, siteHost, SITE_SETTINGS,
-  allowBridge, Extensions, readZip, crxZip, adaptManifest, adaptPage, isFirefox, iconOf, matchesPattern, crxKey, idFromKey, permissionWarnings, storeTarget, downloadFromStore, COMPAT_FILE };
+  SITE_SETTINGS, Extensions, crxKey, permissionWarnings, storeTarget,
+  downloadFromStore
+};

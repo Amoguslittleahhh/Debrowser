@@ -407,4 +407,4 @@ function appArg(argv) {
   return null;
 }
 
-module.exports = { WebApps, describe, pngToIco, appArg, fileName };
+module.exports = { WebApps, describe, pngToIco, appArg };

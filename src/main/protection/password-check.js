@@ -69,4 +69,4 @@ async function checkPasswords(logins, fetchImpl) {
   return { results, checked };
 }
 
-module.exports = { checkPasswords, isWeak, sha1 };
+module.exports = { checkPasswords, sha1 };

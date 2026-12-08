@@ -287,4 +287,4 @@ function saveWindowState(state, dir = null) {
   } catch { /* losing the window's position is not worth a failed quit */ }
 }
 
-module.exports = { Session, safeUrl, MAX_TABS, loadWindowState, saveWindowState };
+module.exports = { Session, safeUrl, loadWindowState, saveWindowState };

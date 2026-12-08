@@ -93,4 +93,4 @@ class StartupGuard {
   }
 }
 
-module.exports = { StartupGuard, FAILED_STARTS };
+module.exports = { StartupGuard };

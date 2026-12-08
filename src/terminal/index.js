@@ -746,4 +746,4 @@ function run(argv = process.argv) {
   app.whenReady().then(() => browser.start()).catch(bail);
 }
 
-module.exports = { run, addressFor, freeName, monoCss, tabStrip, TerminalBrowser, COLLECT_TEXT };
+module.exports = { run, addressFor, freeName, monoCss, tabStrip, COLLECT_TEXT };

@@ -220,4 +220,6 @@ function same(a, b, mode) {
   return nearest16(a) === nearest16(b);
 }
 
-module.exports = { CELL_W, CELL_H, colorMode, cells, highlight, encode, sgr, to256, nearest16, readable };
+module.exports = {
+  CELL_W, CELL_H, colorMode, cells, highlight, encode, sgr, to256, readable
+};

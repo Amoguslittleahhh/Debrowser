@@ -1063,4 +1063,4 @@ const PRESSURE_RANK = {
   [Pressure.CRITICAL]: 3
 };
 
-module.exports = { Governor, PRESSURE_RANK };
+module.exports = { Governor };

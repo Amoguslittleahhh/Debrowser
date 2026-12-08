@@ -331,4 +331,4 @@ function hostOf(url) {
   try { return url && /^https?:/i.test(url) ? new URL(url).hostname : null; } catch { return null; }
 }
 
-module.exports = { ContentBlocker, listsFor };
+module.exports = { ContentBlocker };

@@ -335,4 +335,4 @@ function runStandalone({ prefs, log }) {
   return true;
 }
 
-module.exports = { run: runStandalone, show, requested, forThisCopy, plan, FLAG };
+module.exports = { run: runStandalone, show, requested, forThisCopy, plan };
