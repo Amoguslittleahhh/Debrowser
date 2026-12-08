@@ -1715,7 +1715,11 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
           q.get('version') === 'Debrowser 2.0.0' && /boom/.test(q.get('what')) && q.get('title').startsWith('Crash:') &&
           ['what', 'version'].every((id) => form.includes(`id: ${id}`)) &&
           huge.href.length < 8000 && huge.searchParams.get('what').includes('%%%');
-        return threw && kept && backedUp && once && troubled && cleared && restored && reported && onForm;
+        // Email, for anyone without GitHub: version info in the body, spaces not '+'.
+        const mail = CrashReport.mailUrl(['Debrowser 2.0.0']);
+        const byMail = mail.startsWith('mailto:') && !mail.includes('+') &&
+          decodeURIComponent(mail.split('body=')[1]).includes('Debrowser 2.0.0');
+        return threw && kept && backedUp && once && troubled && cleared && restored && reported && onForm && byMail;
       })();
       check('review fixes: private suffixes, malformed links, HTTPS-first re-upgrade, inherited pref keys, idle time, restore origin, profile safety',
         privateSites && decoded && upgradedTwice && prefsLoad && idleFromLeaving && restoreGuard && profile,
@@ -6735,7 +6739,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       'import-bookmark-file', 'update-restart', 'make-default', 'clear-history', 'delete-history',
       'toggle-fullscreen', 'toggle-devtools', 'reveal-download', 'open-download', 'delete-credential',
       'vault-set', 'vault-remove', 'reveal-credential', 'site-clear-data', 'forget-site', 'delete-space',
-      'screenshot-page', 'hide-element', 'inspect', 'view-source', 'report-problem', 'install-browser',
+      'screenshot-page', 'hide-element', 'inspect', 'view-source', 'report-problem', 'report-by-email', 'install-browser',
       'uninstall-browser', 'quit-browser', 'new-window']);
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'preload', 'chrome-preload.js'), 'utf8');
     const list = src.slice(src.indexOf('const COMMANDS = new Set(['), src.indexOf(']);', src.indexOf('const COMMANDS = new Set([')));
@@ -6777,7 +6781,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       'vault-set', 'vault-remove', 'vault-unlock', 'import-logins-file', 'import-bookmark-file', 'import-from-profile',
       'make-default', 'forget-site', 'site-clear-data', 'safety-revoke', 'check-passwords', 'update-restart',
       'save-payment', 'fill-payment', 'remove-bookmark', 'forget-bookmark', 'toggle-bookmark', 'delete-space',
-      'site-style-set', 'hide-element', 'show-hidden', 'screenshot-page', 'report-problem', 'extension-add',
+      'site-style-set', 'hide-element', 'show-hidden', 'screenshot-page', 'report-problem', 'report-by-email', 'extension-add',
       'choose-wallpaper']);
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'preload', 'chrome-preload.js'), 'utf8');
     const list = src.slice(src.indexOf('const COMMANDS = new Set(['), src.indexOf(']);', src.indexOf('const COMMANDS = new Set([')));

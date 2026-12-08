@@ -4480,6 +4480,11 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
       }
 
       // What a bug report needs, in one paste (.github/ISSUE_TEMPLATE/bug.yml).
+      // No tab: a mailto: page is the mail app's to open.
+      case 'report-by-email':
+        electronShell.openExternal(CrashReport.mailUrl(versionInfo(prefs)));
+        break;
+
       case 'copy-version-info':
         clipboard.writeText(versionInfo(prefs).join('\n'));
         toast('Version info copied');
@@ -7478,6 +7483,7 @@ function menuModel({ tabs, shell }) {
     { kind: 'submenu', label: 'Help', icon: 'help', items: [
       { id: 'show-shortcuts', label: 'Keyboard shortcuts', accel: accel('show-shortcuts'), icon: 'keyboard' },
       { id: 'report-problem', label: 'Report a problem\u2026', icon: 'flag' },
+      { id: 'report-by-email', label: 'Report by email\u2026', icon: 'mail' },
       { id: 'copy-version-info', label: 'Copy version info', icon: 'copy' }
     ] },
     // macOS has Quit in its own app menu, as every browser there does.

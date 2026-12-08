@@ -75,6 +75,7 @@ const COMMANDS = new Set([
   'screenshot-page',
   'copy-version-info',
   'report-problem',
+  'report-by-email',
   // The quick window (a Lab), from its bar.
   'quick-promote',
   'quick-close',

@@ -6,6 +6,8 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### New
 
+- **Report a problem by email.** For anyone without a GitHub account, Help has a "Report by email…" item (also in the command palette) that opens your mail app with the version info already filled in.
+
 - **See the Tor circuit a site is reached through.** In a private window, the padlock now shows the site's Tor circuit, as Tor Browser does: this browser, the guard, middle and exit relays with each one's country, flag and address, then the site. A bridge shows as "Bridge: snowflake" or "Bridge: obfs4" with no address. "New circuit for this site" moves the site to new relays. Countries come from the GeoIP file that ships with Tor and are looked up on your computer; no relay address is sent anywhere to be looked up.
 - **Choose to be asked before a site sends you somewhere else.** Settings › Privacy › Follow redirects to other sites is on by default, as in every browser. Turn it off and, when a site tries to move your tab to a different site by itself, the tab stays put and a notice says where it wanted to go, with a Go there button. Moves within one site always go through.
 - **Debrowser in a terminal shows pages as they really look.** In Kitty, WezTerm, Ghostty, Windows Terminal (1.22 or newer) and terminals with sixel graphics, `debrowser --terminal` now draws each page as a picture at your screen's full resolution, with the site's own fonts and images, instead of coloured blocks. Other terminals keep the block view. Set `DEBROWSER_TERMINAL_GRAPHICS=blocks` to always use blocks.
