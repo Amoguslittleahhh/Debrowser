@@ -89,7 +89,8 @@
   #findmsg { color: #8b93a3; margin-left: 6px; }
 
   #stage { -ms-flex: 1; flex: 1; position: relative; background: #101318; }
-  #stage iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
+  #stage iframe, #stage .view { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
+  #stage .off { left: -30000px; } /* hidden by moving, not display:none, which can tear down a control */
   #placeholder, #panel {
     position: absolute; left: 0; top: 0; width: 100%; height: 100%;
     background: #16181d; display: none; z-index: 50;
@@ -469,8 +470,8 @@ function commandLine() {
 
 /* Everything after the .hta path, split on spaces with quotes respected. */
 function parseArgs(text) {
-  var tokens = [], re = /"([^"]*)"|(\S+)/g, m;
-  while ((m = re.exec(text))) tokens.push(m[1] !== undefined && m[1] !== "" ? m[1] : (m[2] || ""));
+  var tokens = [], re = /(?:[^\s"]|"[^"]*")+/g, m;
+  while ((m = re.exec(text))) tokens.push(m[0].replace(/"/g, ""));
   for (var i = 0; i < tokens.length; i++) if (/\.hta$/i.test(tokens[i])) return tokens.slice(i + 1);
   return tokens;
 }
@@ -578,12 +579,16 @@ function tweaksApplied() {
   }
   return true;
 }
+function emulationSet() {
+  try { return sh.RegRead(tweakKey(TWEAKS[0])) === TWEAKS[0][1]; } catch (e) { return false; }
+}
+/* The first key is not optional: without it every Classic tab is an IE7 page. */
 function setTweaks(on) {
   if (!sh) return false;
   var ok = true;
   for (var i = 0; i < TWEAKS.length; i++) {
     try {
-      if (on) sh.RegWrite(tweakKey(TWEAKS[i]), TWEAKS[i][1], "REG_DWORD");
+      if (on || i === 0) sh.RegWrite(tweakKey(TWEAKS[i]), TWEAKS[i][1], "REG_DWORD");
       else sh.RegDelete(tweakKey(TWEAKS[i]));
     } catch (e) { if (on) ok = false; }
   }
@@ -744,7 +749,9 @@ function Tab(url, engine) {
   this.url = url;
   this.title = url;
   this.engine = engine === "modern" && Modern.installed() ? "modern" : "classic";
-  this.frame = null;     /* classic: the live iframe, or null when parked */
+  this.frame = null;     /* classic: the live element in the stage, or null when parked */
+  this.wb = null;        /* classic: the WebBrowser control inside it, when there is one */
+  this.loaded = false;
   this.live = false;     /* modern: whether the helper holds a view for it */
   this.zoom = 1;
   this.lastActiveAt = now();
@@ -754,9 +761,60 @@ function byId(id) { for (var i = 0; i < tabs.length; i++) if (tabs[i].id === id)
 function activeTab() { return byId(activeId); }
 function isLive(tab) { return tab.engine === "modern" ? tab.live : !!tab.frame; }
 
-/* Read a classic frame's document, which only works when the page allows it. */
+/* A classic tab's document. Through the WebBrowser control the host can read
+   any page; through an iframe only pages that allow it. */
 function frameDoc(tab) {
-  try { var d = tab.frame.contentWindow.document; d.body; return d; } catch (e) { return null; }
+  try { var d = tab.wb ? tab.wb.Document : tab.frame.contentWindow.document; d.body; return d; } catch (e) { return null; }
+}
+
+function setVisible(tab, on) {
+  if (!tab || !tab.frame) return;
+  if (tab.wb) tab.frame.className = on ? "view" : "view off";
+  else tab.frame.style.display = on ? "block" : "none";
+}
+
+/* Classic tabs use the WebBrowser control: its own window, silent script
+   errors, and the page's real URL and title even across origins. An iframe is
+   the fallback where the control can't be created. */
+var WEBOC = "clsid:8856F961-340A-11D0-A96B-00C04FD705A2";
+function createWebBrowser(tab) {
+  var holder = document.createElement("div");
+  holder.className = "view off";
+  document.getElementById("stage").appendChild(holder);
+  try {
+    holder.innerHTML = "<object classid='" + WEBOC + "' width='100%' height='100%'></object>";
+    var wb = holder.firstChild;
+    wb.Silent = true; /* throws if the control did not load */
+    tab.frame = holder;
+    tab.wb = wb;
+    wb.Navigate(tab.url);
+    return true;
+  } catch (e) {
+    holder.parentNode.removeChild(holder);
+    return false;
+  }
+}
+
+/* The control has no events we can bind from here, so watch it instead. */
+function pollClassic() {
+  for (var i = 0; i < tabs.length; i++) {
+    var tab = tabs[i];
+    if (!tab.wb) continue;
+    try {
+      var url = tab.wb.LocationURL, title = tab.wb.LocationName, ready = tab.wb.ReadyState === 4 && !tab.wb.Busy;
+      var changed = false;
+      if (url && /^(https?|ftp|file):/i.test(url) && url !== tab.url) { tab.url = url; changed = true; }
+      if (title && title !== tab.title) { tab.title = title; changed = true; }
+      if (ready && !tab.loaded) { tab.loaded = true; if (tab.zoom !== 1) applyZoom(tab); }
+      if (!ready) tab.loaded = false;
+      if (changed) {
+        addHistory(tab.url, tab.title);
+        showUrl(tab);
+        renderStrip();
+        dirty.session = true;
+      }
+    } catch (e) {}
+  }
 }
 
 function realise(tab) {
@@ -766,6 +824,8 @@ function realise(tab) {
     if (!tab.live) { tab.engine = "classic"; return realise(tab); }
     return;
   }
+  tab.loaded = false;
+  if (createWebBrowser(tab)) return;
   var f = document.createElement("iframe");
   f.setAttribute("frameBorder", "0");
   /* Web content never gets the HTA's trust. "no" is the default; say it anyway. */
@@ -774,6 +834,7 @@ function realise(tab) {
   document.getElementById("stage").appendChild(f);
   tab.frame = f;
   f.onload = function () {
+    tab.loaded = true;
     var d = frameDoc(tab);
     if (d) {
       try { if (d.location && /^https?:/i.test(d.location.href)) tab.url = d.location.href; } catch (e) {}
@@ -794,9 +855,10 @@ function park(tab) {
     Modern.send(["close", tab.id]);
     tab.live = false;
   } else {
-    try { tab.frame.src = "about:blank"; } catch (e) {}
+    try { if (tab.wb) { tab.wb.Stop(); tab.frame.innerHTML = ""; } else tab.frame.src = "about:blank"; } catch (e) {}
     if (tab.frame.parentNode) tab.frame.parentNode.removeChild(tab.frame);
     tab.frame = null;
+    tab.wb = null;
     try { CollectGarbage(); } catch (e) {}
   }
   stats.parked++;
@@ -807,15 +869,15 @@ function activate(id) {
   var tab = byId(id);
   if (!tab) return;
   var previous = activeTab();
-  if (previous && previous.frame) previous.frame.style.display = "none";
+  if (previous && previous !== tab) setVisible(previous, false);
   activeId = id;
   tab.lastActiveAt = now();
   if (!isLive(tab)) {
-    if (tab.engine === "classic") showPlaceholder(tab);
     stats.restored++;
     realise(tab);
+    if (tab.engine === "classic" && !tab.wb) showPlaceholder(tab);
   }
-  if (tab.frame) tab.frame.style.display = "block";
+  setVisible(tab, !panelOpen);
   showModernView();
   showUrl(tab);
   enforceCap();
@@ -857,6 +919,7 @@ function navigate(tab, url) {
   tab.title = url;
   if (!isLive(tab)) activate(tab.id);
   else if (tab.engine === "modern") Modern.send(["nav", tab.id, url]);
+  else if (tab.wb) tab.wb.Navigate(url);
   else tab.frame.src = url;
   addHistory(url, "");
   showUrl(tab);
@@ -949,7 +1012,10 @@ function findInPage(text) {
   if (!tab || !text) return;
   if (tab.engine === "modern") { Modern.send(["find", tab.id, text]); return; }
   var d = frameDoc(tab);
-  if (!d) { notice("This site doesn't let Classic search inside it."); return; }
+  if (!d || !d.body || !d.body.createTextRange) {
+    if (tab.wb) { try { tab.wb.ExecWB(32, 0); return; } catch (e) {} } /* the control's own Find box */
+    notice("This page can't be searched from here."); return;
+  }
   var range = tab.findText === text && tab.findRange ? tab.findRange : null;
   if (range) range.collapse(false); else range = d.body.createTextRange();
   if (!range.findText(text)) {
@@ -963,6 +1029,7 @@ function findInPage(text) {
 
 function applyZoom(tab) {
   if (tab.engine === "modern") { Modern.send(["zoom", tab.id, tab.zoom]); return; }
+  if (tab.wb) { try { tab.wb.ExecWB(63, 2, Math.round(tab.zoom * 100), null); return; } catch (e) {} } /* optical zoom */
   var d = frameDoc(tab);
   if (d && d.body) d.body.style.zoom = tab.zoom;
   else if (tab.frame) tab.frame.style.zoom = tab.zoom;
@@ -979,6 +1046,7 @@ function printPage() {
   var tab = activeTab();
   if (!tab) return;
   if (tab.engine === "modern") { Modern.send(["print", tab.id]); return; }
+  if (tab.wb) { try { tab.wb.ExecWB(6, 1); return; } catch (e) {} }
   try { tab.frame.contentWindow.focus(); tab.frame.contentWindow.print(); }
   catch (e) { try { tab.frame.focus(); document.execCommand("Print"); } catch (e2) { notice("This page can't be printed from Classic."); } }
 }
@@ -1055,6 +1123,7 @@ function download(url) {
 
 function openPanel(name) {
   panelOpen = name;
+  setVisible(activeTab(), false); /* a control's window would sit over the panel */
   document.getElementById("panel").style.display = "block";
   showModernView();
   if (name !== "source") renderPanel(name);
@@ -1063,6 +1132,7 @@ function closePanel() {
   if (!panelOpen) return;
   panelOpen = false;
   document.getElementById("panel").style.display = "none";
+  setVisible(activeTab(), true);
   showModernView();
 }
 
@@ -1376,16 +1446,19 @@ function reload() {
   if (!t) return;
   if (!isLive(t)) { activate(t.id); return; }
   if (t.engine === "modern") { Modern.send(["reload", t.id]); return; }
+  if (t.wb) { try { t.wb.Refresh(); } catch (e) {} return; }
   try { t.frame.contentWindow.location.reload(); } catch (e) { t.frame.src = t.url; }
 }
 function goBack() {
   var t = activeTab();
   if (t && t.engine === "modern") Modern.send(["back", t.id]);
+  else if (t && t.wb) { try { t.wb.GoBack(); } catch (e) {} }
   else try { if (t && t.frame) t.frame.contentWindow.history.back(); } catch (e) {}
 }
 function goForward() {
   var t = activeTab();
   if (t && t.engine === "modern") Modern.send(["fwd", t.id]);
+  else if (t && t.wb) { try { t.wb.GoForward(); } catch (e) {} }
   else try { if (t && t.frame) t.frame.contentWindow.history.forward(); } catch (e) {}
 }
 
@@ -1443,9 +1516,10 @@ function runSelftest(out, withModern) {
     userAgent: navigator.userAgent,
     arch: env("PROCESSOR_ARCHITECTURE"),
     dpi: [screen.deviceXDPI, screen.logicalXDPI],
-    commandLineVia: SELFTEST.via
+    commandLine: SELFTEST.via + ": " + SELFTEST.text
   };
   pass("documentMode is 11", document.documentMode === 11, document.documentMode);
+  pass("IE11 emulation key set", emulationSet());
   pass("ActiveX: shell and files", !!sh && !!fso);
   pass("JSON available", typeof JSON === "object");
 
@@ -1461,8 +1535,7 @@ function runSelftest(out, withModern) {
   });
 
   steps.push(function (next) {
-    var ok = setTweaks(true);
-    pass("engine tweaks written (HKCU)", ok && tweaksApplied());
+    pass("engine tweaks written (HKCU)", tweaksApplied());
     next();
   });
 
@@ -1482,25 +1555,28 @@ function runSelftest(out, withModern) {
   r.sites = [];
   for (var s = 0; s < sites.length; s++) (function (url) {
     steps.push(function (next) {
-      var tab = newTab(url, "classic"), started = now(), done = false;
-      var finish = function () {
-        if (done) return;
-        done = true;
-        var d = frameDoc(tab), info = { url: url, loadMs: now() - started, readable: !!d };
-        if (d) { try { info.title = d.title; info.href = d.location.href; info.textLength = d.body.innerText.length; } catch (e) {} }
-        r.sites.push(info);
-        next();
-      };
+      var tab = newTab(url, "classic"), started = now();
       var wait = window.setInterval(function () {
-        if (now() - started > 25000) { window.clearInterval(wait); finish(); }
+        pollClassic();
+        if (!tab.loaded && now() - started < 25000) return;
+        window.clearInterval(wait);
+        window.setTimeout(function () {
+          pollClassic();
+          var d = frameDoc(tab), info = { url: url, via: tab.wb ? "WebBrowser control" : "iframe", loaded: tab.loaded, loadMs: now() - started, readable: !!d, title: tab.title, finalUrl: tab.url };
+          if (d) { try { info.documentMode = d.documentMode; info.textLength = d.body.innerText.length; } catch (e) {} }
+          r.sites.push(info);
+          next();
+        }, 1500);
       }, 500);
-      tab.frame.addEventListener("load", function () { window.clearInterval(wait); window.setTimeout(finish, 1500); });
     });
   })(sites[s]);
 
   steps.push(function (next) {
     var tab = activeTab();
     tab.zoom = 1.5; applyZoom(tab);
+    var viaControl = 0; for (var q = 0; q < r.sites.length; q++) if (r.sites[q].via === "WebBrowser control") viaControl++;
+    pass("classic tabs use the WebBrowser control", viaControl === r.sites.length, viaControl + "/" + r.sites.length);
+    pass("example.com loads in Classic", r.sites[0] && r.sites[0].title === "Example Domain", r.sites[0] && r.sites[0].title);
     pass("residency cap holds", (function () { var n = 0; for (var i = 0; i < tabs.length; i++) if (isLive(tabs[i])) n++; return n <= liveCap(); })(), liveCap());
     saveSession();
     var back = Store.load("session.json", []);
@@ -1567,18 +1643,39 @@ function runSelftest(out, withModern) {
 /* Start                                                               */
 /* ------------------------------------------------------------------ */
 
+/* mshta.exe and this file, to start a fresh process of ourselves. */
+function relaunch(args) {
+  var hta = decodeURIComponent(location.pathname).replace(/^\/(\w:)/, "$1").replace(/\//g, "\\");
+  sh.Run('"' + env("WINDIR") + '\\System32\\mshta.exe" "' + hta + '" ' + args.join(" ") + " /relaunched");
+  window.close();
+}
+
 window.onload = function () {
+  try { window.moveTo(0, 0); window.resizeTo(screen.availWidth, screen.availHeight); } catch (e) {}
   var cl = commandLine();
-  var args = parseArgs(cl.text), urls = [], selftestOut = null, withModern = false;
+  try { Store.writeText(env("TEMP") + "\\debrowser-legacy-start.txt", cl.via + "\r\n" + cl.text); } catch (e) {}
+  var args = parseArgs(cl.text), urls = [], selftestOut = null, withModern = false, relaunched = false;
   for (var i = 0; i < args.length; i++) {
     var m = /^\/selftest:(.+)$/i.exec(args[i]);
     if (m) selftestOut = m[1];
     else if (/^\/modern$/i.test(args[i])) withModern = true;
+    else if (/^\/relaunched$/i.test(args[i])) relaunched = true;
     else { var u = normaliseUrl(args[i]); if (u) urls.push(u); }
   }
 
+  /* Feature keys are read once per process: after writing them, start again. */
+  if (sh && !emulationSet() && !relaunched) {
+    setTweaks(true);
+    if (emulationSet()) {
+      var keep = [];
+      for (var a = 0; a < args.length; a++) if (!/^\/relaunched$/i.test(args[a])) keep.push('"' + args[a] + '"');
+      relaunch(keep);
+      return;
+    }
+  }
+
   if (selftestOut) {
-    SELFTEST = { via: cl.via };
+    SELFTEST = { via: cl.via, text: cl.text };
     Store.init(env("TEMP") + "\\debrowser-legacy-selftest");
   } else {
     Store.init(env("APPDATA") + "\\Debrowser Legacy");
@@ -1593,10 +1690,7 @@ window.onload = function () {
   downloads = Store.load("downloads.json", []);
   Modern.init();
 
-  if (!SELFTEST && Store.load("tweaks-asked.json", null) === null) {
-    if (settings.engineTweaks) setTweaks(true);
-    Store.save("tweaks-asked.json", true);
-  }
+  if (!settings.engineTweaks && tweaksApplied()) setTweaks(false);
 
   if (!SELFTEST) {
     var restored = restoreSession();
@@ -1607,6 +1701,7 @@ window.onload = function () {
   renderStrip();
   window.setInterval(tick, 2000);
   window.setInterval(Modern.poll, 250);
+  window.setInterval(pollClassic, 400);
   renderStatus();
   if (SELFTEST) runSelftest(selftestOut, withModern);
 };

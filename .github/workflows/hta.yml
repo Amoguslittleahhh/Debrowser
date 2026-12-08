@@ -38,7 +38,8 @@ jobs:
           $hta = (Resolve-Path legacy\debrowser.hta).Path
           $p = Start-Process "$env:WINDIR\System32\mshta.exe" -ArgumentList "`"$hta`" /selftest:`"$out`" /modern" -PassThru
           $deadline = (Get-Date).AddMinutes(12)
-          while (-not (Test-Path $out) -and (Get-Date) -lt $deadline -and -not $p.HasExited) { Start-Sleep 2 }
+          # The first start writes its engine settings and relaunches itself, so wait on the result, not the process.
+          while (-not (Test-Path $out) -and (Get-Date) -lt $deadline) { Start-Sleep 2 }
           Start-Sleep 4
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -47,8 +48,9 @@ jobs:
           $bmp.Save("$env:RUNNER_TEMP\screenshot.png")
           $engine = "$env:LOCALAPPDATA\Debrowser Legacy\engine"
           Get-ChildItem $engine -ErrorAction SilentlyContinue | Out-Host
-          Copy-Item "$engine\*.txt", "$engine\*.log" $env:RUNNER_TEMP -ErrorAction SilentlyContinue
-          if (-not (Test-Path $out)) { throw "No self-test result (mshta exited: $($p.HasExited))" }
+          Copy-Item "$engine\*.txt", "$engine\*.log", "$env:TEMP\debrowser-legacy-start.txt" $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+          Get-Content "$env:TEMP\debrowser-legacy-start.txt" -ErrorAction SilentlyContinue | Out-Host
+          if (-not (Test-Path $out)) { throw 'No self-test result' }
           Get-Content $out | Out-Host
           if (-not (Get-Content $out -Raw | ConvertFrom-Json).ok) { throw 'Self-test failures above' }
 
