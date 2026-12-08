@@ -192,8 +192,8 @@ module.exports = async function extensionSiteSettingsFeature(t) {
 {
   const run = module.exports;
   module.exports = async (t) => {
-    const was = t.prefs.get('redirectGuard');
-    t.prefs.set('redirectGuard', false);
-    try { await run(t); } finally { t.prefs.set('redirectGuard', was); }
+    const was = t.prefs.get('labRedirectGuard');
+    t.prefs.set('labRedirectGuard', false);
+    try { await run(t); } finally { t.prefs.set('labRedirectGuard', was); }
   };
 }

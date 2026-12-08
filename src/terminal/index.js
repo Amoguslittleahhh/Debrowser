@@ -27,6 +27,7 @@ const render = require('./render');
 const graphics = require('./graphics');
 const { parse } = require('./input');
 const redirectGuard = require('../main/protection/redirect-guard');
+let guardPrefs = null;
 
 /** What the redirect guard stopped, offered on Ctrl+G. */
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'a site'; } };
@@ -257,6 +258,12 @@ class Tab {
     // otherwise use to open file: or other local addresses it may not visit.
     // Pop-ups nobody asked for, and pages sent elsewhere against the user's
     // will, are stopped (protection/redirect-guard.js); Ctrl+G goes anyway.
+    // The Labs setting from the normal window's preferences (read-only).
+    if (!guardPrefs) {
+      const { Prefs } = require('../main/prefs');
+      guardPrefs = new Prefs(() => {}, { file: path.join(app.getPath('appData'), 'Debrowser', 'preferences.json'), readOnly: true });
+      redirectGuard.configure({ enabled: () => guardPrefs.get('labRedirectGuard') === true });
+    }
     const offer = (text, go) => { browser.notice = `${text}  ·  Ctrl+G ${go.label}`; browser.pendingGo = go.run; bars(); };
     redirectGuard.bind(wc, {
       held: ({ from, to }, go) => offer(`${hostOf(from)} tried to send you to ${hostOf(to)}`, { label: 'go there', run: go })
