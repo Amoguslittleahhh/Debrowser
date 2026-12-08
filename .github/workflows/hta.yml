@@ -40,12 +40,21 @@ jobs:
           $deadline = (Get-Date).AddMinutes(8)
           # The first start writes its engine settings and relaunches itself, so wait on the result, not the process.
           while (-not (Test-Path $out) -and (Get-Date) -lt $deadline) { Start-Sleep 2 }
-          Start-Sleep 4
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$env:RUNNER_TEMP\screenshot.png")
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:RUNNER_TEMP\$name.png")
+          }
+          # After the results, the app shows each look in turn and drops look-N.txt.
+          foreach ($i in 1..4) {
+            $marker = "$env:RUNNER_TEMP\look-$i.txt"
+            $until = (Get-Date).AddSeconds(25)
+            while (-not (Test-Path $marker) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 300 }
+            $look = if (Test-Path $marker) { (Get-Content $marker -Raw).Trim() -replace ' ', '-' } else { "missing-$i" }
+            Shot "screenshot-$i-$look"
+          }
           $engine = "$env:LOCALAPPDATA\Debrowser Legacy\engine"
           Get-ChildItem $engine -ErrorAction SilentlyContinue | Out-Host
           Copy-Item "$engine\*.txt", "$engine\*.log", "$env:TEMP\debrowser-legacy-start.txt" $env:RUNNER_TEMP -ErrorAction SilentlyContinue
@@ -60,6 +69,6 @@ jobs:
           name: hta-${{ matrix.os }}
           path: |
             ${{ runner.temp }}/selftest.json
-            ${{ runner.temp }}/screenshot.png
+            ${{ runner.temp }}/*.png
             ${{ runner.temp }}/*.txt
             ${{ runner.temp }}/*.log
