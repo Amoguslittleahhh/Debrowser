@@ -910,10 +910,24 @@ function hookLinks(tab, d) {
       while (a && a.nodeType === 1 && a.tagName !== "A" && a.tagName !== "AREA") a = a.parentNode;
       if (!a || a.nodeType !== 1 || !a.href || !/^https?:/i.test(a.href)) return;
       e.preventDefault();
-      if (e.button === 1 || e.ctrlKey || e.shiftKey) newTab(a.href, "classic");
-      else navigate(tab, a.href);
+      var href = unwrapRedirect(a.href);
+      if (e.button === 1 || e.ctrlKey || e.shiftKey) newTab(href, "classic");
+      else navigate(tab, href);
     }, false);
   } catch (e) {}
+}
+
+/* Bing's result links go through /ck/a, which forwards with a script, and
+   scripts are off in Classic. The real address is in u: "a1" + base64url. */
+function unwrapRedirect(href) {
+  var m = /^https?:\/\/(?:www\.)?bing\.com\/ck\/a\?.*?[?&]u=a1([\w-]+)/i.exec(href);
+  if (!m) return href;
+  try {
+    var b = m[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (b.length % 4) b += "=";
+    var u = decodeURIComponent(escape(atob(b)));
+    return /^https?:\/\//i.test(u) ? u : href;
+  } catch (e) { return href; }
 }
 
 /* Release a tab's engine, keeping its URL and title to rebuild it later. */
@@ -1670,8 +1684,9 @@ function runSelftest(out, withModern) {
             if (first) {
               try { var rc = first.getBoundingClientRect(), hit = d.elementFromPoint(rc.left + 3, rc.top + rc.height / 2);
                 info.links.hit = hit ? hit.tagName + (first.contains(hit) ? " (link)" : " (covers it)") : null; } catch (e) { info.links.hit = "err " + e.message; }
+              var before = tab.url;
               try { first.click(); info.links.clicked = "ok"; } catch (e) { info.links.clicked = "throws: " + e.message; }
-              r.bingClick = { tab: tab, before: tab.url, href: first.href };
+              r.bingClick = { tab: tab, before: before, href: first.href };
             }
           }
           r.sites.push(info);
@@ -1687,7 +1702,7 @@ function runSelftest(out, withModern) {
     window.setTimeout(function () {
       var t = r.bingClick.tab, d = frameDoc(t);
       r.bingClick = { before: r.bingClick.before, href: r.bingClick.href, after: t.url, title: d ? d.title : null };
-      pass("classicLinkClick", r.bingClick.after !== r.bingClick.before, r.bingClick.after);
+      pass("classicLinkClick", r.bingClick.after !== r.bingClick.before && !/bing\.com\/ck\//.test(r.bingClick.after) && !!r.bingClick.title, r.bingClick.after + " | " + r.bingClick.title);
       next();
     }, 6000);
   });
