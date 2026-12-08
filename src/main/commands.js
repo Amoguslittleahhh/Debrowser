@@ -49,6 +49,7 @@ const COMMANDS = [
   { title: 'Release Notes', command: 'open-whats-new', keywords: 'changelog release notes update what’s new whats new' },
   { title: 'Copy version info', command: 'copy-version-info', keywords: 'about bug report' },
   { title: 'Report a problem', command: 'report-problem', keywords: 'bug feedback issue crash', normalOnly: true },
+  { title: 'Report a problem by email', command: 'report-by-email', keywords: 'bug feedback mail crash', normalOnly: true },
   { title: 'Zoom in', command: 'zoom', payload: { direction: 'in' }, keywords: 'bigger larger' },
   { title: 'Zoom out', command: 'zoom', payload: { direction: 'out' }, keywords: 'smaller' },
   { title: 'Reset zoom', command: 'zoom', payload: { direction: 'reset' }, keywords: '100' },

@@ -18,6 +18,8 @@ const { URLSearchParams } = require('url');
 
 const ISSUES = 'https://github.com/amoguslittleahhh/debrowser/issues/new';
 const FILE = 'last-crash.json';
+// For people without a GitHub account: GitHub takes no anonymous issues.
+const MAIL = 'amogus36311@gmail.com';
 
 function scrub(text) {
   let out = String(text || '');
@@ -69,4 +71,11 @@ function issueUrl(versionLines, crash = null) {
   return `${ISSUES}?${params.toString()}`;
 }
 
-module.exports = { record, take, issueUrl, scrub };
+/** The same report as a prefilled email, for anyone without GitHub. */
+function mailUrl(versionLines) {
+  const q = (v) => encodeURIComponent(v);
+  // encodeURIComponent, not URLSearchParams: mail apps read '+' as a plus.
+  return `mailto:${MAIL}?subject=${q('Debrowser problem')}&body=${q(['What happened:', '', '', 'Version info:', ...versionLines].join('\n'))}`;
+}
+
+module.exports = { record, take, issueUrl, mailUrl, scrub };
