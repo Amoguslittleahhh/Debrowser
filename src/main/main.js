@@ -921,6 +921,7 @@ function main() {
     ...(spaces && !INCOGNITO ? { spaces: spaces.describe() } : {}),
     ...(prefs && prefs.get('labTabGroups') === true ? { groups: tabGroups.describe() } : {}),
     ...(!INCOGNITO && systemAccentNow ? { systemAccent: systemAccentNow } : {}),
+    ...(!INCOGNITO ? { rustBlocker: require('./protection/rust-engine').present() } : {}),
     ...(shell && shell.split ? { split: { left: shell.split.left, right: shell.split.right } } : {}),
     // The toolbar's puzzle button, while extensions are on and something is installed.
     ...(extensions && prefs && prefs.get('extensions') === true ? { extensionCount: extensions.list().length,

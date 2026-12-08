@@ -10,6 +10,7 @@
 
 ### Improved
 
+- **Follow redirects to other sites can be turned off.** In Settings › Search and startup; Debrowser then asks before any site sends you to a different one.
 - **Private windows change Tor circuits over time, without reloading anything.** Tor moves to a new circuit every ten minutes, but the browser kept reusing a site's open connection, so a tab could stay on its first circuit for hours. Now, after ten minutes, a tab that is not loading anything quietly drops its connections and its next request goes over a new circuit, with no reload and the page left exactly as it was. Going to another page of the same site does the same. A tab still downloading or holding a live connection, such as a chat, keeps its circuit until that ends.
 - **Tabs down the side move smoothly in Calm.** With tabs down the side, Calm's tabs now fold in and out and slide into place, and the tucked-away tab panel slides in, instead of popping. Tabs across the top stay still, and Reduce motion still turns it all off.
 
@@ -31,6 +32,9 @@
 
 - **"New circuit for this tab" always gives a new circuit.** In a private window, a new circuit, and the move to a fresh circuit when a tab goes to another site, could land on a circuit Tor was still keeping from a site visited minutes earlier, so one exit relay could see both sites. That old circuit is now closed first, and the tab waits until it is really on the new one before loading.
 
+### In Labs
+
+- **Stop sites sending you somewhere you didn't choose.** Turn it on in Settings › Labs. Debrowser then blocks pop-ups you didn't ask for and stops a page jumping to another site when you didn't click a link to it, in normal windows, private windows and `debrowser --terminal`. A notice says where the page tried to go, with a button to go there anyway (Ctrl+G in a terminal). Well-known sites, banks, government sites and the sites you have bookmarked or saved passwords for are trusted.
 
 ## 2.7.0
 
