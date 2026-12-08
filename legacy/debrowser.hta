@@ -447,6 +447,9 @@ try { fso = new ActiveXObject("Scripting.FileSystemObject"); } catch (e) {}
 function env(name) { return sh ? sh.ExpandEnvironmentStrings("%" + name + "%") : ""; }
 function now() { return (new Date()).getTime(); }
 
+/* GetObject("winmgmts:") does not exist in IE9+ document modes; the locator does. */
+function wmiService() { return new ActiveXObject("WbemScripting.SWbemLocator").ConnectServer(".", "root\\cimv2"); }
+
 /* The command line. hta:application's commandLine is unreliable in IE=edge
    documents, so fall back to asking WMI for this process's own command line. */
 function commandLine() {
@@ -455,7 +458,7 @@ function commandLine() {
     if (hta && typeof hta.commandLine === "string" && hta.commandLine) return { text: hta.commandLine, via: "hta" };
   } catch (e) {}
   try {
-    var wmi = GetObject("winmgmts:\\\\.\\root\\cimv2");
+    var wmi = wmiService();
     var rows = wmi.ExecQuery("SELECT CommandLine, CreationDate FROM Win32_Process WHERE Name='mshta.exe'");
     var best = null;
     for (var en = new Enumerator(rows); !en.atEnd(); en.moveNext()) {
@@ -570,6 +573,18 @@ var TWEAKS = [
   ["FEATURE_SCRIPTURL_MITIGATION", 1]       /* hardening: no script: URLs in attributes */
 ];
 var TWEAK_ROOT = "HKCU\\Software\\Microsoft\\Internet Explorer\\Main\\FeatureControl\\";
+/* Pages' script errors otherwise stop everything behind a modal dialog. These
+   are IE's own per-user preferences (the same as "Display a notification about
+   every script error" off); Internet Explorer itself is retired. */
+var QUIET = [["Error Dlg Display On Every Error", "no"], ["Disable Script Debugger", "yes"], ["DisableScriptDebuggerIE", "yes"]];
+var IE_MAIN = "HKCU\\Software\\Microsoft\\Internet Explorer\\Main\\";
+function quietScriptErrors() {
+  for (var i = 0; i < QUIET.length; i++) {
+    try { if (sh.RegRead(IE_MAIN + QUIET[i][0]) !== QUIET[i][1]) sh.RegWrite(IE_MAIN + QUIET[i][0], QUIET[i][1], "REG_SZ"); } catch (e) {
+      try { sh.RegWrite(IE_MAIN + QUIET[i][0], QUIET[i][1], "REG_SZ"); } catch (e2) {}
+    }
+  }
+}
 
 function tweakKey(t) { return TWEAK_ROOT + t[0] + "\\mshta.exe"; }
 function tweaksApplied() {
@@ -801,6 +816,7 @@ function pollClassic() {
     var tab = tabs[i];
     if (!tab.wb) continue;
     try {
+      if (!tab.wb.Silent) tab.wb.Silent = true;
       var url = tab.wb.LocationURL, title = tab.wb.LocationName, ready = tab.wb.ReadyState === 4 && !tab.wb.Busy;
       var changed = false;
       if (url && /^(https?|ftp|file):/i.test(url) && url !== tab.url) { tab.url = url; changed = true; }
@@ -958,7 +974,7 @@ function enforceCap() {
    browser processes are not counted). Null if WMI is blocked. */
 function workingSetMB() {
   try {
-    var wmi = GetObject("winmgmts:\\\\.\\root\\cimv2");
+    var wmi = wmiService();
     var rows = wmi.ExecQuery("SELECT WorkingSetSize FROM Win32_Process WHERE Name='mshta.exe' OR Name='helper.exe'");
     var total = 0;
     for (var e = new Enumerator(rows); !e.atEnd(); e.moveNext()) total += Number(e.item().WorkingSetSize) || 0;
@@ -1664,6 +1680,7 @@ window.onload = function () {
   }
 
   /* Feature keys are read once per process: after writing them, start again. */
+  if (sh) quietScriptErrors();
   if (sh && !emulationSet() && !relaunched) {
     setTweaks(true);
     if (emulationSet()) {

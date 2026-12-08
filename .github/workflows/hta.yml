@@ -37,7 +37,7 @@ jobs:
           $out = "$env:RUNNER_TEMP\selftest.json"
           $hta = (Resolve-Path legacy\debrowser.hta).Path
           $p = Start-Process "$env:WINDIR\System32\mshta.exe" -ArgumentList "`"$hta`" /selftest:`"$out`" /modern" -PassThru
-          $deadline = (Get-Date).AddMinutes(12)
+          $deadline = (Get-Date).AddMinutes(8)
           # The first start writes its engine settings and relaunches itself, so wait on the result, not the process.
           while (-not (Test-Path $out) -and (Get-Date) -lt $deadline) { Start-Sleep 2 }
           Start-Sleep 4
