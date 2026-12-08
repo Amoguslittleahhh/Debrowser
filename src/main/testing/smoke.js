@@ -1689,7 +1689,17 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
         const url = CrashReport.issueUrl(['Debrowser 2.0.0'], crash);
         const reported = crash && !/secret\.example/.test(url) && !url.includes(encodeURIComponent(require('os').homedir())) &&
           url.startsWith('https://github.com/') && CrashReport.take(d) === null;
-        return threw && kept && backedUp && once && troubled && cleared && restored && reported;
+        // The link opens the Bug form with its fields filled - no `labels`
+        // (GitHub 404s it for anyone who cannot label) - and a huge stack still
+        // fits the URL limit and decodes.
+        const q = new URL(url).searchParams;
+        const form = fs.readFileSync(p.join(__dirname, '../../../.github/ISSUE_TEMPLATE/bug.yml'), 'utf8');
+        const huge = new URL(CrashReport.issueUrl(['Debrowser 2.0.0'], { message: 'x', stack: '%'.repeat(9000) }));
+        const onForm = q.get('template') === 'bug.yml' && !q.has('labels') && !q.has('body') &&
+          q.get('version') === 'Debrowser 2.0.0' && /boom/.test(q.get('what')) && q.get('title').startsWith('Crash:') &&
+          ['what', 'version'].every((id) => form.includes(`id: ${id}`)) &&
+          huge.href.length < 8000 && huge.searchParams.get('what').includes('%%%');
+        return threw && kept && backedUp && once && troubled && cleared && restored && reported && onForm;
       })();
       check('review fixes: private suffixes, malformed links, HTTPS-first re-upgrade, inherited pref keys, idle time, restore origin, profile safety',
         privateSites && decoded && upgradedTwice && prefsLoad && idleFromLeaving && restoreGuard && profile,

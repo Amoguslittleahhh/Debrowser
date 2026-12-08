@@ -50,25 +50,23 @@ function take(userData) {
   }
 }
 
-/** A new-issue link with the version info, and the crash if there was one. */
+/**
+ * A new-issue link on the Bug form (.github/ISSUE_TEMPLATE/bug.yml), its
+ * fields filled by id: the repository takes no blank issues, and GitHub
+ * answers 404 to a `labels` parameter from anyone who cannot label - the form
+ * adds its own label.
+ */
 function issueUrl(versionLines, crash = null) {
-  const body = [
-    '### What happened',
-    crash ? 'Debrowser hit an unexpected error. (Say what you were doing, if you remember.)' : '',
-    '',
-    '### Version info',
-    '```',
-    ...versionLines,
-    '```',
-    ...(crash ? ['', '### The error', '```', crash.stack || crash.message, '```'] : [])
-  ].join('\n');
+  // Cut before encoding, so a long stack cannot split an escape; under the
+  // 8 KB URL limit every browser and GitHub take.
+  const error = crash ? String(crash.stack || crash.message).slice(0, 2500) : '';
   const params = new URLSearchParams({
-    labels: crash ? 'bug,crash' : 'bug',
+    template: 'bug.yml',
     title: crash ? `Crash: ${crash.message.slice(0, 80)}` : '',
-    body
+    what: crash ? `Debrowser hit an unexpected error. (Say what you were doing, if you remember.)\n\n\`\`\`\n${error}\n\`\`\`` : '',
+    version: versionLines.join('\n')
   });
-  // Long enough to carry a stack, short enough for every browser's limit.
-  return `${ISSUES}?${params.toString()}`.slice(0, 7800);
+  return `${ISSUES}?${params.toString()}`;
 }
 
 module.exports = { record, take, issueUrl, scrub };
