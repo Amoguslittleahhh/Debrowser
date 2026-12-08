@@ -452,8 +452,12 @@ function commandLine() {
 function parseArgs(text) {
   var tokens = [], re = /(?:[^\s"]|"[^"]*")+/g, m;
   while ((m = re.exec(text))) tokens.push(m[0].replace(/"/g, ""));
-  for (var i = 0; i < tokens.length; i++) if (/\.hta$/i.test(tokens[i])) return tokens.slice(i + 1);
-  return tokens;
+  for (var i = 0; i < tokens.length; i++) if (/\.hta$/i.test(tokens[i])) { tokens = tokens.slice(i + 1); break; }
+  /* Double-clicking an .hta adds "{1E460BD7-...}{1E460BD7-...}" (the file
+     association's marker), which is not something to open. */
+  var out = [];
+  for (var j = 0; j < tokens.length; j++) if (tokens[j] && !/^\{[0-9a-f-]{36}\}/i.test(tokens[j])) out.push(tokens[j]);
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
@@ -681,7 +685,7 @@ var Modern = {
     try {
       Store.mkdirs(Modern.dir);
       if (fso.FileExists(Modern.file("setup.txt"))) fso.DeleteFile(Modern.file("setup.txt"), true);
-      var err = Modern.compile();
+      var err = fso.FileExists(Modern.file("helper.exe")) && Modern.current() ? null : Modern.compile();
       if (err) return finish(false, err);
       /* Antivirus can remove a freshly built program within moments. Say so
          plainly rather than failing on a missing file. */
@@ -1460,12 +1464,14 @@ function restoreSession() {
   if (!settings.restoreSession || !list || !list.length) return false;
   var activeIndex = 0;
   for (var i = 0; i < list.length; i++) {
+    if (!/^(https?|ftp|file):/i.test(list[i].url)) continue;
     var t = new Tab(list[i].url, list[i].engine);
     t.title = list[i].title || list[i].url;
     tabs.push(t);
     if (list[i].active) activeIndex = i;
   }
-  activate(tabs[activeIndex].id); /* only this one loads; the rest wait until opened */
+  if (!tabs.length) return false;
+  activate(tabs[Math.min(activeIndex, tabs.length - 1)].id); /* only this one loads; the rest wait until opened */
   return true;
 }
 
@@ -1597,7 +1603,7 @@ function runSelftest(out, withModern) {
     Store.save("roundtrip.json", probe);
     var back = Store.load("roundtrip.json", null);
     pass("profile round-trip (Unicode)", back && back.text === probe.text && back.n === 42, Store.dir);
-    pass("parseArgs", parseArgs('"C:\\a b\\debrowser.hta" /x:"y z" https://e.com').join("|") === "/x:y z|https://e.com");
+    pass("parseArgs", parseArgs('"C:\\a b\\debrowser.hta" /x:"y z" https://e.com {1E460BD7-F1C3-4B2E-88BF-4E770A288AF5}{1E460BD7-F1C3-4B2E-88BF-4E770A288AF5}').join("|") === "/x:y z|https://e.com");
     pass("normaliseUrl", normaliseUrl("example.com") === "https://example.com" && normaliseUrl("javascript:alert(1)") === null &&
       normaliseUrl("two words").indexOf(settings.searchUrl) === 0);
     next();
@@ -1738,7 +1744,7 @@ window.onload = function () {
     if (m) selftestOut = m[1];
     else if (/^\/modern$/i.test(args[i])) withModern = true;
     else if (/^\/relaunched$/i.test(args[i])) relaunched = true;
-    else { var u = normaliseUrl(args[i]); if (u) urls.push(u); }
+    else if (/^\//.test(args[i]) === false) urls.push(args[i]);
   }
 
   /* Feature keys are read once per process: after writing them, start again. */
@@ -1764,6 +1770,9 @@ window.onload = function () {
 
   loadSettings();
   applyLook(settings.design, settings.theme);
+  var given = urls;
+  urls = [];
+  for (var g = 0; g < given.length; g++) { var gu = normaliseUrl(given[g]); if (gu && gu.indexOf(settings.searchUrl) !== 0) urls.push(gu); }
   visits = Store.load("history.json", []);
   bookmarks = Store.load("bookmarks.json", []);
   downloads = Store.load("downloads.json", []);
