@@ -878,7 +878,11 @@ function realise(tab) {
     var d = frameDoc(tab);
     tab.blocked = false;
     if (d) {
-      try { if (d.location && /^https?:/i.test(d.location.href)) tab.url = d.location.href; } catch (e) {}
+      /* location throws "Permission denied" across sites; document.URL doesn't. */
+      var at = null;
+      try { at = d.URL; } catch (e) {}
+      if (at && /^https?:/i.test(at)) tab.url = at;
+      hookLinks(tab, d);
       /* IE's own page for a site that refuses to be framed (X-Frame-Options),
          as GitHub, Google and DuckDuckGo do. Hand those to Modern if it's there. */
       if (d.title === "Framing Forbidden") {
@@ -893,6 +897,23 @@ function realise(tab) {
     renderStrip();
   };
   f.src = tab.url;
+}
+
+/* Links in a Classic page: the HTA opens them itself. Without this, links that
+   aim at another window (_top, _blank, a named one) do nothing in a sandboxed
+   frame, and the address bar never learns where the page went. */
+function hookLinks(tab, d) {
+  try {
+    d.addEventListener("click", function (e) {
+      if (e.button !== 0 && e.button !== 1) return;
+      var a = e.target;
+      while (a && a.nodeType === 1 && a.tagName !== "A" && a.tagName !== "AREA") a = a.parentNode;
+      if (!a || a.nodeType !== 1 || !a.href || !/^https?:/i.test(a.href)) return;
+      e.preventDefault();
+      if (e.button === 1 || e.ctrlKey || e.shiftKey) newTab(a.href, "classic");
+      else navigate(tab, a.href);
+    }, false);
+  } catch (e) {}
 }
 
 /* Release a tab's engine, keeping its URL and title to rebuild it later. */
@@ -1644,10 +1665,13 @@ function runSelftest(out, withModern) {
             var cands = d.querySelectorAll("#b_results h2 a, li.b_algo a");
             if (cands.length) first = cands[0];
             info.links = { count: as.length, targets: targets, first: first ? { href: first.href, target: first.target, onclick: !!first.getAttribute("onclick"), h: first.getAttribute("h") } : null };
+            var bases = d.getElementsByTagName("base");
+            info.links.base = bases.length ? bases[0].getAttribute("target") : null;
             if (first) {
-              var before = d.location.href;
+              try { var rc = first.getBoundingClientRect(), hit = d.elementFromPoint(rc.left + 3, rc.top + rc.height / 2);
+                info.links.hit = hit ? hit.tagName + (first.contains(hit) ? " (link)" : " (covers it)") : null; } catch (e) { info.links.hit = "err " + e.message; }
               try { first.click(); info.links.clicked = "ok"; } catch (e) { info.links.clicked = "throws: " + e.message; }
-              r.bingClick = { tab: tab, before: before };
+              r.bingClick = { tab: tab, before: tab.url, href: first.href };
             }
           }
           r.sites.push(info);
@@ -1661,9 +1685,9 @@ function runSelftest(out, withModern) {
     /* Did clicking a Bing result navigate the Classic frame? */
     if (!r.bingClick) { next(); return; }
     window.setTimeout(function () {
-      var t = r.bingClick.tab, d = frameDoc(t), after = null;
-      try { after = d.location.href; } catch (e) { after = "unreadable"; }
-      r.bingClick = { before: r.bingClick.before, after: after, title: d ? d.title : null };
+      var t = r.bingClick.tab, d = frameDoc(t);
+      r.bingClick = { before: r.bingClick.before, href: r.bingClick.href, after: t.url, title: d ? d.title : null };
+      pass("classicLinkClick", r.bingClick.after !== r.bingClick.before, r.bingClick.after);
       next();
     }, 6000);
   });
