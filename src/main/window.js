@@ -3512,8 +3512,15 @@ class BrowserShell {
     // Through `sendToPage`, which declines a stopped renderer: an internal page
     // left in the background is frozen like any other, and IPC to a frozen
     // renderer crashes it. It catches up on the next tick after it is shown.
+    //
+    // A page out of sight gets one copy once it has loaded, enough to draw
+    // itself, and no more until it is shown ('activated' publishes again).
+    // Every copy to every hidden new tab page made a burst of Ctrl+T
+    // quadratic, and most of the main process's time.
     for (const tab of this.tabs.all()) {
-      if (tab.internal) tab.sendToPage('debrowser:state', full);
+      if (!tab.internal) continue;
+      if (!tab.visible && tab.stateCaughtUp && !tab.loading) continue;
+      if (tab.sendToPage('debrowser:state', full)) tab.stateCaughtUp = !tab.loading;
     }
   }
 

@@ -609,7 +609,11 @@ body {
 /* Apple's continuous corner: the curve eases into the straight edge instead of
    meeting it at a point, which is most of why its buttons read as soft. The new
    tab page is frozen, so it keeps plain arcs (CLAUDE.md). */
-body:not(:has(> script[src="newtab.js"])) * { corner-shape: superellipse(1.6); }
+/* Decided once on <body> and inherited, not tested from every element: as
+   `body:not(:has(...)) *` each node added to or taken from the page - a tab
+   opening or closing - made Chromium restyle the whole document. */
+body:not(:has(> script[src="newtab.js"])) { --corner-shape: superellipse(1.6); }
+body * { corner-shape: var(--corner-shape, round); }
 
 /* One keyboard focus ring for any control a page forgot to style. Zero
    specificity, so a page's own focus style always wins; text fields are left
