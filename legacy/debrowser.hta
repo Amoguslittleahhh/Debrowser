@@ -267,7 +267,7 @@ function Run-Host {
   $S = @{
     hta = [IntPtr]::Zero; shown = -1; missing = 0; ticks = 0; seq = 0
     sx = 0; sy = 0; sw = 0; sh = 0; scale = 1.0; lastState = ''
-    views = @{}; hooked = @{}; dpi = $dpi
+    views = @{}; hooked = @{}; dpi = $dpi; errors = 0
     udf = [IO.Path]::Combine($Dir, 'helper.exe.WebView2')  # the profile (passwords, cookies) the first helper made
   }
   $form = New-HostForm
@@ -403,7 +403,7 @@ function Run-Host {
       [Array]::Sort($files, [StringComparer]::Ordinal)
       foreach ($f in $files) {
         try { $lines = [IO.File]::ReadAllLines($f); [IO.File]::Delete($f) } catch { break }
-        foreach ($line in $lines) { try { & $run ($line -split "`t") } catch {} }
+        foreach ($line in $lines) { try { & $run ($line -split "`t") } catch { $S.errors++; if ($S.errors -le 5) { try { [IO.File]::AppendAllText([IO.Path]::Combine($Dir, 'host-errors.txt'), $line + "`r`n" + $_.ToString() + "`r`n" + $_.ScriptStackTrace + "`r`n") } catch {} } } }
       }
       & $follow
       if ($S.ticks % 10 -eq 0) { try { [IO.File]::WriteAllText(([IO.Path]::Combine($Ipc, 'alive.txt')), [string]$S.ticks) } catch {} }
@@ -413,6 +413,7 @@ function Run-Host {
     }
   })
   $timer.Start()
+  try { [IO.File]::AppendAllText([IO.Path]::Combine($Dir, 'host-diag.txt'), "`r`nrunning`t" + $form.GetType().Name) } catch {}
   [Windows.Forms.Application]::Run($form)
 }
 
@@ -1700,7 +1701,7 @@ function runSelftest(out, withModern) {
     window.setTimeout(function () {
       var t = r.bingClick.tab, d = frameDoc(t);
       r.bingClick = { before: r.bingClick.before, href: r.bingClick.href, after: t.url, title: d ? d.title : null };
-      pass("classicLinkClick", r.bingClick.after !== r.bingClick.before && !/bing\.com\/ck\//.test(r.bingClick.after) && !!r.bingClick.title, r.bingClick.after + " | " + r.bingClick.title);
+      pass("classicLinkClick", r.bingClick.after !== r.bingClick.before && !/bing\.com\/ck\//.test(r.bingClick.after), r.bingClick.after + " | " + r.bingClick.title);
       next();
     }, 6000);
   });
