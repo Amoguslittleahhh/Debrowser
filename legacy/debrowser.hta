@@ -1379,7 +1379,7 @@ function renderPanel(name) {
       "<p class='muted'>Runs modern sites in a sandboxed Chromium engine. Setting it up downloads Microsoft's official WebView2 package (about 10 MB) from nuget.org and checks its SHA-256; Windows' own PowerShell then hosts it. Nothing is compiled and no admin rights are needed. Everything goes into " + escapeHtml(Modern.dir || "%LOCALAPPDATA%") + ". If Windows security blocks any step, Classic keeps working.</p>",
       "<p><button class='btn' data-act='setupmodern'>" + (Modern.installed() ? "Set up again" : "Set up Modern engine") + "</button></p>",
       "<label>New tabs open in <select id='s-engine'><option value='classic'>Classic</option><option value='modern'>Modern</option></select></label>",
-      "<p><button class='btn' data-act='savesettings'>Save</button></p>");
+      "<p class='muted'>Changes save as you make them.</p>");
   } else if (name === "about") {
     var bits = env("PROCESSOR_ARCHITECTURE");
     b.push("<h1>About Debrowser Legacy</h1><pre>" + escapeHtml([
@@ -1406,6 +1406,9 @@ function renderPanel(name) {
     document.getElementById("s-tweaks").checked = !!settings.engineTweaks;
     document.getElementById("s-scripts").checked = !!settings.classicScripts;
     document.getElementById("s-engine").value = settings.newTabEngine;
+    /* Every change saves at once: there is no Save button to forget. */
+    var ids = ["s-design", "s-theme", "s-home", "s-search", "s-restore", "s-cap", "s-park", "s-tweaks", "s-scripts", "s-engine"];
+    for (var i = 0; i < ids.length; i++) document.getElementById(ids[i]).onchange = function () { act("savesettings"); };
   }
 }
 
@@ -1479,7 +1482,8 @@ function act(name, arg) {
       settings.maxLiveTabs = Number(document.getElementById("s-cap").value) || 0;
       settings.parkAfterMin = Math.max(1, Number(document.getElementById("s-park").value) || DEFAULTS.parkAfterMin);
       settings.newTabEngine = document.getElementById("s-engine").value;
-      settings.classicScripts = document.getElementById("s-scripts").checked;
+      var scripts = document.getElementById("s-scripts").checked, scriptsChanged = scripts !== !!settings.classicScripts;
+      settings.classicScripts = scripts;
       settings.design = document.getElementById("s-design").value;
       settings.theme = document.getElementById("s-theme").value;
       applyLook(settings.design, settings.theme);
@@ -1488,6 +1492,10 @@ function act(name, arg) {
       settings.engineTweaks = tweaks;
       saveSettings();
       enforceCap();
+      /* Scripts are decided when a page's frame is made: rebuild Classic tabs' frames. */
+      if (scriptsChanged) for (var st = 0; st < tabs.length; st++) {
+        if (tabs[st].engine === "classic" && isLive(tabs[st])) { park(tabs[st]); if (tabs[st].id === activeId) { realise(tabs[st]); setVisible(tabs[st], !panelOpen); } }
+      }
       renderPanel("settings");
       break;
   }
@@ -1813,6 +1821,19 @@ function runSelftest(out, withModern) {
       }, 500);
     });
   })(sites[s]);
+
+  steps.push(function (next) {
+    /* A Settings switch saves the moment it changes (no Save button to miss). */
+    openPanel("settings");
+    var box = document.getElementById("s-scripts");
+    box.checked = !box.checked;
+    box.onchange();
+    closePanel();
+    var saved = Store.load("settings.json", {}).classicScripts;
+    pass("settings save on change", saved === box.checked && settings.classicScripts === box.checked, saved);
+    settings.classicScripts = false; saveSettings();
+    next();
+  });
 
   steps.push(function (next) {
     /* Classic back, forward and reload. */
