@@ -719,6 +719,8 @@ var Modern = {
       if (fso.FileExists(Modern.file("setup.txt"))) fso.DeleteFile(Modern.file("setup.txt"), true);
       Modern.run("setup");
     } catch (e) {
+      /* 0x800704EC: the PC's administrator blocks starting programs (AppLocker, Software Restriction Policies). */
+      if ((e.number >>> 0) === 0x800704EC) return finish(false, "This PC's administrator has blocked starting programs from apps, so the Modern engine can't run here (0x800704EC). Classic still works.");
       return finish(false, "Setup was stopped (" + (e.message || "error 0x" + (e.number >>> 0).toString(16)) + "). Windows security or a policy may block this; Classic still works.");
     }
     var started = now();
