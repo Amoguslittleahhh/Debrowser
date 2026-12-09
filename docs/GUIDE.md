@@ -106,7 +106,8 @@ by [SignPath Foundation](https://signpath.org).
   against Have I Been Pwned happens only when you ask, and sends only the first
   five characters of a scrambled form of each password. Private windows connect
   through Tor. Crash reports are never sent automatically - you see a prefilled
-  GitHub issue and choose whether to submit it.
+  GitHub issue and choose whether to submit it (Help › Report by email opens a
+  prefilled email instead, for anyone without GitHub).
 
 ### Check the build you downloaded
 
@@ -211,8 +212,8 @@ list (Ctrl+J).
 
 **Menu.** The ⋮ menu keeps the everyday items; Save page, Install this site
 as an app, Screenshot page, Print, Task manager and Developer tools are under
-More tools, and Keyboard shortcuts, Report a problem and Copy version info are
-under Help. The arrow keys open and leave them.
+More tools, and Keyboard shortcuts, Report a problem, Report by email (for
+anyone without a GitHub account) and Copy version info are under Help. The arrow keys open and leave them.
 
 **Settings** (Ctrl+,) has a search box and a side list. An option that doesn't
 apply on your system is greyed out and says why. Labs holds experiments, off

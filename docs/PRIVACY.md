@@ -40,7 +40,9 @@ operating system's keystore holds. Private windows keep nothing at all.
 - **Problem reports.** When the browser hits an error, it offers on the next
   start to open a GitHub issue, filled in with the version, your system and the
   error, with web addresses and your user name taken out. Nothing is sent
-  unless you read it and press Submit on GitHub.
+  unless you read it and press Submit on GitHub. Help › Report by email instead
+  opens your mail app with the version info filled in; nothing is sent until
+  you send it yourself.
 - **Search** goes to the search engine you chose. As you type in the address
   bar or the new tab page's search field, the words are sent, without your
   cookies, to that engine's suggestion service (Google, DuckDuckGo, Bing or
