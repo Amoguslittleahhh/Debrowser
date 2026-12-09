@@ -919,7 +919,6 @@ function realise(tab) {
   f.style.backgroundColor = "#fff";
   document.getElementById("stage").appendChild(f);
   tab.frame = f;
-  if (settings.classicScripts) guardErrors(tab, f);
   f.onload = function () {
     tab.loaded = true;
     var d = frameDoc(tab);
@@ -1033,28 +1032,6 @@ function unwrapRedirect(href) {
     var u = decodeURIComponent(escape(atob(b)));
     return /^https?:\/\//i.test(u) ? u : href;
   } catch (e) { return href; }
-}
-
-/* With scripts on, today's sites throw constantly, and IE shows each error as
-   a modal box. A page's own window.onerror returning true silences that box, so
-   give every new document in the frame one, as early as it can be reached:
-   watched closely while a page loads, loosely after. */
-function guardErrors(tab, f) {
-  var lastDoc = null, fastUntil = now() + 20000;
-  var quiet = function () { return true; };
-  var check = function () {
-    if (tab.frame !== f) return; /* parked or replaced: stop */
-    var d = null;
-    try { d = f.contentWindow.document; } catch (e) {}
-    if (d && d !== lastDoc) {
-      lastDoc = d;
-      try { d.parentWindow.onerror = quiet; } catch (e) {}
-      fastUntil = now() + 20000;
-    }
-    window.setTimeout(check, now() < fastUntil ? 5 : 400);
-  };
-  f.onreadystatechange = function () { if (f.readyState !== "complete") fastUntil = now() + 20000; check(); };
-  check();
 }
 
 /* Release a tab's engine, keeping its URL and title to rebuild it later. */
@@ -1844,20 +1821,6 @@ function runSelftest(out, withModern) {
       }, 500);
     });
   })(sites[s]);
-
-  steps.push(function (next) {
-    /* Scripts on: a modern site must not raise IE's modal error box (it would
-       freeze this test; results so far are written first). */
-    try { Store.writeText(out, JSON.stringify(r, null, 2)); } catch (e) {}
-    settings.classicScripts = true;
-    var t = newTab("https://www.theverge.com/", "classic"), started = now();
-    window.setTimeout(function () {
-      settings.classicScripts = false;
-      pass("classic scripts on: no error boxes", true, { loaded: t.loaded, title: t.title, s: (now() - started) / 1000 });
-      closeTab(t.id);
-      next();
-    }, 25000);
-  });
 
   steps.push(function (next) {
     /* A Settings switch saves the moment it changes (no Save button to miss). */
