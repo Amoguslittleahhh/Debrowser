@@ -341,12 +341,12 @@ function Run-Host {
       $pt = [Activator]::CreateInstance($ptType)
       try { [void](Call-Native 'ClientToScreen' @($S.hta, $pt)) } catch { $pt = $null }
     }
-    if (-not $pt) { return }
+    if (-not $pt) { if ($S.ticks % 50 -eq 1) { Trace 'no client origin' }; return }
     $k = if ($S.dpi) { $S.scale } else { 1.0 }
     $b = New-Object Drawing.Rectangle(
       ($pt.x + [int][Math]::Round($S.sx * $k)), ($pt.y + [int][Math]::Round($S.sy * $k)),
       [int][Math]::Round($S.sw * $k), [int][Math]::Round($S.sh * $k))
-    if ($form.Bounds -ne $b) { $form.Bounds = $b }
+    if ($form.Bounds -ne $b) { $form.Bounds = $b; $cv = $S.views[$S.shown]; Trace ("bounds $b formVisible=" + $form.Visible + " viewVisible=" + $cv.Visible + " core=" + [bool]$cv.CoreWebView2 + " owner=" + $form.Owner) }
   }
 
   # Pop-ups become tabs in the HTA rather than stray windows.
@@ -397,7 +397,7 @@ function Run-Host {
         $S.hta = & $findHta
         if ($S.hta -eq [IntPtr]::Zero) { if ($S.missing -eq 0) { Trace "no window titled $Title" }; $S.missing++; if ($S.missing -gt 50) { $form.Close() }; return }  # HTA gone for 5 s
         $S.missing = 0
-        try { [void](Call-Native 'SetWindowLong' @($form.Handle, -8, $S.hta)) } catch {}  # owner: stays above the HTA
+        try { $r = Call-Native 'SetWindowLong' @($form.Handle, -8, $S.hta); Trace ("owner set, was $r, err " + [Runtime.InteropServices.Marshal]::GetLastWin32Error()) } catch { Trace ("owner failed " + $_) }  # owner: stays above the HTA
         try { [void](Call-Native 'SetForegroundWindow' @($S.hta)) } catch {}  # starting took focus; hand it back
       }
       $files = [IO.Directory]::GetFiles($Ipc, 'cmd-*.txt')
