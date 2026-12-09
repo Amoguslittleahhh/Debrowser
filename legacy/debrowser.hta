@@ -9,10 +9,11 @@
   - Classic: MSHTML (IE11's engine) in iframes inside this window. Always there,
     frozen at roughly 2015's web, and unsandboxed.
   - Modern: Microsoft Edge WebView2 (Chromium, sandboxed). Opt-in. This file
-    carries the C# source of a small helper program; on first use, and only after
-    you agree, it is compiled by the .NET Framework's own csc.exe and fetches the
-    official WebView2 package from nuget.org, checked against a SHA-256 written
-    below. Everything lands in %LOCALAPPDATA%\Debrowser Legacy\engine.
+    carries a small PowerShell host; on first use, and only after you agree, it
+    fetches the official WebView2 package from nuget.org, checked against a
+    SHA-256 written below, and runs in Windows' own powershell.exe. Nothing is
+    compiled and nothing needs admin rights. Everything lands in
+    %LOCALAPPDATA%\Debrowser Legacy\engine.
 
   Nothing here hides from, or works around, Windows security. If Defender, Smart
   App Control or a policy blocks a step, the app says so and stays on Classic.
@@ -138,270 +139,284 @@
   <div id="status"></div>
 </div>
 
-<!-- The Modern engine's helper, as C# source. Not script: the HTA never runs
-     this, it writes it to disk and the .NET Framework's csc.exe compiles it.
-     C# 5 only, because that is what the in-box compiler understands. -->
-<script type="text/x-csharp" id="helper-src">
-using System;
-using System.Collections.Generic;
-using System.Drawing;
-using System.Globalization;
-using System.IO;
-using System.IO.Compression;
-using System.Net;
-using System.Reflection;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text;
-using System.Windows.Forms;
+<!-- The Modern engine's host, as PowerShell. Not run by the HTA: it is written to
+     disk and run by Windows' own signed powershell.exe, which loads Microsoft's
+     signed WebView2 DLLs. No program is compiled, nothing new is an .exe. -->
+<script type="text/x-powershell" id="host-src">
+using assembly 'System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089'
+using assembly 'System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a'
+# Debrowser Legacy's Modern engine host. Runs in Windows' own signed PowerShell,
+# so nothing new is compiled or installed: it loads Microsoft's signed WebView2
+# DLLs and shows pages in a window kept over the HTA's page area.
+param([string]$Mode, [string]$Ipc, [string]$Title)
+$ErrorActionPreference = 'Stop'
+$Dir = $PSScriptRoot
+$PackageUrl = 'https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.4370.26'
+$PackageSha256 = '1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4'
 
-static class Program {
-  // The official package, pinned. Anything that hashes differently is deleted.
-  const string PackageUrl = "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.4370.26";
-  const string PackageSha256 = "1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4";
-  public static readonly string Dir = Path.GetDirectoryName(Application.ExecutablePath);
+function Write-Atomic([string]$Path, [string]$Text) {
+  [IO.File]::WriteAllText("$Path.tmp", $Text, [Text.Encoding]::Unicode)
+  if ([IO.File]::Exists($Path)) { [IO.File]::Delete($Path) }
+  [IO.File]::Move("$Path.tmp", $Path)
+}
+function Clean([string]$s) { if ($null -eq $s) { '' } else { $s -replace "[`t`r`n]", ' ' } }
 
-  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+function Load-WebView2 {
+  $env:PATH = "$Dir;$env:PATH"
+  $core = [Reflection.Assembly]::LoadFrom((Join-Path $Dir 'Microsoft.Web.WebView2.Core.dll'))
+  $envType = $core.GetType('Microsoft.Web.WebView2.Core.CoreWebView2Environment', $true)
+  $m = $envType.GetMethod('SetLoaderDllFolderPath')
+  if ($m) { try { [void]$m.Invoke($null, @($Dir)) } catch {} }
+  [void][Reflection.Assembly]::LoadFrom((Join-Path $Dir 'Microsoft.Web.WebView2.WinForms.dll'))
+  $envType
+}
 
-  [STAThread]
-  static int Main(string[] args) {
-    try {
-      if (args.Length >= 1 && args[0] == "--setup") return Setup();
-      if (args.Length >= 3 && args[0] == "--host") {
-        SetProcessDPIAware();
-        Application.EnableVisualStyles();
-        Application.Run(new Host(args[1], args[2]));
-        return 0;
-      }
-      return 2;
-    } catch (Exception e) {
-      Write(Path.Combine(Dir, "helper-error.txt"), e.ToString());
-      return 1;
+function Setup {
+  $report = Join-Path $Dir 'setup.txt'
+  try {
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'win-arm64' } elseif ([IntPtr]::Size -eq 8) { 'win-x64' } else { 'win-x86' }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]3072
+    $pkg = Join-Path $Dir 'webview2.nupkg'
+    (New-Object Net.WebClient).DownloadFile($PackageUrl, $pkg)
+    $got = (Get-FileHash -LiteralPath $pkg -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($got -ne $PackageSha256) {
+      Remove-Item -LiteralPath $pkg -Force
+      Write-Atomic $report "error`tThe downloaded package did not match its expected SHA-256, so it was deleted."
+      return
     }
-  }
-
-  public static void Write(string path, string text) {
-    File.WriteAllText(path + ".tmp", text, Encoding.Unicode);
-    if (File.Exists(path)) File.Delete(path);
-    File.Move(path + ".tmp", path);
-  }
-
-  static int Setup() {
-    string report = Path.Combine(Dir, "setup.txt");
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($pkg)
     try {
-      string arch = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE") == "ARM64"
-        ? "win-arm64" : (IntPtr.Size == 8 ? "win-x64" : "win-x86");
-      ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
-      string pkg = Path.Combine(Dir, "webview2.nupkg");
-      using (WebClient wc = new WebClient()) wc.DownloadFile(PackageUrl, pkg);
-      string got;
-      using (FileStream s = File.OpenRead(pkg))
-      using (SHA256 h = SHA256.Create())
-        got = BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant();
-      if (got != PackageSha256) {
-        File.Delete(pkg);
-        Write(report, "error\tThe downloaded package did not match its expected SHA-256, so it was deleted.");
-        return 3;
+      foreach ($entry in @('lib/net462/Microsoft.Web.WebView2.Core.dll', 'lib/net462/Microsoft.Web.WebView2.WinForms.dll', "runtimes/$arch/native/WebView2Loader.dll")) {
+        $e = $zip.GetEntry($entry)
+        if (-not $e) { throw "The package has no $entry" }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path $Dir (Split-Path $entry -Leaf)), $true)
       }
-      using (ZipArchive zip = ZipFile.OpenRead(pkg)) {
-        Extract(zip, "lib/net462/Microsoft.Web.WebView2.Core.dll");
-        Extract(zip, "lib/net462/Microsoft.Web.WebView2.WinForms.dll");
-        Extract(zip, "runtimes/" + arch + "/native/WebView2Loader.dll");
-      }
-      File.Delete(pkg);
-      string version = RuntimeVersion();
-      Write(report, version == null
-        ? "noruntime\tThe WebView2 Runtime is not installed. Get it from https://go.microsoft.com/fwlink/p/?LinkId=2124703"
-        : "ok\t" + version);
-      return 0;
-    } catch (Exception e) {
-      Write(report, "error\t" + e.Message.Replace("\r", " ").Replace("\n", " "));
-      return 1;
-    }
-  }
-
-  static void Extract(ZipArchive zip, string entry) {
-    ZipArchiveEntry e = zip.GetEntry(entry);
-    if (e == null) throw new Exception("The package has no " + entry);
-    e.ExtractToFile(Path.Combine(Dir, Path.GetFileName(entry)), true);
-  }
-
-  static string RuntimeVersion() {
-    try {
-      Assembly core = Assembly.LoadFrom(Path.Combine(Dir, "Microsoft.Web.WebView2.Core.dll"));
-      Type env = core.GetType("Microsoft.Web.WebView2.Core.CoreWebView2Environment", true);
-      MethodInfo m = env.GetMethod("GetAvailableBrowserVersionString", new Type[] { typeof(string) });
-      return (string)m.Invoke(null, new object[] { null });
-    } catch { return null; }
+    } finally { $zip.Dispose() }
+    Remove-Item -LiteralPath $pkg -Force
+    $version = $null
+    try { $t = Load-WebView2; $version = $t::GetAvailableBrowserVersionString([NullString]::Value) } catch {}
+    if ($version) { Write-Atomic $report "ok`t$version" }
+    else { Write-Atomic $report "noruntime`tThe WebView2 Runtime is not installed. Get it from https://go.microsoft.com/fwlink/p/?LinkId=2124703" }
+  } catch {
+    Write-Atomic $report ("error`t" + (Clean $_.Exception.Message))
   }
 }
 
-// One borderless window, owned by the HTA's window and kept over its page area.
-// It holds one WebView2 per Modern tab and shows the active one. The HTA talks
-// to it through files in an ipc folder: no ports, no firewall prompt.
-class Host : Form {
-  [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
-  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
-  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
-  [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
-  [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong64(IntPtr h, int i, IntPtr v);
-  [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] static extern int SetLong32(IntPtr h, int i, int v);
-
-  readonly string ipc, title;
-  readonly Type viewType;
-  readonly Dictionary<int, Control> views = new Dictionary<int, Control>();
-  readonly HashSet<int> hooked = new HashSet<int>();
-  readonly Timer timer = new Timer();
-  IntPtr hta = IntPtr.Zero;
-  int shown = -1, missing, ticks, sx, sy, sw, sh, eventSeq;
-  double scale = 1;
-  string lastState = "";
-
-  public Host(string ipcDir, string htaTitle) {
-    ipc = ipcDir; title = htaTitle;
-    FormBorderStyle = FormBorderStyle.None;
-    ShowInTaskbar = false;
-    StartPosition = FormStartPosition.Manual;
-    BackColor = Color.FromArgb(16, 19, 24);
-    Bounds = new Rectangle(-32000, -32000, 10, 10);
-    Assembly wf = Assembly.LoadFrom(Path.Combine(Program.Dir, "Microsoft.Web.WebView2.WinForms.dll"));
-    viewType = wf.GetType("Microsoft.Web.WebView2.WinForms.WebView2", true);
-    Directory.CreateDirectory(ipc);
-    timer.Interval = 100;
-    timer.Tick += Tick;
-    timer.Start();
-  }
-
-  protected override bool ShowWithoutActivation { get { return true; } }
-  protected override CreateParams CreateParams {
-    get { CreateParams p = base.CreateParams; p.ExStyle |= 0x80; return p; } // WS_EX_TOOLWINDOW: not in Alt+Tab
-  }
-
-  void Tick(object s, EventArgs e) {
-    ticks++;
-    if (hta == IntPtr.Zero || !IsWindow(hta)) {
-      hta = FindWindow("HTML Application Host Window Class", title);
-      if (hta == IntPtr.Zero) { if (++missing > 50) Close(); return; } // HTA gone for 5 s
-      missing = 0;
-      if (IntPtr.Size == 8) SetLong64(Handle, -8, hta); else SetLong32(Handle, -8, hta.ToInt32()); // owner
-    }
-    string[] files = Directory.GetFiles(ipc, "cmd-*.txt");
-    Array.Sort(files, StringComparer.Ordinal);
-    foreach (string f in files) {
-      string[] lines;
-      try { lines = File.ReadAllLines(f); File.Delete(f); } catch { break; }
-      foreach (string line in lines) try { Run(line.Split('\t')); } catch { }
-    }
-    Follow();
-    if (ticks % 3 == 0) { Hook(); WriteState(); }
-  }
-
-  Control View(int id) {
-    Control v;
-    if (views.TryGetValue(id, out v)) return v;
-    v = (Control)Activator.CreateInstance(viewType);
-    v.Dock = DockStyle.Fill;
-    v.Visible = id == shown;
-    try { ((dynamic)v).DefaultBackgroundColor = BackColor; } catch { }
-    Controls.Add(v);
-    IntPtr created = v.Handle; // WebView2 starts once its window exists
-    views[id] = v;
-    return v;
-  }
-
-  void Run(string[] a) {
-    int id = a.Length > 1 ? int.Parse(a[1], CultureInfo.InvariantCulture) : -1;
-    Control v;
-    switch (a[0]) {
-      case "rect":
-        sx = id; sy = int.Parse(a[2]); sw = int.Parse(a[3]); sh = int.Parse(a[4]);
-        scale = double.Parse(a[5], CultureInfo.InvariantCulture);
-        return;
-      case "show":
-        shown = id;
-        foreach (KeyValuePair<int, Control> kv in views) kv.Value.Visible = kv.Key == shown;
-        return;
-      case "nav": ((dynamic)View(id)).Source = new Uri(a[2]); return;
-      case "quit": Close(); return;
-    }
-    if (!views.TryGetValue(id, out v)) return;
-    dynamic d = v;
-    switch (a[0]) {
-      case "close": views.Remove(id); hooked.Remove(id); Controls.Remove(v); v.Dispose(); break;
-      case "back": if (d.CanGoBack) d.GoBack(); break;
-      case "fwd": if (d.CanGoForward) d.GoForward(); break;
-      case "reload": d.Reload(); break;
-      case "stop": d.Stop(); break;
-      case "zoom": d.ZoomFactor = double.Parse(a[2], CultureInfo.InvariantCulture); break;
-      case "find": d.ExecuteScriptAsync("window.find(" + Js(a[2]) + ")"); break;
-      case "print": d.ExecuteScriptAsync("window.print()"); break;
-      case "devtools": d.CoreWebView2.OpenDevToolsWindow(); break;
+# Window calls go through Windows Forms' own built-in wrappers, found by name,
+# so this script declares no native code of its own.
+$Native = @{}
+function Find-Native([string]$Name, [int]$Count) {
+  $flags = [Reflection.BindingFlags]'Static,Public,NonPublic'
+  foreach ($asm in @([Windows.Forms.Form].Assembly)) {
+    foreach ($tn in 'System.Windows.Forms.UnsafeNativeMethods', 'System.Windows.Forms.SafeNativeMethods') {
+      $t = $asm.GetType($tn, $false)
+      if (-not $t) { continue }
+      foreach ($m in $t.GetMethods($flags)) {
+        if ($m.Name -ne $Name) { continue }
+        $ps = $m.GetParameters()
+        if ($ps.Count -ne $Count) { continue }
+        $ok = $true
+        foreach ($p in $ps) {
+          $pt = $p.ParameterType
+          if (-not ($pt -eq [Runtime.InteropServices.HandleRef] -or $pt -eq [IntPtr] -or $pt -eq [int] -or $pt.Name -eq 'POINT')) { $ok = $false }
+        }
+        if ($ok) { return $m }
+      }
     }
   }
+  $null
+}
+function Call-Native([string]$Name, [object[]]$Values) {
+  $m = $Native[$Name]
+  if (-not $m) { return $null }
+  $ps = $m.GetParameters()
+  $args2 = New-Object object[] $ps.Count
+  for ($i = 0; $i -lt $ps.Count; $i++) {
+    $pt = $ps[$i].ParameterType
+    if ($pt -eq [Runtime.InteropServices.HandleRef]) { $args2[$i] = New-Object Runtime.InteropServices.HandleRef($null, [IntPtr]$Values[$i]) }
+    elseif ($pt -eq [IntPtr]) { $args2[$i] = [IntPtr]$Values[$i] }
+    elseif ($pt.Name -eq 'POINT') { $args2[$i] = $Values[$i] }
+    else { $args2[$i] = [int]$Values[$i] }
+  }
+  $m.Invoke($null, $args2)
+}
 
-  void Follow() {
-    if (shown < 0 || !views.ContainsKey(shown) || IsIconic(hta) || sw <= 0 || sh <= 0) {
-      if (Visible) Hide();
-      return;
-    }
-    POINT p = new POINT();
-    ClientToScreen(hta, ref p);
-    Rectangle b = new Rectangle(
-      p.X + (int)Math.Round(sx * scale), p.Y + (int)Math.Round(sy * scale),
-      (int)Math.Round(sw * scale), (int)Math.Round(sh * scale));
-    if (Bounds != b) Bounds = b;
-    if (!Visible) Show();
+class HostForm : System.Windows.Forms.Form {
+  [bool] get_ShowWithoutActivation() { return $true }
+}
+
+function Run-Host {
+  $diag = New-Object Collections.Generic.List[string]
+  foreach ($n in @(@('ClientToScreen', 2), @('IsIconic', 1), @('IsWindow', 1), @('SetWindowLong', 3), @('SetProcessDPIAware', 0))) {
+    $Native[$n[0]] = Find-Native $n[0] $n[1]
+    $diag.Add($n[0] + "`t" + [bool]$Native[$n[0]])
+  }
+  $dpi = $false
+  try { $dpi = [bool](Call-Native 'SetProcessDPIAware' @()) } catch {}
+  $diag.Add("dpiAware`t$dpi")
+  try { Write-Atomic (Join-Path $Dir 'host-diag.txt') ($diag -join "`r`n") } catch {}
+
+  [void](Load-WebView2)
+  [Windows.Forms.Application]::EnableVisualStyles()
+  $S = @{
+    hta = [IntPtr]::Zero; shown = -1; missing = 0; ticks = 0; seq = 0
+    sx = 0; sy = 0; sw = 0; sh = 0; scale = 1.0; lastState = ''
+    views = @{}; hooked = @{}; dpi = $dpi
+    udf = Join-Path $Dir 'helper.exe.WebView2'  # the profile (passwords, cookies) the first helper made
+  }
+  $form = New-Object HostForm
+  $form.FormBorderStyle = 'None'
+  $form.ShowInTaskbar = $false
+  $form.StartPosition = 'Manual'
+  $form.BackColor = [Drawing.Color]::FromArgb(16, 19, 24)
+  $form.Bounds = New-Object Drawing.Rectangle(-32000, -32000, 10, 10)
+  [void][IO.Directory]::CreateDirectory($Ipc)
+
+  $view = {
+    param([int]$id)
+    if ($S.views.ContainsKey($id)) { return $S.views[$id] }
+    $v = New-Object Microsoft.Web.WebView2.WinForms.WebView2
+    $cp = New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+    $cp.UserDataFolder = $S.udf
+    $v.CreationProperties = $cp
+    $v.Dock = 'Fill'
+    $v.Visible = ($id -eq $S.shown)
+    try { $v.DefaultBackgroundColor = $form.BackColor } catch {}
+    $form.Controls.Add($v)
+    [void]$v.Handle  # WebView2 starts once its window exists
+    $S.views[$id] = $v
+    $v
   }
 
-  // Pop-ups become tabs in the HTA rather than stray windows.
-  void Hook() {
-    MethodInfo m = typeof(Host).GetMethod("OnNewWindow", BindingFlags.NonPublic | BindingFlags.Instance);
-    foreach (KeyValuePair<int, Control> kv in views) {
-      if (hooked.Contains(kv.Key)) continue;
-      object core = null;
-      try { core = ((dynamic)kv.Value).CoreWebView2; } catch { }
-      if (core == null) continue;
-      EventInfo ev = core.GetType().GetEvent("NewWindowRequested");
-      ev.AddEventHandler(core, Delegate.CreateDelegate(ev.EventHandlerType, this, m));
-      // Offer to save passwords and fill forms, as Edge does. WebView2 stores
-      // them in this profile, encrypted to the Windows account.
-      dynamic st = ((dynamic)kv.Value).CoreWebView2.Settings;
-      try { st.IsPasswordAutosaveEnabled = true; st.IsGeneralAutofillEnabled = true; } catch { }
-      try {
-        Program.Write(Path.Combine(ipc, "settings.txt"),
-          "passwords\t" + st.IsPasswordAutosaveEnabled + "\r\nautofill\t" + st.IsGeneralAutofillEnabled);
-      } catch { }
-      hooked.Add(kv.Key);
+  $run = {
+    param([string[]]$a)
+    $id = if ($a.Count -gt 1) { [int]::Parse($a[1], [Globalization.CultureInfo]::InvariantCulture) } else { -1 }
+    switch ($a[0]) {
+      'rect' {
+        $S.sx = $id; $S.sy = [int]$a[2]; $S.sw = [int]$a[3]; $S.sh = [int]$a[4]
+        $S.scale = [double]::Parse($a[5], [Globalization.CultureInfo]::InvariantCulture); return
+      }
+      'show' { $S.shown = $id; foreach ($k in @($S.views.Keys)) { $S.views[$k].Visible = ($k -eq $id) }; return }
+      'nav' { (& $view $id).Source = New-Object Uri($a[2]); return }
+      'quit' { $form.Close(); return }
+    }
+    if (-not $S.views.ContainsKey($id)) { return }
+    $v = $S.views[$id]
+    switch ($a[0]) {
+      'close' { $S.views.Remove($id); $S.hooked.Remove($id); $form.Controls.Remove($v); $v.Dispose() }
+      'back' { if ($v.CanGoBack) { $v.GoBack() } }
+      'fwd' { if ($v.CanGoForward) { $v.GoForward() } }
+      'reload' { $v.Reload() }
+      'stop' { $v.Stop() }
+      'zoom' { $v.ZoomFactor = [double]::Parse($a[2], [Globalization.CultureInfo]::InvariantCulture) }
+      'find' { [void]$v.ExecuteScriptAsync('window.find(' + (ConvertTo-Json $a[2] -Compress) + ')') }
+      'print' { [void]$v.ExecuteScriptAsync('window.print()') }
+      'devtools' { $v.CoreWebView2.OpenDevToolsWindow() }
     }
   }
 
-  void OnNewWindow(object sender, object args) {
-    dynamic a = args;
-    string uri = a.Uri;
-    a.Handled = true;
-    Program.Write(Path.Combine(ipc, "evt-" + (++eventSeq).ToString("D6") + "-" + Environment.TickCount + ".txt"), "popup\t" + uri);
-  }
-
-  void WriteState() {
-    StringBuilder sb = new StringBuilder();
-    foreach (KeyValuePair<int, Control> kv in views) {
-      dynamic d = kv.Value;
-      string url = "", t = "";
-      try { url = d.Source == null ? "" : d.Source.ToString(); } catch { }
-      try { if (d.CoreWebView2 != null) t = d.CoreWebView2.DocumentTitle; } catch { }
-      sb.Append(kv.Key).Append('\t').Append(Clean(url)).Append('\t').Append(Clean(t)).Append("\r\n");
+  $findHta = {
+    foreach ($p in [Diagnostics.Process]::GetProcessesByName('mshta')) {
+      if ($p.MainWindowTitle -eq $Title) { return $p.MainWindowHandle }
     }
-    string state = sb.ToString();
-    if (state == lastState) return;
-    lastState = state;
-    try { Program.Write(Path.Combine(ipc, "state.txt"), state); } catch { lastState = ""; }
+    [IntPtr]::Zero
   }
 
-  static string Clean(string s) { return (s ?? "").Replace("\t", " ").Replace("\r", " ").Replace("\n", " "); }
-  static string Js(string s) {
-    return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "") + "\"";
+  $follow = {
+    $iconic = $false
+    try { $iconic = [bool](Call-Native 'IsIconic' @($S.hta)) } catch {}
+    if ($S.shown -lt 0 -or -not $S.views.ContainsKey($S.shown) -or $iconic -or $S.sw -le 0 -or $S.sh -le 0) {
+      if ($form.Visible) { $form.Hide() }
+      return
+    }
+    $pt = $null
+    $ptType = if ($Native['ClientToScreen']) { $Native['ClientToScreen'].GetParameters()[1].ParameterType } else { $null }
+    if ($ptType) {
+      $pt = [Activator]::CreateInstance($ptType)
+      try { [void](Call-Native 'ClientToScreen' @($S.hta, $pt)) } catch { $pt = $null }
+    }
+    if (-not $pt) { return }
+    $k = if ($S.dpi) { $S.scale } else { 1.0 }
+    $b = New-Object Drawing.Rectangle(
+      ($pt.x + [int][Math]::Round($S.sx * $k)), ($pt.y + [int][Math]::Round($S.sy * $k)),
+      [int][Math]::Round($S.sw * $k), [int][Math]::Round($S.sh * $k))
+    if ($form.Bounds -ne $b) { $form.Bounds = $b }
+    if (-not $form.Visible) { $form.Show() }
   }
+
+  # Pop-ups become tabs in the HTA rather than stray windows.
+  $hook = {
+    foreach ($k in @($S.views.Keys)) {
+      if ($S.hooked.ContainsKey($k)) { continue }
+      $core = $null
+      try { $core = $S.views[$k].CoreWebView2 } catch {}
+      if (-not $core) { continue }
+      $core.add_NewWindowRequested({
+        param($sender, $e)
+        $e.Handled = $true
+        $S.seq++
+        Write-Atomic (Join-Path $Ipc ('evt-' + $S.seq.ToString('D6') + '-' + [Environment]::TickCount + '.txt')) ("popup`t" + $e.Uri)
+      })
+      # Offer to save passwords and fill forms, as Edge does. WebView2 keeps
+      # them in this profile, encrypted to the Windows account.
+      $st = $core.Settings
+      try { $st.IsPasswordAutosaveEnabled = $true; $st.IsGeneralAutofillEnabled = $true } catch {}
+      try { Write-Atomic (Join-Path $Ipc 'settings.txt') ("passwords`t" + $st.IsPasswordAutosaveEnabled + "`r`nautofill`t" + $st.IsGeneralAutofillEnabled) } catch {}
+      $S.hooked[$k] = $true
+    }
+  }
+
+  $writeState = {
+    $sb = New-Object Text.StringBuilder
+    foreach ($k in @($S.views.Keys)) {
+      $v = $S.views[$k]; $url = ''; $t = ''
+      try { if ($v.Source) { $url = $v.Source.ToString() } } catch {}
+      try { if ($v.CoreWebView2) { $t = $v.CoreWebView2.DocumentTitle } } catch {}
+      [void]$sb.Append($k).Append("`t").Append((Clean $url)).Append("`t").Append((Clean $t)).Append("`r`n")
+    }
+    $state = $sb.ToString()
+    if ($state -eq $S.lastState) { return }
+    $S.lastState = $state
+    try { Write-Atomic (Join-Path $Ipc 'state.txt') $state } catch { $S.lastState = '' }
+  }
+
+  $timer = New-Object Windows.Forms.Timer
+  $timer.Interval = 100
+  $timer.add_Tick({
+    try {
+      $S.ticks++
+      $alive = $false
+      if ($S.hta -ne [IntPtr]::Zero) { try { $alive = [bool](Call-Native 'IsWindow' @($S.hta)) } catch { $alive = $true } }
+      if (-not $alive) {
+        $S.hta = & $findHta
+        if ($S.hta -eq [IntPtr]::Zero) { $S.missing++; if ($S.missing -gt 50) { $form.Close() }; return }  # HTA gone for 5 s
+        $S.missing = 0
+        try { [void](Call-Native 'SetWindowLong' @($form.Handle, -8, $S.hta)) } catch {}  # owner: stays above the HTA
+      }
+      $files = [IO.Directory]::GetFiles($Ipc, 'cmd-*.txt')
+      [Array]::Sort($files, [StringComparer]::Ordinal)
+      foreach ($f in $files) {
+        try { $lines = [IO.File]::ReadAllLines($f); [IO.File]::Delete($f) } catch { break }
+        foreach ($line in $lines) { try { & $run ($line -split "`t") } catch {} }
+      }
+      & $follow
+      if ($S.ticks % 10 -eq 0) { try { [IO.File]::WriteAllText((Join-Path $Ipc 'alive.txt'), [string]$S.ticks) } catch {} }
+      if ($S.ticks % 3 -eq 0) { & $hook; & $writeState }
+    } catch {
+      try { Write-Atomic (Join-Path $Dir 'helper-error.txt') ($_ | Out-String) } catch {}
+    }
+  })
+  $timer.Start()
+  [Windows.Forms.Application]::Run($form)
+}
+
+try {
+  if ($Mode -eq 'setup') { Setup }
+  elseif ($Mode -eq 'host') { Run-Host }
+} catch {
+  try { Write-Atomic (Join-Path $Dir 'helper-error.txt') ($_ | Out-String) } catch {}
+  exit 1
 }
 </script>
 
@@ -645,12 +660,12 @@ function setTweaks(on) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Modern engine: the WebView2 helper this file builds for itself       */
+/* Modern engine: WebView2, hosted by Windows' own PowerShell           */
 /* ------------------------------------------------------------------ */
 
 var Modern = {
   dir: null, ipc: null,
-  proc: null,
+  startedAt: 0,
   seq: 0,
   lastRect: "",
   status: "",   /* human-readable, shown in Settings */
@@ -667,17 +682,27 @@ var Modern = {
     try { return Store.readText(Modern.file("setup.txt")).split("\t"); } catch (e) { return ["", ""]; }
   },
   installed: function () {
-    return !!Modern.dir && fso.FileExists(Modern.file("helper.exe")) &&
-      fso.FileExists(Modern.file("Microsoft.Web.WebView2.WinForms.dll")) && Modern.setupResult()[0] === "ok";
+    return !!Modern.dir && fso.FileExists(Modern.file("Microsoft.Web.WebView2.WinForms.dll")) && Modern.setupResult()[0] === "ok";
   },
-  csc: function () {
-    var base = env("WINDIR") + "\\Microsoft.NET\\";
-    var candidates = [base + "Framework64\\v4.0.30319\\csc.exe", base + "Framework\\v4.0.30319\\csc.exe"];
-    for (var i = 0; i < candidates.length; i++) if (fso.FileExists(candidates[i])) return candidates[i];
-    return null;
+  /* 64-bit PowerShell even when a 32-bit mshta asks (Explorer starts that one). */
+  powershell: function () {
+    var base = env("WINDIR"), tail = "\\WindowsPowerShell\\v1.0\\powershell.exe";
+    if (fso.FileExists(base + "\\Sysnative" + tail)) return base + "\\Sysnative" + tail;
+    return base + "\\System32" + tail;
+  },
+  /* Writes host.ps1 when it differs from the copy in this file. */
+  writeHost: function () {
+    var src = document.getElementById("host-src").text, p = Modern.file("host.ps1");
+    try { if (Store.readText(p) === src) return; } catch (e) {}
+    Store.writeText(p, src);
+  },
+  run: function (args) {
+    Modern.writeHost();
+    sh.Run('"' + Modern.powershell() + '" -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "' +
+      Modern.file("host.ps1") + '" ' + args, 0, false);
   },
 
-  /* Build the helper and fetch WebView2. Calls done(ok, message). */
+  /* Fetch WebView2 through the host. Calls done(ok, message). */
   setUp: function (done) {
     if (Modern.busy) return;
     Modern.busy = true;
@@ -685,16 +710,8 @@ var Modern = {
     try {
       Store.mkdirs(Modern.dir);
       if (fso.FileExists(Modern.file("setup.txt"))) fso.DeleteFile(Modern.file("setup.txt"), true);
-      var err = fso.FileExists(Modern.file("helper.exe")) && Modern.current() ? null : Modern.compile();
-      if (err) return finish(false, err);
-      /* Antivirus can remove a freshly built program within moments. Say so
-         plainly rather than failing on a missing file. */
-      var waitUntil = now() + 1500;
-      while (now() < waitUntil) {}
-      if (!fso.FileExists(Modern.file("helper.exe"))) return finish(false, Modern.removedMessage);
-      sh.Run('"' + Modern.file("helper.exe") + '" --setup', 0, false);
+      Modern.run("setup");
     } catch (e) {
-      if (!fso.FileExists(Modern.file("helper.exe"))) return finish(false, Modern.removedMessage);
       return finish(false, "Setup was stopped (" + (e.message || "error 0x" + (e.number >>> 0).toString(16)) + "). Windows security or a policy may block this; Classic still works.");
     }
     var started = now();
@@ -710,56 +727,30 @@ var Modern = {
         window.clearInterval(poll);
         var err = "";
         try { err = Store.readText(Modern.file("helper-error.txt")); } catch (e) {}
-        finish(false, "Setup did not finish in 4 minutes. " + (err ? err.substr(0, 300) : "The helper may have been blocked by security software."));
+        finish(false, "Setup did not finish in 4 minutes. " + (err ? err.substr(0, 300) : "PowerShell may be blocked on this PC by a policy or security software."));
       }
     }, 1000);
   },
 
-  /* Compile the helper from the source in this file. Returns an error or null.
-     The source is remembered, so a newer .hta rebuilds an older helper. */
-  compile: function () {
-    var src = document.getElementById("helper-src").text;
-    Store.writeText(Modern.file("helper.cs"), src);
-    var csc = Modern.csc();
-    if (!csc) return "No .NET Framework 4 compiler on this PC (csc.exe not found).";
-    var refs = ["System.Windows.Forms.dll", "System.Drawing.dll", "Microsoft.CSharp.dll", "System.Core.dll",
-                "System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll"];
-    var cmd = 'cmd.exe /c ""' + csc + '" /nologo /target:winexe /optimize+ /out:"' + Modern.file("helper.exe") +
-      '" /r:' + refs.join(" /r:") + ' "' + Modern.file("helper.cs") + '" > "' + Modern.file("compile.log") + '" 2>&1"';
-    var rc = sh.Run(cmd, 0, true);
-    if (rc !== 0 || !fso.FileExists(Modern.file("helper.exe"))) {
-      var log = "";
-      try { log = Store.readText(Modern.file("compile.log")); } catch (e) {}
-      return "The helper did not compile (code " + rc + "). " + log.substr(0, 400) +
-        " If nothing else is wrong, security software may have blocked csc.exe.";
-    }
-    Store.writeText(Modern.file("helper-built-from.cs"), src);
-    return null;
+  /* The host touches alive.txt every second; give it 15 s to start. */
+  running: function () {
+    if (!Modern.startedAt) return false;
+    if (now() - Modern.startedAt < 15000) return true;
+    try { return now() - new Date(fso.GetFile(Modern.ipc + "\\alive.txt").DateLastModified).getTime() < 5000; } catch (e) { return false; }
   },
-  current: function () {
-    try { return Store.readText(Modern.file("helper-built-from.cs")) === document.getElementById("helper-src").text; } catch (e) { return false; }
-  },
-
-  removedMessage: "Windows Security removed the helper right after it was built, so the Modern engine can't run. " +
-    "You can see why in Windows Security > Virus & threat protection > Protection history. Classic still works.",
-
-  running: function () { return Modern.proc && Modern.proc.Status === 0; },
   start: function () {
     if (Modern.running()) return true;
     if (!Modern.installed()) return false;
-    if (!Modern.current()) {
-      var err = Modern.compile();
-      if (err) { Modern.status = err; return false; }
-    }
     try {
       Store.mkdirs(Modern.ipc);
       var stale = new Enumerator(fso.GetFolder(Modern.ipc).Files);
       for (; !stale.atEnd(); stale.moveNext()) { try { stale.item().Delete(true); } catch (e) {} }
-      Modern.proc = sh.Exec('"' + Modern.file("helper.exe") + '" --host "' + Modern.ipc + '" "' + APP_TITLE + '"');
+      Modern.run('host "' + Modern.ipc + '" "' + APP_TITLE + '"');
+      Modern.startedAt = now();
       Modern.lastRect = "";
       return true;
     } catch (e) {
-      Modern.status = "The helper could not start: " + e.message;
+      Modern.status = "The Modern engine could not start: " + e.message;
       return false;
     }
   },
@@ -774,7 +765,7 @@ var Modern = {
       return true;
     } catch (e) { return false; }
   },
-  /* Keep the helper's window over the page area, in this window's CSS pixels. */
+  /* Keep the host window over the page area, in this window's CSS pixels. */
   syncRect: function () {
     if (!Modern.running()) return;
     var r = document.getElementById("stage").getBoundingClientRect();
@@ -830,7 +821,7 @@ function Tab(url, engine) {
   this.engine = engine === "modern" && Modern.installed() ? "modern" : "classic";
   this.frame = null;     /* classic: the live element in the stage, or null when parked */
   this.loaded = false;
-  this.live = false;     /* modern: whether the helper holds a view for it */
+  this.live = false;     /* modern: whether the host holds a view for it */
   this.zoom = 1;
   this.lastActiveAt = now();
 }
@@ -1034,12 +1025,12 @@ function enforceCap() {
   for (var k = 0; k < excess && k < live.length; k++) park(live[k]);
 }
 
-/* This app's memory in MB, via WMI: mshta plus the helper (WebView2's own
+/* This app's memory in MB, via WMI: mshta plus the Modern host (WebView2's own
    browser processes are not counted). Null if WMI is blocked. */
 function workingSetMB() {
   try {
     var wmi = wmiService();
-    var rows = wmi.ExecQuery("SELECT WorkingSetSize FROM Win32_Process WHERE Name='mshta.exe' OR Name='helper.exe'");
+    var rows = wmi.ExecQuery("SELECT WorkingSetSize FROM Win32_Process WHERE Name='mshta.exe' OR (Name='powershell.exe' AND CommandLine LIKE '%Debrowser Legacy%')");
     var total = 0;
     for (var e = new Enumerator(rows); !e.atEnd(); e.moveNext()) total += Number(e.item().WorkingSetSize) || 0;
     return total / 1048576;
@@ -1231,7 +1222,7 @@ function renderPanel(name) {
     b.push("</div>");
   } else if (name === "welcome") {
     b.push("<div class='hero'><h1>Open modern sites</h1>",
-      "<p>Debrowser Legacy opens today's web through Microsoft Edge's WebView2 engine, sandboxed and up to date. It needs a one-time setup: a small helper is built from the source inside this file with Windows' own C# compiler, and Microsoft's WebView2 package (about 10 MB) is downloaded from nuget.org and checked against its fingerprint. Nothing is installed system-wide.</p>",
+      "<p>Debrowser Legacy opens today's web through Microsoft Edge's WebView2 engine, sandboxed and up to date. It needs a one-time setup: Microsoft's WebView2 package (about 10 MB) is downloaded from nuget.org and checked against its fingerprint, then Windows' own PowerShell runs it. Nothing is compiled, nothing is installed system-wide, and no admin rights are needed.</p>",
       "<p class='muted' id='m-status'>" + escapeHtml(Modern.status === "Not set up" ? "" : Modern.status) + "</p>",
       "<p><button class='btn primary' data-act='setupnow'>Set up</button><button class='btn' data-act='notnow'>Not now</button></p>",
       "<p class='muted'>Without it, pages open in the built-in Internet Explorer 11 engine, which suits simple reading sites.</p></div>");
@@ -1272,7 +1263,7 @@ function renderPanel(name) {
       "<label><input type='checkbox' id='s-scripts'> Let Classic pages run scripts. Only for older sites: today's scripts fail on this engine and each failure shows an error box.</label>",
       "<h2>Modern engine (Microsoft Edge WebView2)</h2>",
       "<div class='row'>Status: <b id='m-status'>" + escapeHtml(Modern.status) + "</b></div>",
-      "<p class='muted'>Runs modern sites in a sandboxed Chromium engine. Setting it up compiles a small helper from source inside this file with Windows' own C# compiler, then downloads Microsoft's official WebView2 package (about 10 MB) from nuget.org and checks its SHA-256. Everything goes into " + escapeHtml(Modern.dir || "%LOCALAPPDATA%") + ". If Windows security blocks any step, Classic keeps working.</p>",
+      "<p class='muted'>Runs modern sites in a sandboxed Chromium engine. Setting it up downloads Microsoft's official WebView2 package (about 10 MB) from nuget.org and checks its SHA-256; Windows' own PowerShell then hosts it. Nothing is compiled and no admin rights are needed. Everything goes into " + escapeHtml(Modern.dir || "%LOCALAPPDATA%") + ". If Windows security blocks any step, Classic keeps working.</p>",
       "<p><button class='btn' data-act='setupmodern'>" + (Modern.installed() ? "Set up again" : "Set up Modern engine") + "</button></p>",
       "<label>New tabs open in <select id='s-engine'><option value='classic'>Classic</option><option value='modern'>Modern</option></select></label>",
       "<p><button class='btn' data-act='savesettings'>Save</button></p>");
@@ -1349,7 +1340,7 @@ function act(name, arg) {
     case "opendownloads": sh.Run('explorer.exe "' + downloadsDir() + '"'); break;
     case "reveal": sh.Run('explorer.exe /select,"' + arg + '"'); break;
     case "setupmodern":
-      if (!window.confirm("Set up the Modern engine?\n\nThis compiles a small helper from the source inside this file with Windows' own C# compiler, then downloads Microsoft's WebView2 package (about 10 MB) from nuget.org and checks its fingerprint. Nothing is installed system-wide.")) return;
+      if (!window.confirm("Set up the Modern engine?\n\nThis downloads Microsoft's WebView2 package (about 10 MB) from nuget.org, checks its fingerprint, and runs it in Windows' own PowerShell. Nothing is compiled, nothing is installed system-wide, and no admin rights are needed.")) return;
       document.getElementById("m-status").innerHTML = "Setting up&#8230; this can take a minute.";
       window.setTimeout(function () {
         Modern.setUp(function () { if (panelOpen === "settings") renderPanel("settings"); });
