@@ -1758,7 +1758,7 @@ function runSelftest(out, withModern) {
   });
 
   var sites = ["https://example.com/", "https://en.wikipedia.org/wiki/Web_browser", "https://github.com/", "https://duckduckgo.com/html/?q=debrowser",
-    "https://www.google.com/", "https://lite.duckduckgo.com/lite/?q=debrowser", "https://www.bing.com/search?q=debrowser", "https://www.startpage.com/do/search?q=debrowser", "https://www.theguardian.com/international", "https://www.bbc.com/news"];
+    "https://www.google.com/", "https://lite.duckduckgo.com/lite/?q=debrowser", "https://www.bing.com/search?q=debrowser", "https://www.startpage.com/do/search?q=debrowser", "https://www.npr.org/", "https://www.theverge.com/"];
   r.sites = [];
   for (var s = 0; s < sites.length; s++) (function (url) {
     steps.push(function (next) {
@@ -1871,7 +1871,7 @@ function runSelftest(out, withModern) {
       if (n === looks.length) { if (Modern.running()) Modern.send(["quit"]); window.close(); return; }
       applyLook(looks[n][0], looks[n][1]);
       /* The Ledger shots show a Classic news page, to see restored images. */
-      if (n === 2) for (var t = 0; t < tabs.length; t++) if (/theguardian/.test(tabs[t].url)) { activate(tabs[t].id); break; }
+      if (n === 2) for (var t = 0; t < tabs.length; t++) if (/npr\.org/.test(tabs[t].url)) { activate(tabs[t].id); break; }
       n++;
       window.setTimeout(function () { try { Store.writeText(dir + "look-" + n + ".txt", looks[n - 1].join(" ")); } catch (e) {} }, 1500);
       window.setTimeout(show, 5000);
