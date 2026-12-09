@@ -158,7 +158,7 @@ function Write-Atomic([string]$Path, [string]$Text) {
   if ([IO.File]::Exists($Path)) { [IO.File]::Delete($Path) }
   [IO.File]::Move("$Path.tmp", $Path)
 }
-function Trace([string]$t) { if ($env:DEBROWSER_TRACE -or $true) { try { [IO.File]::AppendAllText([IO.Path]::Combine($Dir, 'host-trace.txt'), [DateTime]::Now.ToString('HH:mm:ss.fff') + ' ' + $t + "`r`n") } catch {} } }
+function Trace([string]$t) { if ($env:DEBROWSER_TRACE) { try { [IO.File]::AppendAllText([IO.Path]::Combine($Dir, 'host-trace.txt'), [DateTime]::Now.ToString('HH:mm:ss.fff') + ' ' + $t + "`r`n") } catch {} } }
 function Clean([string]$s) { if ($null -eq $s) { '' } else { $s -replace "[`t`r`n]", ' ' } }
 
 function Load-WebView2 {

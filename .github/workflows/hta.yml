@@ -34,6 +34,7 @@ jobs:
       - name: Run the self-test
         shell: pwsh
         run: |
+          $env:DEBROWSER_TRACE = "1"
           $out = "$env:RUNNER_TEMP\selftest.json"
           $hta = (Resolve-Path legacy\debrowser.hta).Path
           $p = Start-Process "$env:WINDIR\System32\mshta.exe" -ArgumentList "`"$hta`" /selftest:`"$out`" /modern" -PassThru
