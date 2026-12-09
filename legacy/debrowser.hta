@@ -910,6 +910,9 @@ function realise(tab) {
      has far less to be attacked through. Cookies and forms keep working. */
   if (!settings.classicScripts) f.setAttribute("sandbox", "allow-forms allow-popups allow-same-origin");
   f.style.display = "none";
+  /* Pages assume a white canvas, as in every browser; IE's frames are see-through,
+     so a page without its own background showed the dark theme behind black text. */
+  f.style.backgroundColor = "#fff";
   document.getElementById("stage").appendChild(f);
   tab.frame = f;
   f.onload = function () {
