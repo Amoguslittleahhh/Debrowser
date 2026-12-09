@@ -162,24 +162,25 @@ function Clean([string]$s) { if ($null -eq $s) { '' } else { $s -replace "[`t`r`
 
 function Load-WebView2 {
   $env:PATH = "$Dir;$env:PATH"
-  $core = [Reflection.Assembly]::LoadFrom((Join-Path $Dir 'Microsoft.Web.WebView2.Core.dll'))
+  $core = [Reflection.Assembly]::LoadFrom(([IO.Path]::Combine($Dir, 'Microsoft.Web.WebView2.Core.dll')))
   $envType = $core.GetType('Microsoft.Web.WebView2.Core.CoreWebView2Environment', $true)
   $m = $envType.GetMethod('SetLoaderDllFolderPath')
   if ($m) { try { [void]$m.Invoke($null, @($Dir)) } catch {} }
-  [void][Reflection.Assembly]::LoadFrom((Join-Path $Dir 'Microsoft.Web.WebView2.WinForms.dll'))
+  [void][Reflection.Assembly]::LoadFrom(([IO.Path]::Combine($Dir, 'Microsoft.Web.WebView2.WinForms.dll')))
   $envType
 }
 
 function Setup {
-  $report = Join-Path $Dir 'setup.txt'
+  $report = [IO.Path]::Combine($Dir, 'setup.txt')
   try {
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'win-arm64' } elseif ([IntPtr]::Size -eq 8) { 'win-x64' } else { 'win-x86' }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]3072
-    $pkg = Join-Path $Dir 'webview2.nupkg'
+    $pkg = [IO.Path]::Combine($Dir, 'webview2.nupkg')
     (New-Object Net.WebClient).DownloadFile($PackageUrl, $pkg)
-    $got = (Get-FileHash -LiteralPath $pkg -Algorithm SHA256).Hash.ToLowerInvariant()
+    $fs = [IO.File]::OpenRead($pkg)
+    try { $got = ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($fs)) -replace '-', '').ToLowerInvariant() } finally { $fs.Dispose() }
     if ($got -ne $PackageSha256) {
-      Remove-Item -LiteralPath $pkg -Force
+      [IO.File]::Delete($pkg)
       Write-Atomic $report "error`tThe downloaded package did not match its expected SHA-256, so it was deleted."
       return
     }
@@ -189,10 +190,10 @@ function Setup {
       foreach ($entry in @('lib/net462/Microsoft.Web.WebView2.Core.dll', 'lib/net462/Microsoft.Web.WebView2.WinForms.dll', "runtimes/$arch/native/WebView2Loader.dll")) {
         $e = $zip.GetEntry($entry)
         if (-not $e) { throw "The package has no $entry" }
-        [IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path $Dir (Split-Path $entry -Leaf)), $true)
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($e, ([IO.Path]::Combine($Dir, ([IO.Path]::GetFileName($entry)))), $true)
       }
     } finally { $zip.Dispose() }
-    Remove-Item -LiteralPath $pkg -Force
+    [IO.File]::Delete($pkg)
     $version = $null
     try { $t = Load-WebView2; $version = $t::GetAvailableBrowserVersionString([NullString]::Value) } catch {}
     if ($version) { Write-Atomic $report "ok`t$version" }
@@ -259,7 +260,7 @@ function Run-Host {
   $dpi = $false
   try { $dpi = [bool](Call-Native 'SetProcessDPIAware' @()) } catch {}
   $diag.Add("dpiAware`t$dpi")
-  try { Write-Atomic (Join-Path $Dir 'host-diag.txt') ($diag -join "`r`n") } catch {}
+  try { Write-Atomic ([IO.Path]::Combine($Dir, 'host-diag.txt')) ($diag -join "`r`n") } catch {}
 
   [void](Load-WebView2)
   [Windows.Forms.Application]::EnableVisualStyles()
@@ -267,7 +268,7 @@ function Run-Host {
     hta = [IntPtr]::Zero; shown = -1; missing = 0; ticks = 0; seq = 0
     sx = 0; sy = 0; sw = 0; sh = 0; scale = 1.0; lastState = ''
     views = @{}; hooked = @{}; dpi = $dpi
-    udf = Join-Path $Dir 'helper.exe.WebView2'  # the profile (passwords, cookies) the first helper made
+    udf = [IO.Path]::Combine($Dir, 'helper.exe.WebView2')  # the profile (passwords, cookies) the first helper made
   }
   $form = New-HostForm
   $form.FormBorderStyle = 'None'
@@ -314,7 +315,7 @@ function Run-Host {
       'reload' { $v.Reload() }
       'stop' { $v.Stop() }
       'zoom' { $v.ZoomFactor = [double]::Parse($a[2], [Globalization.CultureInfo]::InvariantCulture) }
-      'find' { [void]$v.ExecuteScriptAsync('window.find(' + (ConvertTo-Json $a[2] -Compress) + ')') }
+      'find' { [void]$v.ExecuteScriptAsync('window.find("' + ($a[2] -replace '\\', '\\' -replace '"', '\"') + '")') }
       'print' { [void]$v.ExecuteScriptAsync('window.print()') }
       'devtools' { $v.CoreWebView2.OpenDevToolsWindow() }
     }
@@ -360,13 +361,13 @@ function Run-Host {
         param($sender, $e)
         $e.Handled = $true
         $S.seq++
-        Write-Atomic (Join-Path $Ipc ('evt-' + $S.seq.ToString('D6') + '-' + [Environment]::TickCount + '.txt')) ("popup`t" + $e.Uri)
+        Write-Atomic ([IO.Path]::Combine($Ipc, ('evt-' + $S.seq.ToString('D6') + '-' + [Environment]::TickCount + '.txt'))) ("popup`t" + $e.Uri)
       })
       # Offer to save passwords and fill forms, as Edge does. WebView2 keeps
       # them in this profile, encrypted to the Windows account.
       $st = $core.Settings
       try { $st.IsPasswordAutosaveEnabled = $true; $st.IsGeneralAutofillEnabled = $true } catch {}
-      try { Write-Atomic (Join-Path $Ipc 'settings.txt') ("passwords`t" + $st.IsPasswordAutosaveEnabled + "`r`nautofill`t" + $st.IsGeneralAutofillEnabled) } catch {}
+      try { Write-Atomic ([IO.Path]::Combine($Ipc, 'settings.txt')) ("passwords`t" + $st.IsPasswordAutosaveEnabled + "`r`nautofill`t" + $st.IsGeneralAutofillEnabled) } catch {}
       $S.hooked[$k] = $true
     }
   }
@@ -382,7 +383,7 @@ function Run-Host {
     $state = $sb.ToString()
     if ($state -eq $S.lastState) { return }
     $S.lastState = $state
-    try { Write-Atomic (Join-Path $Ipc 'state.txt') $state } catch { $S.lastState = '' }
+    try { Write-Atomic ([IO.Path]::Combine($Ipc, 'state.txt')) $state } catch { $S.lastState = '' }
   }
 
   $timer = New-Object Windows.Forms.Timer
@@ -405,10 +406,10 @@ function Run-Host {
         foreach ($line in $lines) { try { & $run ($line -split "`t") } catch {} }
       }
       & $follow
-      if ($S.ticks % 10 -eq 0) { try { [IO.File]::WriteAllText((Join-Path $Ipc 'alive.txt'), [string]$S.ticks) } catch {} }
+      if ($S.ticks % 10 -eq 0) { try { [IO.File]::WriteAllText(([IO.Path]::Combine($Ipc, 'alive.txt')), [string]$S.ticks) } catch {} }
       if ($S.ticks % 3 -eq 0) { & $hook; & $writeState }
     } catch {
-      try { Write-Atomic (Join-Path $Dir 'helper-error.txt') ($_ | Out-String) } catch {}
+      try { Write-Atomic ([IO.Path]::Combine($Dir, 'helper-error.txt')) ($_.ToString() + "`r`n" + $_.ScriptStackTrace) } catch {}
     }
   })
   $timer.Start()
@@ -419,7 +420,7 @@ try {
   if ($Mode -eq 'setup') { Setup }
   elseif ($Mode -eq 'host') { Run-Host }
 } catch {
-  try { Write-Atomic (Join-Path $Dir 'helper-error.txt') ($_ | Out-String) } catch {}
+  try { Write-Atomic ([IO.Path]::Combine($Dir, 'helper-error.txt')) ($_.ToString() + "`r`n" + $_.ScriptStackTrace) } catch {}
   exit 1
 }
 </script>
