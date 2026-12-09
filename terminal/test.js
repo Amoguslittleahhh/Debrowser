@@ -106,8 +106,9 @@ assert.ok(L.blocks(dark, 1, 1, 1, new Int32Array(3).fill(-1), new Map([[0, ['A',
 const withText = L.blocks(img, 2, 1, 3, new Int32Array(6).fill(-1), cells);
 assert.ok(withText.includes('38;2;10;20;30m') && /H.*i/.test(withText) && !/[▘▝▀▖▌▞▛▗▚▐▜▄▙▟]/.test(withText), 'characters drawn in their colour');
 
-const k = L.kittyImage(Buffer.alloc(5000), 7, 80, 20);
-assert.ok(k.startsWith('\x1b_Ga=T,f=100,i=7,q=2,C=1,c=80,r=20,m=1;') && k.includes('\x1b_Gm=0;'), 'kitty chunks');
+const noise = { width: 80, height: 80, bpp: 3, data: require('crypto').randomBytes(80 * 80 * 3) };
+const k = L.kittyFrame(noise, 8, 4, 3, {});
+assert.ok(k.startsWith('\x1b[3;1H\x1b_Ga=T,f=24,s=80,v=80,o=z,i=10,q=2,C=1,c=8,r=4,m=1;') && k.includes('\x1b_Gm=0;'), 'kitty chunks');
 
 // Only changed tiles go again (slow links): kitty per 8x4-cell tile, sixel per band span.
 {

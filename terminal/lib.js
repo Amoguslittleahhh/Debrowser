@@ -70,8 +70,6 @@ function kittySend(head, payload) {
   }
   return s;
 }
-// Draws image `id` at the cursor, scaled to cols x rows cells, cursor unmoved.
-const kittyImage = (png, id, cols, rows) => kittySend(`a=T,f=100,i=${id},q=2,C=1,c=${cols},r=${rows}`, png);
 
 // ---------- only what changed (for slow links such as SSH) ----------
 // Tile edges every `step` up to `n`.
@@ -697,4 +695,4 @@ function uaMetadata(userAgent, platform = process.platform, arch = process.arch)
     architecture: /arm/.test(arch) ? 'arm' : 'x86', bitness: /64/.test(arch) ? '64' : '32', wow64: false };
 }
 
-module.exports = { displayUrl, freeName, uaMetadata, colorOf, cellWidth, textWidth, safeText, fit, decodePng, kittyImage, kittyDelete, kittyFrame, changedTiles, sixel, sixelTiles, blocks, textCells, TEXT_STYLES, keyInfo, parseInput, pickMode, findChrome, toUrl };
+module.exports = { displayUrl, freeName, uaMetadata, colorOf, cellWidth, textWidth, safeText, fit, decodePng, kittyDelete, kittyFrame, changedTiles, sixel, sixelTiles, blocks, textCells, TEXT_STYLES, keyInfo, parseInput, pickMode, findChrome, toUrl };
