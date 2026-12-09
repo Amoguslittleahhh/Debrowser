@@ -874,6 +874,8 @@ function Tab(url, engine) {
   this.live = false;     /* modern: whether the host holds a view for it */
   this.zoom = 1;
   this.lastActiveAt = now();
+  this.back = []; this.fwd = []; /* classic: our own history (the frame's is off limits across sites) */
+  this.shownUrl = null; this.histNav = false;
 }
 
 function byId(id) { for (var i = 0; i < tabs.length; i++) if (tabs[i].id === id) return tabs[i]; return null; }
@@ -925,7 +927,14 @@ function realise(tab) {
       /* location throws "Permission denied" across sites; document.URL doesn't. */
       var at = null;
       try { at = d.URL; } catch (e) {}
-      if (at && /^https?:/i.test(at)) tab.url = at;
+      if (at && /^https?:/i.test(at)) {
+        tab.url = at;
+        if (at !== tab.shownUrl) {
+          if (tab.shownUrl && !tab.histNav) { tab.back.push(tab.shownUrl); tab.fwd = []; }
+          tab.shownUrl = at;
+        }
+        tab.histNav = false;
+      }
       hookLinks(tab, d);
       if (!settings.classicScripts) tab.restored = unhide(d);
       /* A swipe past the end of a page must not slide the app. */
@@ -1655,17 +1664,30 @@ function reload() {
   if (!t) return;
   if (!isLive(t)) { activate(t.id); return; }
   if (t.engine === "modern") { Modern.send(["reload", t.id]); return; }
-  try { t.frame.contentWindow.location.reload(); } catch (e) { t.frame.src = t.url; }
+  t.loaded = false;
+  t.frame.src = t.url;
+}
+/* Classic: the frame's own history and location are "Permission denied" once
+   it shows another site, so Classic tabs keep their own back/forward lists. */
+function historyStep(t, from, to) {
+  if (!from.length) return;
+  if (t.shownUrl) to.push(t.shownUrl);
+  var url = from.pop();
+  t.histNav = true;
+  t.url = url; t.shownUrl = url;
+  if (isLive(t)) t.frame.src = url; else activate(t.id);
+  showUrl(t);
+  renderStrip();
 }
 function goBack() {
   var t = activeTab();
   if (t && t.engine === "modern") Modern.send(["back", t.id]);
-  else try { if (t && t.frame) t.frame.contentWindow.history.back(); } catch (e) {}
+  else if (t) historyStep(t, t.back, t.fwd);
 }
 function goForward() {
   var t = activeTab();
   if (t && t.engine === "modern") Modern.send(["fwd", t.id]);
-  else try { if (t && t.frame) t.frame.contentWindow.history.forward(); } catch (e) {}
+  else if (t) historyStep(t, t.fwd, t.back);
 }
 
 document.getElementById("reload").onclick = reload;
@@ -1791,6 +1813,27 @@ function runSelftest(out, withModern) {
       }, 500);
     });
   })(sites[s]);
+
+  steps.push(function (next) {
+    /* Classic back, forward and reload. */
+    var t = newTab("https://example.com/", "classic"), seen = [], plan = [
+      function () { navigate(t, "https://en.wikipedia.org/wiki/Main_Page"); },
+      function () { goBack(); },
+      function () { goForward(); },
+      function () { reload(); }
+    ], k = 0, last = now();
+    var wait = window.setInterval(function () {
+      if (!t.loaded && now() - last < 20000) return;
+      seen.push(hostOf(t.url) + (t.loaded ? "" : " (timeout)"));
+      if (k === plan.length) {
+        window.clearInterval(wait);
+        pass("classic back/forward/reload", seen.join(" > ") === "example.com > en.wikipedia.org > example.com > en.wikipedia.org > en.wikipedia.org", seen.join(" > "));
+        next(); return;
+      }
+      t.loaded = false; last = now();
+      plan[k++]();
+    }, 1000);
+  });
 
   steps.push(function (next) {
     /* Did clicking a Bing result navigate the Classic frame? */
