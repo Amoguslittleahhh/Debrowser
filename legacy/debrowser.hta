@@ -41,6 +41,9 @@
   /* Layout here; colours come from the theme template in the script (IE11 has
      no CSS variables). Two looks from the main Debrowser: Calm and Ledger. */
   html, body { height: 100%; margin: 0; overflow: hidden; }
+  /* Pinch and swipe must reach the page, never zoom or slide the app itself. */
+  html { -ms-content-zooming: none; -ms-touch-action: none; touch-action: none; -ms-scroll-chaining: none; }
+  #panel { -ms-touch-action: pan-y; touch-action: pan-y; }
   body { font: 13px "IBM Plex Sans", "Segoe UI", Tahoma, sans-serif; }
   button { font: inherit; cursor: pointer; }
   svg { display: block; }
@@ -643,7 +646,7 @@ var TWEAKS = [
 var TWEAK_ROOT = "HKCU\\Software\\Microsoft\\Internet Explorer\\Main\\FeatureControl\\";
 function tweakKey(t) { return TWEAK_ROOT + t[0] + "\\mshta.exe"; }
 function tweaksApplied() {
-  if (!sh) return false;
+  if (!sh || !dpiSet()) return false;
   for (var i = 0; i < TWEAKS.length; i++) {
     try { if (sh.RegRead(tweakKey(TWEAKS[i])) !== TWEAKS[i][1]) return false; } catch (e) { return false; }
   }
@@ -652,8 +655,43 @@ function tweaksApplied() {
 function emulationSet() {
   try { return sh.RegRead(tweakKey(TWEAKS[0])) === TWEAKS[0][1]; } catch (e) { return false; }
 }
+/* mshta.exe isn't DPI-aware, so on a scaled screen Windows stretches the whole
+   window as a bitmap: blurry text everywhere. This is the per-user switch from
+   mshta's Properties > Compatibility > "Override high DPI scaling: Application".
+   Its value name is a path, which WScript.Shell can't write, so via WMI. */
+var LAYERS = "Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers";
+function regCall(method, values) {
+  var reg = new ActiveXObject("WbemScripting.SWbemLocator").ConnectServer(".", "root\\default").Get("StdRegProv");
+  var p = reg.Methods_.Item(method).InParameters.SpawnInstance_();
+  p.hDefKey = 0x80000001; /* HKCU */
+  for (var k in values) p[k] = values[k];
+  return reg.ExecMethod_(method, p);
+}
+function mshtaPaths() { var w = env("WINDIR"); return [w + "\\System32\\mshta.exe", w + "\\SysWOW64\\mshta.exe"]; }
+function dpiLayer(path) {
+  try { return regCall("GetStringValue", { sSubKeyName: LAYERS, sValueName: path }).sValue || ""; } catch (e) { return ""; }
+}
+/* Settings aren't loaded yet at start: the other tweak keys say whether tweaks are on. */
+function tweaksOn() { try { return sh.RegRead(tweakKey(TWEAKS[1])) === TWEAKS[1][1]; } catch (e) { return false; } }
+function dpiSet() { return /HIGHDPIAWARE/.test(dpiLayer(mshtaPaths()[0])); }
+function setDpi(on) {
+  try {
+    regCall("CreateKey", { sSubKeyName: LAYERS });
+    var paths = mshtaPaths();
+    for (var i = 0; i < paths.length; i++) {
+      var cur = dpiLayer(paths[i]), rest = cur.replace(/^~\s*/, "").replace(/\s*HIGHDPIAWARE\s*/, " ").replace(/^\s+|\s+$/g, "");
+      if (on) regCall("SetStringValue", { sSubKeyName: LAYERS, sValueName: paths[i], sValue: "~ HIGHDPIAWARE" + (rest ? " " + rest : "") });
+      else if (cur) {
+        if (rest) regCall("SetStringValue", { sSubKeyName: LAYERS, sValueName: paths[i], sValue: "~ " + rest });
+        else regCall("DeleteValue", { sSubKeyName: LAYERS, sValueName: paths[i] });
+      }
+    }
+  } catch (e) {}
+}
+
 /* The first key is not optional: without it every Classic tab is an IE7 page. */
 function setTweaks(on) {
+  setDpi(on);
   if (!sh) return false;
   var ok = true;
   for (var i = 0; i < TWEAKS.length; i++) {
@@ -884,6 +922,8 @@ function realise(tab) {
       try { at = d.URL; } catch (e) {}
       if (at && /^https?:/i.test(at)) tab.url = at;
       hookLinks(tab, d);
+      /* A swipe past the end of a page must not slide the app. */
+      try { var st = d.createElement("style"); st.textContent = "html{-ms-scroll-chaining:none}"; (d.head || d.documentElement).appendChild(st); } catch (e) {}
       /* IE's own page for a site that refuses to be framed (X-Frame-Options),
          as GitHub, Google and DuckDuckGo do. Hand those to Modern if it's there. */
       if (d.title === "Framing Forbidden") {
@@ -1647,6 +1687,7 @@ function runSelftest(out, withModern) {
 
   steps.push(function (next) {
     pass("engine tweaks written (HKCU)", tweaksApplied());
+    pass("sharp text: mshta DPI-aware override set", dpiSet(), dpiLayer(mshtaPaths()[0]));
     next();
   });
 
@@ -1811,7 +1852,7 @@ window.onload = function () {
   }
 
   /* Feature keys are read once per process: after writing them, start again. */
-  if (sh && !emulationSet() && !relaunched) {
+  if (sh && (!emulationSet() || (tweaksOn() && !dpiSet())) && !relaunched) {
     setTweaks(true);
     if (emulationSet()) {
       var keep = [];
