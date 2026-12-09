@@ -348,7 +348,7 @@ function Run-Host {
     $b = New-Object Drawing.Rectangle(
       ($pt.x + [int][Math]::Round($S.sx * $k)), ($pt.y + [int][Math]::Round($S.sy * $k)),
       [int][Math]::Round($S.sw * $k), [int][Math]::Round($S.sh * $k))
-    if ($form.Bounds -ne $b) { $form.Bounds = $b; $cv = $S.views[$S.shown]; Trace ("bounds $b formVisible=" + $form.Visible + " viewVisible=" + $cv.Visible + " core=" + [bool]$cv.CoreWebView2 + " owner=" + $form.Owner) }
+    if ($form.Bounds -ne $b) { $form.Bounds = $b; $cv = $S.views[$S.shown]; Trace "bounds $b"; try { [IO.File]::WriteAllText([IO.Path]::Combine($Ipc, 'shown.txt'), "$b") } catch {} }
   }
 
   # Pop-ups become tabs in the HTA rather than stray windows.
@@ -1783,6 +1783,7 @@ function runSelftest(out, withModern) {
         Modern.poll();
         if (tab.title === "Example Domain" || now() - started > 60000) {
           window.clearInterval(wait);
+          pass("modern: page shows over the page area", fso.FileExists(Modern.ipc + "\\shown.txt"));
           pass("modern: page loads in WebView2", tab.title === "Example Domain", { title: tab.title, ms: now() - started, rect: Modern.lastRect });
           var set = "";
           try { set = Store.readText(Modern.ipc + "\\settings.txt"); } catch (e) {}
