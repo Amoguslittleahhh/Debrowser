@@ -109,6 +109,22 @@ assert.ok(withText.includes('38;2;10;20;30m') && /H.*i/.test(withText) && !/[▘
 const k = L.kittyImage(Buffer.alloc(5000), 7, 80, 20);
 assert.ok(k.startsWith('\x1b_Ga=T,f=100,i=7,q=2,C=1,c=80,r=20,m=1;') && k.includes('\x1b_Gm=0;'), 'kitty chunks');
 
+// Only changed tiles go again (slow links): kitty per 8x4-cell tile, sixel per band span.
+{
+  const W = 320, H = 160, px = new Uint8Array(W * H * 3).fill(200), at = { width: W, height: H, bpp: 3, data: px };
+  const st = {}, count = (s) => (s.match(/a=T/g) || []).length;
+  assert.strictEqual(count(L.kittyFrame(at, 40, 10, 3, st)), 15, 'first kitty frame: every tile');
+  assert.strictEqual(L.kittyFrame(at, 40, 10, 3, st), '', 'same frame: nothing sent');
+  px[(100 * W + 300) * 3] = 0; // pixel in cell 37,6: tile 4 of row 1
+  const one = L.kittyFrame(at, 40, 10, 3, st);
+  assert.ok(count(one) === 1 && one.startsWith('\x1b[7;33H') && /i=29,.*c=8,r=4/.test(one) && one.includes('a=d,d=I,i=28,'), 'one changed kitty tile, old one deleted');
+  const last = {};
+  assert.ok(L.sixelTiles(at, H, 8, 16, 3, last).length > 0);
+  assert.strictEqual(L.sixelTiles(at, H, 8, 16, 3, last).length, 0, 'same frame: no sixel');
+  px[(100 * W + 300) * 3] = 50;
+  const s = L.sixelTiles(at, H, 8, 16, 3, last).toString('latin1');
+  assert.ok(s.startsWith('\x1b[9;33H') && s.match(/\x1bP/g).length === 1, 'one sixel span where it changed');
+}
 const ev2 = (es) => es.map((e) => `${e.alt ? 'A-' : ''}${e.key}/${e.code}`).join(' ');
 const ev = (s) => L.parseInput(s).map((e) => (e.type === 'key' ? `${e.ctrl ? 'C-' : ''}${e.alt ? 'A-' : ''}${e.shift ? 'S-' : ''}${e.key}/${e.code}/${e.keyCode}` : e.type));
 assert.deepStrictEqual(ev('aZ'), ['a/KeyA/65', 'S-Z/KeyZ/90']);
@@ -229,11 +245,15 @@ function launch(mode, extraArgs = '', label = mode, shell = null) {
   process.env.DEBROWSER_CHROME_ARGS = extraArgs;
   const args = [app, `--mode=${mode}`, `--downloads=${saveTo}`, '--cell=8x16', fileUrl(page)];
   const r = { out: '' };
+  // Like a real terminal, it answers DA1, which the browser asks after each frame.
+  // A terminal never puts its answer inside a key's sequence: none while a test has sent half of one.
+  const answer = (d) => { if (String(d).includes('\x1b[c')) reply(); };
+  const reply = () => (r.half ? setTimeout(reply, 50) : r.send('\x1b[?62;22c'));
   if (process.env.DEBROWSER_TEST_OUT) process.env.DEBROWSER_TUI_LOG = `${process.env.DEBROWSER_TEST_OUT}.${label}.cdp.txt`; // what was said to Chromium, for a failed run
   if (pty) {
     const t = pty.spawn(shell ? shell.exe : process.execPath, shell ? shell.line([process.execPath, ...args]) : args, { cols: 100, rows: 30, cwd: dir, env: process.env, name: process.env.DEBROWSER_TEST_TERM || 'xterm-256color', useConptyDll: mode !== 'blocks' });
-    t.onData((d) => { r.out += d; });
-    r.write = (s) => t.write(s); r.kill = () => t.kill(); r.resize = (c, h) => t.resize(c, h);
+    t.onData((d) => { r.out += d; answer(d); });
+    r.send = (s) => t.write(s); r.kill = () => t.kill(); r.resize = (c, h) => t.resize(c, h);
     r.exited = new Promise((res) => t.onExit((e) => res(e.exitCode)));
   } else {
     const q = (a) => `'${a.replace(/'/g, `'\\''`)}'`;
@@ -241,10 +261,11 @@ function launch(mode, extraArgs = '', label = mode, shell = null) {
     const cmd = shell ? `${shell.exe} ${shell.line([process.execPath, ...args]).map(q).join(' ')}` : `exec ${q(process.execPath)} ${args.map(q).join(' ')}`;
     const p = spawn('script', ['-qfec', `stty cols 100 rows 30; ${cmd}`, '/dev/null'],
       { stdio: ['pipe', 'pipe', 'inherit'] });
-    p.stdout.on('data', (d) => { r.out += d; });
-    r.write = (s) => p.stdin.write(s); r.kill = () => p.kill();
+    p.stdout.on('data', (d) => { r.out += d; answer(d); });
+    r.send = (s) => p.stdin.write(s); r.kill = () => p.kill();
     r.exited = new Promise((res) => p.on('exit', res));
   }
+  r.write = (s) => { r.half = /\x1b\[?$/.test(s); r.send(s); };
   // Each step looks only at what was drawn since it started. ConPTY re-draws the screen
   // itself, so text is matched with escape sequences removed too.
   r.mark = 0;
@@ -345,7 +366,7 @@ async function full(r) {
 }
 // The picture modes: a frame in that protocol, keys, quit.
 async function pictures(r, mode) {
-  await r.step('first frame', () => r.waitFor(mode === 'kitty' ? '\x1b_Ga=T,f=100' : '\x1bP0;1;0q'));
+  await r.step('first frame', () => r.waitFor(mode === 'kitty' ? '\x1b_Ga=T,f=' : '\x1bP0;1;0q'));
   await r.step('key a', () => { r.write('a'); return r.waitFor('k:a:KeyA:65'); });
   await r.step('quit, terminal restored', () => r.quit());
 }

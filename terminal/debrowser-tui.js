@@ -127,7 +127,7 @@ function launch() {
 
 // ---------- tabs ----------
 const tabs = []; // {id, session, title, url, loading, crashed}
-let cur = null, urlEdit = null, status = '', imgId = 1, prevCells = null;
+let cur = null, urlEdit = null, status = '', prevCells = null, pic = {}, cellKnown = false; // pic: what kitty/sixel last drew
 const bySession = (s) => tabs.find((t) => t.session === s);
 const pageRows = () => Math.max(1, rows - TOP); // rows TOP..rows-1; last row is status
 function metrics() {
@@ -370,11 +370,10 @@ function readText() {
 function draw(png, again) {
   let seq = '';
   try {
-    if (mode === 'kitty') {
-      const old = imgId; imgId = imgId === 1 ? 2 : 1;
-      seq = `\x1b[${TOP};1H` + L.kittyImage(png, imgId, cols, pageRows()) + L.kittyDelete(old);
-    } else if (mode === 'sixel') {
-      seq = L.sixelTiles(L.decodePng(png), Math.floor((pageRows() * cellH) / 6) * 6, cellW, cellH, TOP);
+    // Kitty and sixel send only the parts that changed since the last frame.
+    if (mode === 'kitty') seq = L.kittyFrame(L.decodePng(png), cols, pageRows(), TOP, pic);
+    else if (mode === 'sixel') {
+      seq = L.sixelTiles(L.decodePng(png), Math.floor((pageRows() * cellH) / 6) * 6, cellW, cellH, TOP, cellKnown && (pic.last ||= {}));
     } else {
       prevCells ||= new Int32Array(cols * pageRows() * 3).fill(-1);
       seq = L.blocks(L.decodePng(png), cols, pageRows(), TOP, prevCells, textMap);
@@ -382,14 +381,22 @@ function draw(png, again) {
     }
   } catch (e) { status = `Frame error: ${e.message}`; }
   if (urlEdit) seq = Buffer.concat([Buffer.from(seq), Buffer.from(cursorAt())]);
-  // Back-pressure: while the terminal is still drawing, only the newest frame is kept.
-  busy = !out.write(seq);
-  if (busy) {
-    out.once('drain', () => {
-      busy = false;
-      if (waiting) { const d = waiting; waiting = null; draw(Buffer.from(d, 'base64')); }
-    });
-  }
+  if (!seq.length) return;
+  // Back-pressure: until the terminal has drawn this frame, only the newest one is kept.
+  // Over SSH the link, not this machine, is the bottleneck, and ssh buffers megabytes,
+  // so the terminal is asked to answer (DA1) after the frame, and its answer, coming
+  // back through the same link, says the frame is on screen.
+  busy = true; acked = !answersDa1; clearTimeout(ackTimer);
+  drained = out.write(answersDa1 ? Buffer.concat([Buffer.from(seq), Buffer.from('\x1b[c')]) : seq);
+  if (!drained) out.once('drain', () => { drained = true; sent(); });
+  if (!acked) ackTimer = setTimeout(ack, 30000); // a big frame on a slow link takes seconds; this is for a lost answer
+}
+let acked = true, drained = true, ackTimer, answersDa1 = false;
+const ack = () => { acked = true; sent(); };
+function sent() {
+  if (!busy || !acked || !drained) return;
+  clearTimeout(ackTimer); busy = false;
+  if (waiting) { const d = waiting; waiting = null; draw(Buffer.from(d, 'base64')); }
 }
 
 // ---------- drawing the bars ----------
@@ -429,6 +436,7 @@ function cursorAt() {
 }
 const kittyClear = () => (mode === 'kitty' ? '\x1b_Ga=d,d=A,q=2\x1b\\' : ''); // deletes every picture
 function clearPage() {
+  pic = {};
   let s = kittyClear();
   for (let r = TOP; r <= rows; r++) s += `\x1b[${r};1H\x1b[2K`;
   out.write(s);
@@ -582,7 +590,7 @@ process.stdin.on('data', (d) => onInput(d.toString('utf8')));
 function onInput(str, final) {
   clearTimeout(escTimer);
   for (const e of L.parseInput(str, inputState, final)) {
-    if (e.type === 'reply') { if (replyWait) replyWait(e.seq); continue; }
+    if (e.type === 'reply') { if (replyWait) replyWait(e.seq); else if (/c$/.test(e.seq)) ack(); continue; }
     if (!booted) continue;
     if (cur) wake();
     try {
@@ -615,6 +623,8 @@ async function queryTerminal() {
   if (forced) { cellW = +forced[1]; cellH = +forced[2]; }
   if (!cellW || !cellH) { cellW = 8; cellH = 16; } // the usual cell when the terminal won't say
   const sized = replies.some((r) => /^\x1b\[[46];\d+;\d+t/.test(r));
+  cellKnown = !!forced || replies.some((r) => /^\x1b\[6;\d+;\d+t/.test(r));
+  answersDa1 = replies.some((r) => /^\x1b\[\?[\d;]*c$/.test(r));
   mode ||= L.pickMode(process.env, replies.find((r) => /c$/.test(r)), sized);
   // Blocks draw one character per cell, and 16px monospace is 9.6 CSS px per letter.
   if (mode === 'blocks' && !opt('zoom')) zoom = cellW / 9.6;
