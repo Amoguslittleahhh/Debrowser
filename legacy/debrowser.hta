@@ -243,18 +243,9 @@ function Call-Native([string]$Name, [object[]]$Values) {
   $m.Invoke($null, $args2)
 }
 
-# A form that doesn't take focus from the HTA when it appears. Parsed only now,
-# because PowerShell 5.1 resolves a class's base type when it reads the script.
-function New-HostForm {
-  try {
-    $t = . ([scriptblock]::Create('class HostForm : System.Windows.Forms.Form { [bool] get_ShowWithoutActivation() { return $true } }; [HostForm]'))
-    return [Activator]::CreateInstance($t)
-  } catch { return New-Object Windows.Forms.Form }
-}
-
 function Run-Host {
   $diag = New-Object Collections.Generic.List[string]
-  foreach ($n in @(@('ClientToScreen', 2), @('IsIconic', 1), @('IsWindow', 1), @('SetWindowLong', 3), @('SetProcessDPIAware', 0))) {
+  foreach ($n in @(@('ClientToScreen', 2), @('IsIconic', 1), @('IsWindow', 1), @('SetWindowLong', 3), @('SetForegroundWindow', 1), @('SetProcessDPIAware', 0))) {
     $Native[$n[0]] = Find-Native $n[0] $n[1]
     $diag.Add($n[0] + "`t" + [bool]$Native[$n[0]])
   }
@@ -271,7 +262,7 @@ function Run-Host {
     views = @{}; hooked = @{}; dpi = $dpi; errors = 0
     udf = [IO.Path]::Combine($Dir, 'helper.exe.WebView2')  # the profile (passwords, cookies) the first helper made
   }
-  $form = New-HostForm
+  $form = New-Object Windows.Forms.Form
   $form.FormBorderStyle = 'None'
   $form.ShowInTaskbar = $false
   $form.StartPosition = 'Manual'
@@ -335,7 +326,9 @@ function Run-Host {
     $iconic = $false
     try { $iconic = [bool](Call-Native 'IsIconic' @($S.hta)) } catch {}
     if ($S.shown -lt 0 -or -not $S.views.ContainsKey($S.shown) -or $iconic -or $S.sw -le 0 -or $S.sh -le 0) {
-      if ($form.Visible) { $form.Hide() }
+      # Parked off-screen rather than hidden: showing a window again takes focus.
+      $off = New-Object Drawing.Rectangle(-32000, -32000, 10, 10)
+      if ($form.Bounds -ne $off) { $form.Bounds = $off }
       return
     }
     $pt = $null
@@ -350,7 +343,6 @@ function Run-Host {
       ($pt.x + [int][Math]::Round($S.sx * $k)), ($pt.y + [int][Math]::Round($S.sy * $k)),
       [int][Math]::Round($S.sw * $k), [int][Math]::Round($S.sh * $k))
     if ($form.Bounds -ne $b) { $form.Bounds = $b }
-    if (-not $form.Visible) { $form.Show() }
   }
 
   # Pop-ups become tabs in the HTA rather than stray windows.
@@ -394,6 +386,7 @@ function Run-Host {
   $timer.add_Tick({
     try {
       $S.ticks++
+      if ($S.ticks -eq 1) { Trace 'first tick' }
       $alive = $false
       if ($S.hta -ne [IntPtr]::Zero) { try { $alive = [bool](Call-Native 'IsWindow' @($S.hta)) } catch { $alive = $true } }
       if (-not $alive) {
@@ -401,6 +394,7 @@ function Run-Host {
         if ($S.hta -eq [IntPtr]::Zero) { $S.missing++; if ($S.missing -gt 50) { $form.Close() }; return }  # HTA gone for 5 s
         $S.missing = 0
         try { [void](Call-Native 'SetWindowLong' @($form.Handle, -8, $S.hta)) } catch {}  # owner: stays above the HTA
+        try { [void](Call-Native 'SetForegroundWindow' @($S.hta)) } catch {}  # starting took focus; hand it back
       }
       $files = [IO.Directory]::GetFiles($Ipc, 'cmd-*.txt')
       [Array]::Sort($files, [StringComparer]::Ordinal)
@@ -408,7 +402,7 @@ function Run-Host {
         try { $lines = [IO.File]::ReadAllLines($f); [IO.File]::Delete($f) } catch { break }
         foreach ($line in $lines) { Trace ("cmd " + $line); try { & $run ($line -split "`t") } catch { $S.errors++; if ($S.errors -le 5) { try { [IO.File]::AppendAllText([IO.Path]::Combine($Dir, 'host-errors.txt'), $line + "`r`n" + $_.ToString() + "`r`n" + $_.ScriptStackTrace + "`r`n") } catch {} } } }
       }
-      Trace 'follow'; & $follow; Trace 'followed'
+      & $follow
       if ($S.ticks % 10 -eq 0) { try { [IO.File]::WriteAllText(([IO.Path]::Combine($Ipc, 'alive.txt')), [string]$S.ticks) } catch {} }
       if ($S.ticks % 3 -eq 0) { & $hook; & $writeState }
     } catch {
