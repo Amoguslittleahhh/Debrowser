@@ -1894,7 +1894,16 @@ function runSelftest(out, withModern) {
         if (/YouTube/.test(tab.title) || now() - started > 45000) {
           window.clearInterval(wait);
           r.env.modernYouTube = tab.title; /* informational: cloud IPs can be refused */
-          next();
+          goBack();
+          var backAt = now();
+          var w2 = window.setInterval(function () {
+            Modern.poll();
+            if (tab.title === "Example Domain" || now() - backAt > 20000) {
+              window.clearInterval(w2);
+              pass("modern: back button", tab.title === "Example Domain", tab.title);
+              next();
+            }
+          }, 500);
         }
       }, 500);
     });
