@@ -59,6 +59,8 @@ jobs:
           Get-ChildItem $engine -ErrorAction SilentlyContinue | Out-Host
           Copy-Item "$engine\*.txt", "$engine\*.log", "$env:TEMP\debrowser-legacy-start.txt" $env:RUNNER_TEMP -ErrorAction SilentlyContinue
           Get-ChildItem "$engine\ipc" -ErrorAction SilentlyContinue | Out-Host
+          Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Select-Object ProcessId, CommandLine | Format-List | Out-Host
+          Get-Content "$engine\host-trace.txt" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
           Get-Content "$engine\host-stderr.txt", "$engine\helper-error.txt", "$engine\host-errors.txt", "$engine\host-diag.txt" -ErrorAction SilentlyContinue | Out-Host
           Get-Content "$env:TEMP\debrowser-legacy-start.txt" -ErrorAction SilentlyContinue | Out-Host
           if (-not (Test-Path $out)) { throw 'No self-test result' }

@@ -158,6 +158,7 @@ function Write-Atomic([string]$Path, [string]$Text) {
   if ([IO.File]::Exists($Path)) { [IO.File]::Delete($Path) }
   [IO.File]::Move("$Path.tmp", $Path)
 }
+function Trace([string]$t) { if ($env:DEBROWSER_TRACE -or $true) { try { [IO.File]::AppendAllText([IO.Path]::Combine($Dir, 'host-trace.txt'), [DateTime]::Now.ToString('HH:mm:ss.fff') + ' ' + $t + "`r`n") } catch {} } }
 function Clean([string]$s) { if ($null -eq $s) { '' } else { $s -replace "[`t`r`n]", ' ' } }
 
 function Load-WebView2 {
@@ -281,6 +282,7 @@ function Run-Host {
   $view = {
     param([int]$id)
     if ($S.views.ContainsKey($id)) { return $S.views[$id] }
+    Trace "view $id"
     $v = New-Object Microsoft.Web.WebView2.WinForms.WebView2
     $cp = New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
     $cp.UserDataFolder = $S.udf
@@ -290,6 +292,7 @@ function Run-Host {
     try { $v.DefaultBackgroundColor = $form.BackColor } catch {}
     $form.Controls.Add($v)
     [void]$v.Handle  # WebView2 starts once its window exists
+    Trace "view $id has a window"
     $S.views[$id] = $v
     $v
   }
@@ -403,15 +406,17 @@ function Run-Host {
       [Array]::Sort($files, [StringComparer]::Ordinal)
       foreach ($f in $files) {
         try { $lines = [IO.File]::ReadAllLines($f); [IO.File]::Delete($f) } catch { break }
-        foreach ($line in $lines) { try { & $run ($line -split "`t") } catch { $S.errors++; if ($S.errors -le 5) { try { [IO.File]::AppendAllText([IO.Path]::Combine($Dir, 'host-errors.txt'), $line + "`r`n" + $_.ToString() + "`r`n" + $_.ScriptStackTrace + "`r`n") } catch {} } } }
+        foreach ($line in $lines) { Trace ("cmd " + $line); try { & $run ($line -split "`t") } catch { $S.errors++; if ($S.errors -le 5) { try { [IO.File]::AppendAllText([IO.Path]::Combine($Dir, 'host-errors.txt'), $line + "`r`n" + $_.ToString() + "`r`n" + $_.ScriptStackTrace + "`r`n") } catch {} } } }
       }
-      & $follow
+      Trace 'follow'; & $follow; Trace 'followed'
       if ($S.ticks % 10 -eq 0) { try { [IO.File]::WriteAllText(([IO.Path]::Combine($Ipc, 'alive.txt')), [string]$S.ticks) } catch {} }
       if ($S.ticks % 3 -eq 0) { & $hook; & $writeState }
     } catch {
       try { Write-Atomic ([IO.Path]::Combine($Dir, 'helper-error.txt')) ($_.ToString() + "`r`n" + $_.ScriptStackTrace) } catch {}
     }
   })
+  [Windows.Forms.Application]::add_ThreadException({ param($s2, $e2) Trace ('thread exception ' + $e2.Exception.ToString()) })
+  [AppDomain]::CurrentDomain.add_UnhandledException({ param($s2, $e2) Trace ('unhandled ' + $e2.ExceptionObject.ToString()) })
   $timer.Start()
   try { [IO.File]::AppendAllText([IO.Path]::Combine($Dir, 'host-diag.txt'), "`r`nrunning`t" + $form.GetType().Name) } catch {}
   [Windows.Forms.Application]::Run($form)
