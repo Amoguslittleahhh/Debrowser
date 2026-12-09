@@ -322,7 +322,8 @@ class TerminalBrowser {
     this.graphics = 'blocks';     // or kitty / sixel, once the terminal has said (detect)
     this.cellW = CELL_W;          // a cell in screen pixels, once the terminal has said
     this.cellH = CELL_H;
-    this.imageId = 1;
+    this.pic = {};                // what the last picture was, so only changes are sent
+    this.drawing = false;         // a frame is on its way to the terminal
     this.startUrl = addressFor(url) || START_PAGE;
     this.tabs = [];
     this.current = null;
@@ -364,6 +365,8 @@ class TerminalBrowser {
         // large or small. Upgrade by reading TIOCGWINSZ's pixel size.
         if (!(this.cellW > 0 && this.cellH > 0)) { this.cellW = CELL_W; this.cellH = CELL_H; }
         this.graphics = graphics.pick(this.env, da1, sized && this.cellW > 0 && this.cellH > 0);
+        this.answersDa1 = !!da1;
+        this.cellKnown = /\x1b\[6;\d+;\d+t/.test(got);
         process.stderr.write(`terminal: ${this.graphics}, cell ${this.cellW}x${this.cellH}, answers ${JSON.stringify(got)}\n`);
         // What came in after the answers is typing.
         const rest = got.replace(/\x1b\[\?[\d;]*c|\x1b\[[46];\d+;\d+t/g, '');
@@ -459,7 +462,8 @@ class TerminalBrowser {
   resize() {
     for (const tab of this.tabs) tab.resize();
     this.prev = null;
-    this.out.write('\x1b[2J');
+    this.pic = {};
+    this.out.write(`${this.graphics === 'kitty' ? '\x1b_Ga=d,d=A,q=2\x1b\\' : ''}\x1b[2J`);
     this.drawBars();
     if (this.current) this.current.queueText();
   }
@@ -473,6 +477,7 @@ class TerminalBrowser {
   drawPage() {
     const tab = this.current;
     if (!tab || !tab.image) return;
+    if (this.drawing) { this.redraw = true; return; }
     const { width, height } = tab.image.getSize();
     if (!width || !height) return;
     const cols = this.cols;
@@ -481,28 +486,49 @@ class TerminalBrowser {
     const cells = render.cells(tab.image.toBitmap(), width, height, cols, rows, tab.texts);
     const match = this.finding && this.finding.result && this.finding.result.selectionArea;
     if (match && match.width) render.highlight(cells, cols, rows, match);
-    this.out.write(render.encode(cells, this.prev, cols, rows, this.mode, PAGE_TOP));
+    this.send(render.encode(cells, this.prev, cols, rows, this.mode, PAGE_TOP));
     this.prev = cells;
     if (this.editing !== null || this.finding) this.placeCursor();
   }
 
   /**
-   * The page as a picture. Kitty: the PNG, drawn into the page's cells, the
-   * one before it removed once it is up, so nothing flickers. Sixel: placed
-   * by cell in tiles xterm will take.
+   * A frame out, then none until the terminal has drawn it: over SSH the link
+   * is the bottleneck and ssh buffers megabytes, so the terminal is asked
+   * "what are you" (DA1) after the frame, and its answer, back through the
+   * same link, says the frame is on screen. Meanwhile only the newest frame
+   * is kept (redraw), so a slow link gets fewer frames rather than lag.
+   */
+  send(seq) {
+    if (!seq) return;
+    this.drawing = true;
+    clearTimeout(this.ackTimer);
+    if (this.answersDa1) {
+      this.out.write(seq + '\x1b[c');
+      this.ackTimer = setTimeout(() => this.drawn(), 30000);   // a lost answer; big frames on slow links take seconds
+    } else this.out.write(seq, () => this.drawn());
+  }
+
+  drawn() {
+    clearTimeout(this.ackTimer);
+    if (!this.drawing) return;
+    this.drawing = false;
+    if (this.redraw) { this.redraw = false; this.drawPage(); }
+  }
+
+  /**
+   * The page as a picture, only the parts that changed since the last one.
+   * Kitty: tiles drawn into their cells. Sixel: placed by cell in pieces xterm
+   * will take, changed spans only when the terminal said its cell size.
    */
   drawPicture(image, width, height) {
     let seq;
-    if (this.graphics === 'kitty') {
-      const old = this.imageId;
-      this.imageId = old === 1 ? 2 : 1;
-      seq = `\x1b[${PAGE_TOP};1H${graphics.kittyImage(image.toPNG(), this.imageId, this.cols, this.pageRows)}${graphics.kittyDelete(old)}`;
-    } else {
-      const img = { width, height, bpp: 4, data: image.toBitmap() };
+    const img = { width, height, bpp: 4, data: image.toBitmap(), bgra: true };
+    if (this.graphics === 'kitty') seq = graphics.kittyFrame(img, this.cols, this.pageRows, PAGE_TOP, this.pic);
+    else {
       const maxH = Math.floor(Math.min(height, this.pageRows * this.cellH) / 6) * 6;
-      seq = graphics.sixelTiles(img, maxH, this.cellW, this.cellH, PAGE_TOP).toString('latin1');
+      seq = graphics.sixelTiles(img, maxH, this.cellW, this.cellH, PAGE_TOP, this.cellKnown && (this.pic.last ||= {})).toString('latin1');
     }
-    this.out.write(seq);
+    this.send(seq);
     if (this.editing !== null || this.finding) this.placeCursor();
   }
 
@@ -567,7 +593,9 @@ class TerminalBrowser {
   }
 
   onInput(chunk) {
-    const { events, rest } = parse(this.pending + chunk.toString('utf8'));
+    const text = this.pending + chunk.toString('utf8');
+    if (/\x1b\[\?[\d;]*c/.test(text)) this.drawn();   // the terminal's answer after a frame
+    const { events, rest } = parse(text);
     this.pending = rest;
     for (const ev of events) this.handle(ev);
   }

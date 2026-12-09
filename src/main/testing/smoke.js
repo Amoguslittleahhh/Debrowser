@@ -6941,18 +6941,24 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
         lit[0].ch === 'x' && lit[0].bg.join() === '255,150,50' && lit[0].fg.join() === '0,0,0',
       `cells ${JSON.stringify(cells.map((c) => c.ch))}; keys ${kinds.join(' ')}; rest ${JSON.stringify(events.rest)}`);
     // Pictures where the terminal shows them: Kitty by name, sixel by its answer, else blocks;
-    // a frame xterm would drop goes out in tiles; Kitty gets the PNG as it is, on the page's cells.
+    // a frame xterm would drop goes out in tiles; Kitty gets tiles on the page's cells, then changed ones only.
     const g = require('../../terminal/graphics');
     const big = { width: 1920, height: 960, bpp: 4, data: Buffer.alloc(1920 * 960 * 4, 128) };
     const tiles = g.sixelTiles(big, 960, 8, 16, 3).toString('latin1');
-    check('in a terminal that shows pictures, the page is a picture: Kitty as its PNG on the page\'s cells, sixel in tiles xterm takes',
+    // Only what changed goes again (SSH): one kitty tile for one pixel, in RGBA from Electron's BGRA.
+    const px = Buffer.alloc(320 * 160 * 4, 200), at = { width: 320, height: 160, bpp: 4, data: px, bgra: true }, st = {};
+    const firstK = (g.kittyFrame(at, 40, 10, 3, st).match(/a=T/g) || []).length, sameK = g.kittyFrame(at, 40, 10, 3, st);
+    px.set([1, 2, 9], (100 * 320 + 300) * 4);
+    const oneK = g.kittyFrame(at, 40, 10, 3, st);
+    const rgba = require('zlib').inflateSync(Buffer.from(/;([^\x1b]*)\x1b\\/.exec(oneK)[1], 'base64')).subarray((36 * 64 + 44) * 4);
+    check('in a terminal that shows pictures, the page is a picture: Kitty in tiles on the page\'s cells, only changed ones again, sixel in tiles xterm takes',
       g.pick({ TERM: 'xterm-kitty' }, '', true, 'linux') === 'kitty' && g.pick({ TERM_PROGRAM: 'WezTerm' }, '', true, 'linux') === 'kitty' &&
         g.pick({}, '\x1b[?63;1;4c', false, 'linux') === 'sixel' &&
         g.pick({ WT_SESSION: 'x' }, '\x1b[?61;6;7;22c', true, 'win32') === 'sixel' && g.pick({ WT_SESSION: 'x' }, '', false, 'win32') === 'blocks' &&
         g.pick({ TERM: 'xterm-kitty' }, '\x1b[?62;4c', true, 'win32') === 'blocks' &&
         g.pick({}, '\x1b[?62;22c', false, 'linux') === 'blocks' && g.pick({ TERM: 'xterm-kitty', TMUX: '1' }) === 'blocks' &&
         g.pick({ DEBROWSER_TERMINAL_GRAPHICS: 'blocks', TERM: 'xterm-kitty' }) === 'blocks' &&
-        g.kittyImage(Buffer.from('png'), 1, 80, 20).startsWith('\x1b_Ga=T,f=100,i=1,q=2,C=1,c=80,r=20,m=0;') &&
+        firstK === 15 && sameK === '' && /^\x1b\[7;33H\x1b_Ga=T,f=32,s=64,v=64,o=z,i=29,.*c=8,r=4,/.test(oneK) && oneK.includes('a=d,d=I,i=28,') && rgba[0] === 9 && rgba[2] === 1 &&
         (tiles.match(/\x1bP/g) || []).length === 2 && tiles.includes('"1;1;960;960'),
       `${(tiles.match(/\x1bP/g) || []).length} sixel tiles`);
     // Text under an opaque banner is not drawn over the banner; text under a

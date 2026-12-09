@@ -11,6 +11,7 @@
 
 ### Improved
 
+- **Debrowser in a terminal keeps up over SSH and slow connections.** In Kitty and sixel terminals, `debrowser --terminal` used to send the whole page again whenever anything on it moved, about half a megabyte a second for a page with one loading spinner, so over SSH the screen fell seconds behind. It now sends only the parts that changed (about 40 KB a second for the same page) and waits for the terminal to show each picture before sending the next, so a slow link gets fewer pictures instead of a growing delay. The `terminal-debrowser` package has the same change.
 - **Opening or closing many tabs quickly no longer stutters.** Holding Ctrl+T or Ctrl+W through 100 tabs now stays smooth in every design, with tabs across the top or down the side.
 - **Follow redirects to other sites can be turned off.** In Settings › Search and startup; Debrowser then asks before any site sends you to a different one.
 - **The task manager no longer has a budget slider.** The memory budget is still shown at the top, and you change it in Settings under Memory budget.

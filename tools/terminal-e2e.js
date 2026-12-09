@@ -89,7 +89,7 @@ function session(url, kind) {
       resolve(false);
     };
     const started = Date.now();
-    let answered = false;
+    let answered = 0;
     let pressed = false;
     const guard = (text) => {
       if (pressed) return text.includes('arrived') ? '' : 'Ctrl+G did not go there';
@@ -98,9 +98,11 @@ function session(url, kind) {
     };
     const tick = setInterval(() => {
       if ((kind === 'kitty' || kind === 'sixel') && !answered && out.includes('\x1b[c')) {
-        answered = true;
+        answered = 1;
         write(`\x1b[6;${CELL[1]};${CELL[0]}t\x1b[?62;${kind === 'sixel' ? '4;' : ''}22c`);
       }
+      // Like a real terminal, it answers each later DA1, which the browser asks after every frame.
+      for (const asked = out.split('\x1b[c').length - 1; answered && answered < asked; answered++) write('\x1b[?62;22c');
       const text = strip(out);
       if (exited !== null) { clearInterval(tick); return fail(`exited (${exited}) before drawing the page`); }
       if (kind === 'guard' && !pressed && text.includes('arrived')) { clearInterval(tick); return fail('the page jumped to another site on its own'); }
@@ -164,33 +166,20 @@ function sharp(out, text, kind) {
     if (!sizes.length) return 'no sixel picture yet';
     return sizes.includes(PAGE.join('x')) ? '' : `the sixel pictures are ${[...new Set(sizes)].join(', ')}, not the page's ${PAGE.join('x')} pixels`;
   }
-  const pictures = [...out.matchAll(/\x1b_G(a=T[^;]*);([^\x1b]*)\x1b\\((?:\x1b_Gm=[01];[^\x1b]*\x1b\\)*)/g)];
-  const last = pictures.filter((m) => /m=0;[^\x1b]*\x1b\\$/.test(m[0]) || /m=0/.test(m[1])).pop();
-  if (!last) return 'no Kitty picture yet';
-  const head = last[1];
-  if (!/f=100/.test(head)) return `not a PNG: ${head}`;
-  if (!head.includes(`c=${COLS},r=${ROWS - 3}`)) return `not placed on the page's cells: ${head}`;
-  const b64 = last[2] + [...last[3].matchAll(/m=[01];([^\x1b]*)/g)].map((m) => m[1]).join('');
-  const png = Buffer.from(b64, 'base64');
-  if (png.toString('latin1', 12, 16) !== 'IHDR') return 'not a PNG';
-  const size = [png.readUInt32BE(16), png.readUInt32BE(20)];
-  if (size.join() !== PAGE.join()) return `the picture is ${size.join('x')}, not the page's ${PAGE.join('x')} pixels`;
+  // Kitty: the first frame is every 8x4-cell tile, each exactly its cells' pixels (one to one).
+  const tiles = [...out.matchAll(/\x1b_Ga=T,f=32,s=(\d+),v=(\d+),o=z,i=\d+,q=2,C=1,c=(\d+),r=(\d+),m=[01];([^\x1b]*)\x1b\\((?:\x1b_Gm=[01];[^\x1b]*\x1b\\)*)/g)];
+  if (!tiles.length) return 'no Kitty picture yet';
+  const bad = tiles.find((m) => +m[1] !== m[3] * CELL[0] || +m[2] !== m[4] * CELL[1]);
+  if (bad) return `a tile is ${bad[1]}x${bad[2]} pixels for ${bad[3]}x${bad[4]} cells, not one page pixel to one screen pixel`;
+  const area = tiles.reduce((sum, m) => sum + m[1] * m[2], 0);
+  if (area < PAGE[0] * PAGE[1]) return `the tiles so far cover ${area} pixels, not the page's ${PAGE.join('x')}`;
   // Not a blank frame: some dark pixels (the heading) on the white.
   try {
-    const raw = zlib.inflateSync(Buffer.concat(chunks(png, 'IDAT')));
-    if (!raw.some((v) => v < 64)) return 'the picture is blank';
-  } catch (err) { return `PNG unreadable: ${err.message}`; }
+    const dark = tiles.some((m) => zlib.inflateSync(Buffer.from(m[5] + [...m[6].matchAll(/m=[01];([^\x1b]*)/g)].map((c) => c[1]).join(''), 'base64'))
+      .some((v, i) => i % 4 !== 3 && v < 64));
+    if (!dark) return 'the picture is blank';
+  } catch (err) { return `picture unreadable: ${err.message}`; }
   return '';
-}
-
-function chunks(png, type) {
-  const out = [];
-  for (let i = 8; i + 8 <= png.length;) {
-    const len = png.readUInt32BE(i);
-    if (png.toString('latin1', i + 4, i + 8) === type) out.push(png.subarray(i + 8, i + 8 + len));
-    i += 12 + len;
-  }
-  return out;
 }
 
 server.listen(0, '127.0.0.1', async () => {
