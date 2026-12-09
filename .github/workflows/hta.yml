@@ -58,6 +58,7 @@ jobs:
           $engine = "$env:LOCALAPPDATA\Debrowser Legacy\engine"
           Get-ChildItem $engine -ErrorAction SilentlyContinue | Out-Host
           Copy-Item "$engine\*.txt", "$engine\*.log", "$env:TEMP\debrowser-legacy-start.txt" $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+          Get-Content "$engine\host-stderr.txt", "$engine\helper-error.txt", "$engine\host-diag.txt" -ErrorAction SilentlyContinue | Out-Host
           Get-Content "$env:TEMP\debrowser-legacy-start.txt" -ErrorAction SilentlyContinue | Out-Host
           if (-not (Test-Path $out)) { throw 'No self-test result' }
           Get-Content $out | Out-Host

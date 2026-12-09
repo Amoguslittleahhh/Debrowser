@@ -698,8 +698,9 @@ var Modern = {
   },
   run: function (args) {
     Modern.writeHost();
-    sh.Run('"' + Modern.powershell() + '" -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "' +
-      Modern.file("host.ps1") + '" ' + args, 0, false);
+    /* Through cmd only to keep PowerShell's own errors (a policy refusal, say). */
+    sh.Run('cmd.exe /c ""' + Modern.powershell() + '" -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "' +
+      Modern.file("host.ps1") + '" ' + args + ' 2> "' + Modern.file("host-stderr.txt") + '""', 0, false);
   },
 
   /* Fetch WebView2 through the host. Calls done(ok, message). */
@@ -727,6 +728,7 @@ var Modern = {
         window.clearInterval(poll);
         var err = "";
         try { err = Store.readText(Modern.file("helper-error.txt")); } catch (e) {}
+        if (!err) try { err = fso.OpenTextFile(Modern.file("host-stderr.txt"), 1).ReadAll(); } catch (e) {}
         finish(false, "Setup did not finish in 4 minutes. " + (err ? err.substr(0, 300) : "PowerShell may be blocked on this PC by a policy or security software."));
       }
     }, 1000);
