@@ -220,7 +220,7 @@ function Find-Native([string]$Name, [int]$Count) {
         $ok = $true
         foreach ($p in $ps) {
           $pt = $p.ParameterType
-          if (-not ($pt -eq [Runtime.InteropServices.HandleRef] -or $pt -eq [IntPtr] -or $pt -eq [int] -or $pt.Name -eq 'POINT')) { $ok = $false }
+          if (-not ($pt -eq [Runtime.InteropServices.HandleRef] -or $pt -eq [IntPtr] -or $pt -eq [int] -or $pt -eq [string] -or $pt.Name -eq 'POINT')) { $ok = $false }
         }
         if ($ok) { return $m }
       }
@@ -237,7 +237,7 @@ function Call-Native([string]$Name, [object[]]$Values) {
     $pt = $ps[$i].ParameterType
     if ($pt -eq [Runtime.InteropServices.HandleRef]) { $args2[$i] = New-Object Runtime.InteropServices.HandleRef($null, [IntPtr]$Values[$i]) }
     elseif ($pt -eq [IntPtr]) { $args2[$i] = [IntPtr]$Values[$i] }
-    elseif ($pt.Name -eq 'POINT') { $args2[$i] = $Values[$i] }
+    elseif ($pt.Name -eq 'POINT' -or $pt -eq [string]) { $args2[$i] = $Values[$i] }
     else { $args2[$i] = [int]$Values[$i] }
   }
   $m.Invoke($null, $args2)
@@ -245,7 +245,7 @@ function Call-Native([string]$Name, [object[]]$Values) {
 
 function Run-Host {
   $diag = New-Object Collections.Generic.List[string]
-  foreach ($n in @(@('ClientToScreen', 2), @('IsIconic', 1), @('IsWindow', 1), @('SetWindowLong', 3), @('SetForegroundWindow', 1), @('SetProcessDPIAware', 0))) {
+  foreach ($n in @(@('ClientToScreen', 2), @('IsIconic', 1), @('IsWindow', 1), @('SetWindowLong', 3), @('SetForegroundWindow', 1), @('FindWindow', 2), @('SetProcessDPIAware', 0))) {
     $Native[$n[0]] = Find-Native $n[0] $n[1]
     $diag.Add($n[0] + "`t" + [bool]$Native[$n[0]])
   }
@@ -316,6 +316,7 @@ function Run-Host {
   }
 
   $findHta = {
+    try { $h = Call-Native 'FindWindow' @('HTML Application Host Window Class', $Title); if ($h -and $h -ne [IntPtr]::Zero) { return [IntPtr]$h } } catch {}
     foreach ($p in [Diagnostics.Process]::GetProcessesByName('mshta')) {
       if ($p.MainWindowTitle -eq $Title) { return $p.MainWindowHandle }
     }
@@ -391,7 +392,7 @@ function Run-Host {
       if ($S.hta -ne [IntPtr]::Zero) { try { $alive = [bool](Call-Native 'IsWindow' @($S.hta)) } catch { $alive = $true } }
       if (-not $alive) {
         $S.hta = & $findHta
-        if ($S.hta -eq [IntPtr]::Zero) { $S.missing++; if ($S.missing -gt 50) { $form.Close() }; return }  # HTA gone for 5 s
+        if ($S.hta -eq [IntPtr]::Zero) { if ($S.missing -eq 0) { Trace "no window titled $Title" }; $S.missing++; if ($S.missing -gt 50) { $form.Close() }; return }  # HTA gone for 5 s
         $S.missing = 0
         try { [void](Call-Native 'SetWindowLong' @($form.Handle, -8, $S.hta)) } catch {}  # owner: stays above the HTA
         try { [void](Call-Native 'SetForegroundWindow' @($S.hta)) } catch {}  # starting took focus; hand it back
