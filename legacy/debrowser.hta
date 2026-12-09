@@ -242,6 +242,8 @@ function Call-Native([string]$Name, [object[]]$Values) {
     elseif ($pt -eq [IntPtr]) { $args2[$i] = [IntPtr]$Values[$i] }
     elseif ($pt.Name -eq 'POINT' -or $pt -eq [string]) { $args2[$i] = $Values[$i] }
     else { $args2[$i] = [int]$Values[$i] }
+    # New-Object and @() wrap values for PowerShell; reflection needs the bare object.
+    if ($args2[$i] -is [Management.Automation.PSObject]) { $args2[$i] = $args2[$i].psobject.BaseObject }
   }
   $m.Invoke($null, $args2)
 }
