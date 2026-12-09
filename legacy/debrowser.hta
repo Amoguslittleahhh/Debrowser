@@ -143,14 +143,13 @@
      disk and run by Windows' own signed powershell.exe, which loads Microsoft's
      signed WebView2 DLLs. No program is compiled, nothing new is an .exe. -->
 <script type="text/x-powershell" id="host-src">
-using assembly 'System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089'
-using assembly 'System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a'
 # Debrowser Legacy's Modern engine host. Runs in Windows' own signed PowerShell,
 # so nothing new is compiled or installed: it loads Microsoft's signed WebView2
 # DLLs and shows pages in a window kept over the HTA's page area.
 param([string]$Mode, [string]$Ipc, [string]$Title)
 $ErrorActionPreference = 'Stop'
 $Dir = $PSScriptRoot
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $PackageUrl = 'https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.4370.26'
 $PackageSha256 = '1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4'
 
@@ -242,8 +241,13 @@ function Call-Native([string]$Name, [object[]]$Values) {
   $m.Invoke($null, $args2)
 }
 
-class HostForm : System.Windows.Forms.Form {
-  [bool] get_ShowWithoutActivation() { return $true }
+# A form that doesn't take focus from the HTA when it appears. Parsed only now,
+# because PowerShell 5.1 resolves a class's base type when it reads the script.
+function New-HostForm {
+  try {
+    $t = . ([scriptblock]::Create('class HostForm : System.Windows.Forms.Form { [bool] get_ShowWithoutActivation() { return $true } }; [HostForm]'))
+    return [Activator]::CreateInstance($t)
+  } catch { return New-Object Windows.Forms.Form }
 }
 
 function Run-Host {
@@ -265,7 +269,7 @@ function Run-Host {
     views = @{}; hooked = @{}; dpi = $dpi
     udf = Join-Path $Dir 'helper.exe.WebView2'  # the profile (passwords, cookies) the first helper made
   }
-  $form = New-Object HostForm
+  $form = New-HostForm
   $form.FormBorderStyle = 'None'
   $form.ShowInTaskbar = $false
   $form.StartPosition = 'Manual'
