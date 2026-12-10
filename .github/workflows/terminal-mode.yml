@@ -9,7 +9,7 @@ name: Terminal mode
 on:
   push:
     branches: [claude/research-build, claude/master-build]
-    paths: [src/terminal/**, build/bin/**, tools/terminal-e2e.js, .github/workflows/terminal-mode.yml]
+    paths: [src/terminal/**, build/bin/**, native/helpers/launcher.c, tools/terminal-e2e.js, .github/workflows/terminal-mode.yml]
   workflow_dispatch:
 
 permissions:
@@ -43,6 +43,12 @@ jobs:
       # Default shell: on Windows, Git Bash's `link` shadows MSVC's.
       - name: Build the Rust module
         run: node tools/build/build-adblock.js
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756   # v1.13.0
+      - name: Build the terminal launcher
+        if: runner.os == 'Windows'
+        run: npm run build:launcher
       - name: Package (unpacked only)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false

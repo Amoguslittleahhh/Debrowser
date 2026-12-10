@@ -188,6 +188,12 @@ jobs:
         if: matrix.os == 'windows-latest'
         run: npm run build:passkeys
 
+      # `debrowser` at a prompt in Debrowser's folder: a console launcher the
+      # prompt waits for, so --terminal gets the keyboard (native/helpers/launcher.c).
+      - name: Build the terminal launcher
+        if: matrix.os == 'windows-latest'
+        run: npm run build:launcher
+
       # Incognito's tripwire and reaper, on every platform: the three socket
       # backends differ completely, and this step is the only place the Windows
       # and macOS ones are ever compiled.

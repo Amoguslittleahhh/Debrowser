@@ -22,11 +22,12 @@ const fs = require('fs');
 const dir = path.join(__dirname, '..', '..', 'native', 'helpers');
 const NAME = process.argv[2];
 if (!NAME || !/^[a-z-]+$/.test(NAME)) {
-  console.error('usage: node tools/build/build-helper.js <mem-probe|mem-trim|net-watch|setup-ui|passkeys>');
+  console.error('usage: node tools/build/build-helper.js <mem-probe|mem-trim|net-watch|setup-ui|passkeys|launcher>');
   process.exit(2);
 }
 const src = path.join(dir, `${NAME}.c`);
-const out = path.join(dir, process.platform === 'win32' ? `${NAME}.exe` : NAME);
+// The launcher is `debrowser` at a prompt: a .com, which cmd tries before Debrowser.exe.
+const out = path.join(dir, NAME === 'launcher' ? 'debrowser.com' : process.platform === 'win32' ? `${NAME}.exe` : NAME);
 
 function run(cmd, args) {
   const r = spawnSync(cmd, args, { stdio: 'inherit', shell: process.platform === 'win32' });
@@ -49,6 +50,7 @@ if (process.platform === 'win32') {
   const LIBS = {
     'net-watch': ['iphlpapi', 'ws2_32'],
     'setup-ui': ['user32', 'gdi32', 'gdiplus', 'shell32', 'advapi32'],
+    launcher: ['shell32'],
     // webauthn.dll is loaded at run time, so a Windows without it still runs.
     passkeys: []
   }[NAME] || ['psapi'];
@@ -61,7 +63,7 @@ if (process.platform === 'win32') {
       try { fs.unlinkSync(path.join(process.cwd(), junk)); } catch { /* nothing to clean */ }
     }
   } else if (have('gcc')) {
-    ok = run('gcc', ['-O2', '-Wall', ...(GUI ? ['-mwindows'] : []), src, '-o', out, ...LIBS.map((l) => `-l${l}`)]);
+    ok = run('gcc', ['-O2', '-Wall', ...(GUI ? ['-mwindows'] : []), ...(NAME === 'launcher' ? ['-municode'] : []), src, '-o', out, ...LIBS.map((l) => `-l${l}`)]);
   } else {
     console.error(`build ${NAME}: no compiler found. Open a Visual Studio developer prompt, ` +
                   'or run this from a job that has run ilammy/msvc-dev-cmd.');
@@ -70,8 +72,8 @@ if (process.platform === 'win32') {
 } else if (NAME === 'setup-ui') {
   console.error('build setup-ui: Windows only - it is the Windows installer\'s window.');
   process.exit(1);
-} else if (NAME === 'passkeys') {
-  console.error('build passkeys: Windows only - it reads the passkeys Windows Hello keeps.');
+} else if (NAME === 'passkeys' || NAME === 'launcher') {
+  console.error(`build ${NAME}: Windows only.`);
   process.exit(1);
 } else if (process.platform === 'darwin') {
   // Universal, because one macOS runner builds both the x64 and the arm64

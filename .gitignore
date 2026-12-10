@@ -16,6 +16,7 @@ native/helpers/net-watch.exe
 native/helpers/mem-trim.exe
 native/helpers/setup-ui.exe
 native/helpers/passkeys.exe
+native/helpers/debrowser.com
 native/helpers/passkeys
 native/helpers/netns-launch
 
