@@ -13,6 +13,7 @@ Fixes: on Windows no console window flashes up after an update and `debrowser --
 - **The battery leaf no longer shows while you're plugged in.** On a laptop on charge the leaf in the memory meter could stay up: light graphics, which borrows battery mode's slower pace, also lit its leaf, and a plug-in Windows never reported (or one missed while asleep) was never noticed. The leaf now shows for battery mode alone, and the power source is read again on wake and every 30 seconds.
 - **Windows: no command window flashes up after an update.** The installer tidied up its own temporary file with a command that briefly opened a console window. It now runs hidden, and so do the small helper programs Debrowser starts.
 - **Windows: `debrowser --terminal` follows the window's size.** Maximising or resizing the terminal left the page drawn at its old size, and a new tab opened after that came out with its lines scattered. It now redraws to fit, and clicks land where you click.
+- **Windows: typing works in `debrowser --terminal` however you start it.** Typed in Debrowser's own folder, `debrowser` started the browser without the prompt waiting for it, so the prompt kept the keyboard: clicks reached the page but typing did not. A small launcher now makes the prompt wait.
 
 ## 3.0.0
 
