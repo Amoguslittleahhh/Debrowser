@@ -355,10 +355,14 @@ async function startCast(t) {
 }
 // Block mode also asks where the page's text is (at most ~6 times a second) and
 // redraws with those characters, since text is unreadable at two pixels per cell.
-let textMap = null, lastPng = null, textBusy = false, textAt = 0;
+let textMap = null, lastPng = null, textBusy = false, textAt = 0, textTimer;
 function readText() {
   const t = cur;
-  if (textBusy || !t || Date.now() - textAt < 150) return;
+  if (!t) return;
+  // A frame inside the gap is read once the gap is over, or the page's last change
+  // (an animation ending) kept the text of the frame before it.
+  const gap = textBusy ? 150 : 150 - (Date.now() - textAt);
+  if (gap > 0) { clearTimeout(textTimer); textTimer = setTimeout(readText, gap); return; }
   textBusy = true; textAt = Date.now();
   send('DOMSnapshot.captureSnapshot', { computedStyles: L.TEXT_STYLES }, t.session).then((snap) => {
     textBusy = false;
