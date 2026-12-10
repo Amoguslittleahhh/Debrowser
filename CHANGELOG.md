@@ -38,6 +38,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Fixed
 
+- **The battery leaf no longer shows while you're plugged in.** On a laptop on charge the leaf in the memory meter could stay up: light graphics, which borrows battery mode's slower pace, also lit its leaf, and a plug-in Windows never reported (or one missed while asleep) was never noticed. The leaf now shows for battery mode alone, and the power source is read again on wake and every 30 seconds.
 - **Windows: no command window flashes up after an update.** The installer tidied up its own temporary file with a command that briefly opened a console window. It now runs hidden, and so do the small helper programs Debrowser starts.
 - **Built-in pages no longer fill the developer console with errors.** The new tab page loads its typefaces without blocked-font errors, and a site with no icon no longer logs a "Failed to load resource" error on the new tab page or in History. Nothing looks different.
 - **Report a problem opens a filled-in bug report.** It used to land on a GitHub "page not found" for anyone but the owner, and its prefilled text was dropped; it now opens the Bug form with the version, system and any error already filled in.
