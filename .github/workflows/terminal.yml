@@ -11,6 +11,13 @@ on:
     branches: [claude/terminal-debrowser]
     paths: [terminal/**, .github/workflows/terminal.yml]
   workflow_dispatch:
+    inputs:
+      published:
+        description: Test this version from npm instead of the branch's package (e.g. 0.1.2)
+        default: ''
+      test_ref:
+        description: With published, the commit whose terminal/test.js to run
+        default: ''
 
 permissions:
   contents: read
@@ -21,6 +28,7 @@ concurrency:
 
 jobs:
   test:
+    if: ${{ !inputs.published }}
     strategy:
       fail-fast: false
       matrix:
@@ -119,18 +127,30 @@ jobs:
       DEBROWSER_TEST_OUT: ${{ github.workspace }}/terminal-output.txt
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.test_ref || github.sha }}
 
       - uses: actions/setup-node@v7
         with:
           node-version: 22
 
+      - name: Install the published version
+        if: inputs.published
+        run: |
+          npm i -g "terminal-debrowser@${{ inputs.published }}"
+          echo "DEBROWSER_TEST_APP=$(npm root -g)/terminal-debrowser/debrowser-tui.js" >> "$GITHUB_ENV"
+          terminal-debrowser --help | grep -q 'Usage: terminal-debrowser'
+          cd "$RUNNER_TEMP" && npx -y "terminal-debrowser@${{ inputs.published }}" --help | grep -q 'Usage: terminal-debrowser'
+
       - name: Pack and install
+        if: ${{ !inputs.published }}
         run: |
           cd terminal && npm pack --pack-destination "$RUNNER_TEMP"
           npm i -g "$RUNNER_TEMP"/terminal-debrowser-*.tgz
           echo "DEBROWSER_TEST_APP=$(npm root -g)/terminal-debrowser/debrowser-tui.js" >> "$GITHUB_ENV"
 
       - name: Start from the global command and from npx
+        if: ${{ !inputs.published }}
         run: |
           terminal-debrowser --help | grep -q 'Usage: terminal-debrowser'
           cd "$RUNNER_TEMP" && npx -y --package=./"$(ls terminal-debrowser-*.tgz)" terminal-debrowser --help | grep -q 'Usage: terminal-debrowser'
