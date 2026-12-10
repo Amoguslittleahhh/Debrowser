@@ -9,17 +9,13 @@ Releases come when a batch of work is ready, not one small fix at a time.
 Fixes wait under `## Unreleased` in [CHANGELOG.md](../CHANGELOG.md) until the
 next release. A beta goes to the Beta update channel first when a change needs
 wider trying, and a release can be offered to a share of installs at first.
-The latest release is 2.7.0, on Electron 45.2.1 (Chromium 156) with Tor 16.0.1.
+The latest release is 3.0.0, on Electron 45.2.1 (Chromium 156) with Tor 16.0.1.
 
 ## Next release
 
-Everything under `## Unreleased` in [CHANGELOG.md](../CHANGELOG.md): a
-wallpaper for the new tab page, the Tor circuit under the padlock in private
-windows with circuits that change over time without reloading, sharp pictures
-in `debrowser --terminal` on Kitty, WezTerm, Ghostty, Windows Terminal and
-sixel terminals, Follow redirects to other sites as a setting, Google sign-in
-and microsoft.com working again, and fixes. The terminal browser's npm
-package, `terminal-debrowser`, ships its next version (0.2.0) with it.
+Nothing is waiting yet. Fixes and new work collect under `## Unreleased` in
+[CHANGELOG.md](../CHANGELOG.md) as they land. The terminal browser's npm
+package, `terminal-debrowser`, is at 0.2.0, released with Debrowser 3.0.0.
 
 In Labs, to try before they become ordinary settings: **tab groups**, **a
 small window for links from other apps**, and **stop sites sending you
