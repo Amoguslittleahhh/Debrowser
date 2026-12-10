@@ -47,7 +47,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npx electron-builder ${{ matrix.build }} --publish never
-      - run: npm i --no-save node-pty
+      - run: npm i --no-save node-pty @xterm/headless
       # npm can leave node-pty's macOS spawn helper without its execute bit (posix_spawnp failed).
       - run: chmod +x node_modules/node-pty/prebuilds/*/spawn-helper || true
         if: runner.os == 'macOS'
