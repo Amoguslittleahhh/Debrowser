@@ -1515,7 +1515,7 @@ function renderStrip() {
   var strip = document.getElementById("strip");
   strip.innerHTML = "";
   /* Tabs shrink to fit, as in any browser, instead of scrolling. */
-  var width = Math.max(48, Math.min(200, Math.floor((strip.clientWidth - 50) / Math.max(1, tabs.length)) - 22));
+  var width = Math.max(48, Math.min(200, Math.floor((strip.clientWidth - 50) / Math.max(1, tabs.length)) - 26)); /* 20 padding + up to 4 margin + slack */
   for (var i = 0; i < tabs.length; i++) {
     (function (tab) {
       var el = document.createElement("div");
@@ -1530,7 +1530,7 @@ function renderStrip() {
       x.className = "x";
       x.innerHTML = "&#215;";
       x.onclick = function (ev) { closeTab(tab.id); (ev || window.event).cancelBubble = true; return false; };
-      el.appendChild(x);
+      el.insertBefore(x, dot); /* a float must come before the text, or it drops to a hidden second line */
       el.onclick = function () { closePanel(); activate(tab.id); };
       strip.appendChild(el);
     })(tabs[i]);
