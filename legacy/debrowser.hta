@@ -941,7 +941,9 @@ function realise(tab) {
       try { var st = d.createElement("style"); st.textContent = "html{-ms-scroll-chaining:none}"; (d.head || d.documentElement).appendChild(st); } catch (e) {}
       /* IE's own page for a site that refuses to be framed (X-Frame-Options),
          as GitHub, Google and DuckDuckGo do. Hand those to Modern if it's there. */
-      if (d.title === "Framing Forbidden") {
+      var forbidden = d.title === "Framing Forbidden";
+      try { forbidden = forbidden || /forbidframing/i.test(d.URL); } catch (e) {}
+      if (forbidden) {
         tab.blocked = true;
         tab.title = hostOf(tab.url);
         if (Modern.installed() && !SELFTEST) { window.setTimeout(function () { switchEngine(tab); }, 0); return; }
@@ -970,6 +972,8 @@ function hookLinks(tab, d) {
       if (e.button === 1 || e.ctrlKey || e.shiftKey) newTab(href, "classic");
       else navigate(tab, href);
     }, false);
+    /* Keys pressed inside a page never reach this window: pass them on, so Ctrl+T, Ctrl+L, F5 and the rest work there too. */
+    d.addEventListener("keydown", onKey, false);
   } catch (e) {}
 }
 
@@ -1496,7 +1500,6 @@ function act(name, arg) {
       if (scriptsChanged) for (var st = 0; st < tabs.length; st++) {
         if (tabs[st].engine === "classic" && isLive(tabs[st])) { park(tabs[st]); if (tabs[st].id === activeId) { realise(tabs[st]); setVisible(tabs[st], !panelOpen); } }
       }
-      renderPanel("settings");
       break;
   }
 }
@@ -1615,7 +1618,7 @@ function restoreSession() {
     var t = new Tab(list[i].url, list[i].engine);
     t.title = list[i].title || list[i].url;
     tabs.push(t);
-    if (list[i].active) activeIndex = i;
+    if (list[i].active) activeIndex = tabs.length - 1;
   }
   if (!tabs.length) return false;
   activate(tabs[Math.min(activeIndex, tabs.length - 1)].id); /* only this one loads; the rest wait until opened */
@@ -1631,6 +1634,13 @@ function tick() {
     if (tab.id !== activeId && isLive(tab) && t - tab.lastActiveAt >= limit) park(tab);
   }
   if (tickCount % 3 === 1) { lastMB = workingSetMB(); enforceCap(); }
+  if (Modern.startedAt && !Modern.running() && fso.FileExists(Modern.ipc + "\\alive.txt")) { /* it ran, then stopped */
+    Modern.startedAt = 0;
+    for (var m = 0; m < tabs.length; m++) if (tabs[m].engine === "modern") tabs[m].live = false;
+    var at = activeTab();
+    if (at && at.engine === "modern") { realise(at); showModernView(); }
+    renderStrip();
+  }
   if (dirty.session) { saveSession(); dirty.session = false; }
   if (dirty.history && tickCount % 5 === 0) { Store.save("history.json", visits); dirty.history = false; }
   if (!SELFTEST) { Instance.heartbeat(); Instance.readInbox(); }
@@ -1641,9 +1651,9 @@ function tick() {
 /* Wiring                                                              */
 /* ------------------------------------------------------------------ */
 
-function cancel(e) { e.returnValue = false; try { e.keyCode = 0; } catch (x) {} e.cancelBubble = true; return false; }
+function cancel(e) { if (e.preventDefault) e.preventDefault(); e.returnValue = false; try { e.keyCode = 0; } catch (x) {} e.cancelBubble = true; return false; }
 
-document.onkeydown = function (ev) {
+function onKey(ev) {
   var e = ev || window.event, k = e.keyCode, ctrl = e.ctrlKey, tab = activeTab();
   if (k === 116 || (ctrl && k === 82)) { reload(); return cancel(e); } /* F5 would reload the whole app */
   if (k === 27) { closePanel(); hideFind(); return; }
@@ -1665,7 +1675,8 @@ document.onkeydown = function (ev) {
     activate(tabs[(i + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length].id);
     return cancel(e);
   }
-};
+}
+document.onkeydown = onKey;
 
 function reload() {
   var t = activeTab();
@@ -1856,6 +1867,22 @@ function runSelftest(out, withModern) {
   });
 
   steps.push(function (next) {
+    /* Ctrl+T pressed inside a Classic page reaches the app. */
+    var t = activeTab(), d = frameDoc(t), before = tabs.length, how = "";
+    try {
+      var e = d.createEvent("Event");
+      e.initEvent("keydown", true, true);
+      Object.defineProperty(e, "keyCode", { value: 84 });
+      Object.defineProperty(e, "ctrlKey", { value: true });
+      d.body.dispatchEvent(e);
+    } catch (x) { how = x.message; }
+    var opened = tabs.length === before + 1;
+    if (opened) { closeTab(activeId); activate(t.id); }
+    pass("shortcut inside a Classic page", opened, how);
+    next();
+  });
+
+  steps.push(function (next) {
     /* Did clicking a Bing result navigate the Classic frame? */
     if (!r.bingClick) { next(); return; }
     window.setTimeout(function () {
@@ -1924,6 +1951,21 @@ function runSelftest(out, withModern) {
               next();
             }
           }, 500);
+        }
+      }, 500);
+    });
+    steps.push(function (next) {
+      /* The host stops (crash, security software): its tabs come back in a new one. */
+      if (!Modern.installed()) { next(); return; }
+      var tab = activeTab(), started = now(), first = Modern.startedAt, stateFile = Modern.ipc + "\\state.txt";
+      Modern.send(["quit"]);
+      var wait = window.setInterval(function () {
+        var back = false;
+        try { back = Modern.startedAt !== first && new RegExp("^" + tab.id + "\\t").test(Store.readText(stateFile)); } catch (e) {}
+        if (back || now() - started > 60000) {
+          window.clearInterval(wait);
+          pass("modern: host restarts with its tabs", back, now() - started);
+          next();
         }
       }, 500);
     });
