@@ -198,17 +198,18 @@ function sharp(out, text, kind) {
  * The screen is read back through a terminal emulator (@xterm/headless), so
  * what is checked is where things land, not just that they were sent.
  */
-function interact(url, conptyDll = false) {
+function interact(url, conptyDll = false, prompt = '') {
   let Terminal;
   let pty;
   try { pty = require('node-pty'); ({ Terminal } = require('@xterm/headless')); } catch { console.log('interact: skipped (needs node-pty and @xterm/headless)'); return Promise.resolve(true); }
   return new Promise((resolve) => {
     const win = process.platform === 'win32';
     const env = { ...process.env, TERM: 'xterm-256color', DEBROWSER_TERMINAL_TRACE: '1' };
-    const name = `interact${conptyDll ? ', Windows Terminal\'s ConPTY' : ''}`;
+    const name = `interact${conptyDll ? ', Windows Terminal\'s ConPTY' : ''}${prompt ? `, typed at a cmd prompt: ${require('path').basename(prompt)}` : ''}`;
     delete env.WT_SESSION; delete env.KITTY_WINDOW_ID; delete env.TMUX;
     const args = [...extra, '--terminal', url];
-    const t = pty.spawn(win ? 'cmd.exe' : program, win ? ['/d', '/c', program, ...args] : args, { cols: COLS, rows: ROWS, env, name: env.TERM, useConptyDll: conptyDll });
+    // prompt: an interactive cmd.exe, the command typed into it, as a person does.
+    const t = pty.spawn(win ? 'cmd.exe' : program, win ? (prompt ? ['/d', '/k'] : ['/d', '/c', program, ...args]) : args, { cols: COLS, rows: ROWS, env, name: env.TERM, useConptyDll: conptyDll });
     const term = new Terminal({ cols: COLS, rows: ROWS, allowProposedApi: true });
     let exited = null;
     // Windows Terminal answers ConPTY's request for win32-input-mode (?9001h)
@@ -231,6 +232,7 @@ function interact(url, conptyDll = false) {
     const screen = () => lines().map((l, i) => `${String(i + 1).padStart(2)}|${l}`).join('\n');
     const whole = (l) => l.some((x) => /^\s{0,12}Debrowser, in your terminal\s*$/.test(x)) && l.some((x) => /^\s{0,12}Ctrl\+T new tab · Ctrl\+W close it/.test(x));
     const steps = [
+      ...(prompt ? [['the prompt', (l) => l.some((x) => />\s*$/.test(x)), () => key(`"${prompt}" ${args.join(' ')}\r`)]] : []),
       ['the first page', (l) => l.some((x) => x.includes(WORD)), () => { key('\x0c'); setTimeout(() => key(`${url}two\r`), 300); }],
       ['the address typed after Ctrl+L to load', (l) => l.some((x) => x.includes('otherword')), () => { t.resize(COLS + 40, ROWS + 10); term.resize(COLS + 40, ROWS + 10); }],
       ['the drawing to fill the bigger window (status on the last row, page as wide)', (l) => l.length === ROWS + 10 && /Ctrl\+Q quit/.test(l[ROWS + 9]) && l.some((x) => x.includes('otherword')), () => key('\x14')],
@@ -250,8 +252,9 @@ function interact(url, conptyDll = false) {
     let since = Date.now();
     const tick = setInterval(() => {
       if (at === steps.length) {
-        if (exited === null && Date.now() - since < 15000) return;
+        if (exited === null && !prompt && Date.now() - since < 15000) return;
         clearInterval(tick);
+        if (prompt) { if (exited === null) { try { t.kill(); } catch { /* gone */ } } exited = 0; }
         if (exited === null) { try { t.kill(); } catch { /* gone */ } console.error(`FAIL (${name}): Ctrl+Q did not quit`); return resolve(false); }
         try { require('fs').rmSync(require('path').join(require('os').homedir(), 'Downloads', 'e2e-download.txt'), { force: true }); } catch { /* not there */ }
         console.log(`${name}: keys sent ${win32Keys ? 'as win32-input-mode, like Windows Terminal' : 'as plain VT'}`);
@@ -275,7 +278,14 @@ function interact(url, conptyDll = false) {
 server.listen(0, '127.0.0.1', async () => {
   const url = `http://127.0.0.1:${server.address().port}/`;
   let ok = await interact(url);
-  if (process.platform === 'win32') ok = await interact(url, true) && ok;
+  if (process.platform === 'win32') {
+    ok = await interact(url, true) && ok;
+    // What a person does: `debrowser --terminal` typed at a prompt in Windows Terminal.
+    ok = await interact(url, true, program) && ok;
+    // Debrowser.exe typed at the prompt itself: the prompt does not wait for a windowed
+    // program and goes on reading the keyboard. Reported, not required.
+    await interact(url, true, require('path').resolve(program, '..', '..', '..', 'Debrowser.exe'));
+  }
   ok = await session(url, '') && ok;
   for (const kind of process.platform === 'win32' ? ['sixel'] : ['kitty', 'sixel']) if (ok) ok = await session(url, kind);
   if (ok) ok = await withLab(() => session(`${url}guard`, 'guard'));
