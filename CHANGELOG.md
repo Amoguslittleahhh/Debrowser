@@ -56,6 +56,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **A damaged Zen or Firefox session file is turned away at once.** Bringing over open tabs from a session file with a broken size field could make Debrowser try to set aside gigabytes of memory before noticing.
 - **Private windows read Tor's full list of circuits in long sessions.** Once Tor had built a hundred or so circuits, Debrowser stopped reading its circuit list part way, so it could miss which bridge had connected.
 - **Debrowser in a terminal no longer leaves an empty file after a cancelled download.** A download that was cancelled or failed left a 0-byte file under its name in your Downloads folder.
+- **Debrowser in a terminal keeps page text in place on pages that keep moving.** In the block view, a page with something always animating, such as a loading spinner, had its text read once and never again, so after scrolling or a change the words stayed where they first were. Text is now read again a moment after every change.
 
 ### Security
 

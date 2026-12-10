@@ -286,11 +286,15 @@ class Tab {
     return (t && t !== url ? t : url.replace(/^https?:\/\/(www\.)?/, '')) || 'New tab';
   }
 
-  /** The text moves with the page, so it is read again shortly after each repaint. */
+  /**
+   * The text moves with the page, so it is read again shortly after each repaint.
+   * Not pushed back by later repaints: at 15 frames a second a page that never
+   * stops animating (a spinner) would otherwise never be read again.
+   */
   queueText() {
-    if (this.browser.pictures) return;
-    clearTimeout(this.textTimer);
+    if (this.browser.pictures || this.textTimer) return;
     this.textTimer = setTimeout(async () => {
+      this.textTimer = null;
       if (this.closed) return;
       const texts = await this.wc.executeJavaScript(COLLECT_TEXT, true).catch(() => null);
       if (!Array.isArray(texts) || this.closed) return;

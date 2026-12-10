@@ -236,11 +236,9 @@ function holdSocket(t, details) {
   if (!wc || watchedPages.has(wc)) return;
   watchedPages.add(wc);
   const drop = () => { for (const [id, owner] of t.sockets) if (owner === details.webContentsId) t.sockets.delete(id); };
-  wc.on('did-start-navigation', (event, _url, inPlace, isMain) => {
-    const main = event && 'isMainFrame' in event ? event.isMainFrame : isMain;
-    const same = event && 'isSameDocument' in event ? event.isSameDocument : inPlace;
-    if (main && !same) drop();
-  });
+  // At commit, not start: a navigation that is then cancelled (a download
+  // link, "Stay on page") leaves the page and its sockets where they were.
+  wc.on('did-navigate', drop);
   wc.once('destroyed', drop);
 }
 
