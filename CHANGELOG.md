@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+A fix for Windows: no console window flashes up after an update.
+
+### Fixed
+
+- **Windows: no command window flashes up after an update.** The installer tidied up its own temporary file with a command that briefly opened a console window. It now runs hidden, and so do the small helper programs Debrowser starts.
+
 ## 3.0.0
 
 Debrowser 3.0.0 makes everyday browsing work better. Google sign-in, microsoft.com and Outlook work again, opening and closing many tabs no longer stutters, and the new tab page can have a wallpaper of your own. Private windows show the Tor circuit behind each site and change circuits over time without reloading. `debrowser --terminal` now draws pages as real pictures in Kitty, WezTerm, Ghostty, Windows Terminal and sixel terminals, and keeps up over SSH. A Labs setting can stop sites sending you somewhere you didn't choose.
@@ -22,7 +30,6 @@ Debrowser 3.0.0 makes everyday browsing work better. Google sign-in, microsoft.c
 
 ### Fixed
 
-- **Windows: no command window flashes up after an update.** The installer tidied up its own temporary file with a command that briefly opened a console window. It now runs hidden, and so do the small helper programs Debrowser starts.
 - **Built-in pages no longer fill the developer console with errors.** The new tab page loads its typefaces without blocked-font errors, and a site with no icon no longer logs a "Failed to load resource" error on the new tab page or in History. Nothing looks different.
 - **Report a problem opens a filled-in bug report.** It used to land on a GitHub "page not found" for anyone but the owner, and its prefilled text was dropped; it now opens the Bug form with the version, system and any error already filled in.
 
