@@ -227,7 +227,9 @@ function interact(url, conptyDll = false) {
         const col = l[row].indexOf('clickme') + 3;
         t.write(`\x1b[<0;${col};${row + 1}M`); t.write(`\x1b[<0;${col};${row + 1}m`);
       }],
-      ['the click to follow the link', (l) => l.some((x) => x.includes('thirdword')), () => t.write('\x11')]
+      ['the click to follow the link, and the memory meter in the status row', (l) => l.some((x) => x.includes('thirdword')) && /\d+ MB\s*$/.test(l[l.length - 1]), () => { t.write('\x0c'); setTimeout(() => t.write(`${url}file\r`), 300); }],
+      ['a download to be noticed', (l) => /Saved to .*e2e-download/.test(l[l.length - 1]), () => t.write('\x0f')],
+      ['Ctrl+O to list it', (l) => l.some((x) => x.includes('Downloads')) && l.some((x) => x.includes('e2e-download')), () => t.write('\x11')]
     ];
     let at = 0;
     let failed = false;
@@ -239,7 +241,7 @@ function interact(url, conptyDll = false) {
         if (exited === null) { try { t.kill(); } catch { /* gone */ } console.error(`FAIL (${name}): Ctrl+Q did not quit`); return resolve(false); }
         try { require('fs').rmSync(require('path').join(require('os').homedir(), 'Downloads', 'e2e-download.txt'), { force: true }); } catch { /* not there */ }
         if (failed) return resolve(false);
-        console.log(`PASS (${name}): address bar, resize, new tab after resize, link click`); return resolve(true);
+        console.log(`PASS (${name}): address bar, resize, new tab after resize, link click, memory meter, downloads list`); return resolve(true);
       }
       const [what, ok, then] = steps[at];
       const l = lines();
