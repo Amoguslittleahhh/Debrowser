@@ -215,13 +215,13 @@ function interact(url, conptyDll = false) {
     // and from then on sends every key as CSI Vk;Sc;Uc;Kd;Cs;Rc _, down and up.
     let win32Keys = false;
     t.onData((d) => { if (d.includes('\x1b[?9001h')) win32Keys = true; if (d.includes('\x1b[?9001l')) win32Keys = false; term.write(d); });
-    const VK = { '\r': 13, '\x1b': 27, '\t': 9, '\x7f': 8 };
+    const VK = { '\r': 13, '\x1b': 27, '\t': 9, '\x7f': 8, ' ': 32, '.': 190, ':': 186, '/': 191, '-': 189 };
     const key = (s) => {
       if (!win32Keys || s.startsWith('\x1b[<')) return t.write(s);
       for (const ch of s) {
         const c = ch.charCodeAt(0);
         const ctrl = c >= 1 && c <= 26 && ch !== '\r' && ch !== '\t';
-        const vk = VK[ch] || (ctrl ? 64 + c : ch.toUpperCase().charCodeAt(0));
+        const vk = VK[ch] || (ctrl ? 64 + c : /[a-z0-9]/i.test(ch) ? ch.toUpperCase().charCodeAt(0) : 0);
         const cs = ctrl ? 8 : /[A-Z:]/.test(ch) ? 16 : 0;
         t.write(`\x1b[${vk};0;${c};1;${cs};1_\x1b[${vk};0;${c};0;${cs};1_`);
       }
