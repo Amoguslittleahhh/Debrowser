@@ -872,8 +872,4 @@ function run(argv = process.argv) {
   app.whenReady().then(() => browser.start()).catch(bail);
 }
 
-<<<<<<< HEAD
 module.exports = { run, addressFor, freeName, monoCss, tabStrip, COLLECT_TEXT };
-=======
-module.exports = { run, addressFor, freeName, monoCss, tabStrip, downloadsPage, TerminalBrowser, COLLECT_TEXT };
->>>>>>> 028e0d2 (Terminal: downloads list (Ctrl+O) and a memory meter in the status row)
