@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 3.0.0
+
+Debrowser 3.0.0 makes everyday browsing work better. Google sign-in, microsoft.com and Outlook work again, opening and closing many tabs no longer stutters, and the new tab page can have a wallpaper of your own. Private windows show the Tor circuit behind each site and change circuits over time without reloading. `debrowser --terminal` now draws pages as real pictures in Kitty, WezTerm, Ghostty, Windows Terminal and sixel terminals, and keeps up over SSH. A Labs setting can stop sites sending you somewhere you didn't choose.
 
 ### New
 

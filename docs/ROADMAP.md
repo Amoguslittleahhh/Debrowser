@@ -9,7 +9,7 @@ Releases come when a batch of work is ready, not one small fix at a time.
 Fixes wait under `## Unreleased` in [CHANGELOG.md](../CHANGELOG.md) until the
 next release. A beta goes to the Beta update channel first when a change needs
 wider trying, and a release can be offered to a share of installs at first.
-The latest release is 2.7.0, on Electron 45.2.1 (Chromium 156) with Tor 16.0.1.
+The latest release is 3.0.0, on Electron 45.2.1 (Chromium 156) with Tor 16.0.1.
 
 ## Next release
 

@@ -11,7 +11,7 @@
 A web browser built around one idea: **a tab should hold the least memory and
 CPU it can get away with, and you should never be able to tell.** Built on
 Chromium 156 (through Electron 45), so real websites work. The current release
-is **2.7.0**; see [what's new](CHANGELOG.md).
+is **3.0.0**; see [what's new](CHANGELOG.md).
 
 - **Tabs that cost almost nothing in the background:** they sleep when you
   leave them, on a schedule you choose, and wake as you come back.
