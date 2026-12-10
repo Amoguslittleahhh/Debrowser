@@ -44,6 +44,7 @@ const server = http.createServer((req, res) => {
   if (req.url === '/guard') return res.end(`<title>${TITLE}</title><h1>${WORD}</h1><script>setTimeout(() => { location.href = 'http://localhost:${server.address().port}/there'; }, 1500)</script>`);
   if (req.url === '/there') return res.end('<title>arrived</title><h1>arrived</h1>');
   if (req.url === '/two') return res.end('<title>secondpage</title><body style="font:16px sans-serif"><h1>otherword</h1><p><a href="/three" style="font-size:24px">clickme</a></p>');
+  if (req.url === '/file') { res.setHeader('content-disposition', 'attachment; filename="e2e-download.txt"'); return res.end('downloaded'); }
   if (req.url === '/three') return res.end('<title>thirdpage</title><h1>thirdword</h1>');
   res.end(`<title>${TITLE}</title><body style="background:#fff;color:#000;font:24px serif"><h1>${WORD}</h1>` +
     `<script>setInterval(() => { document.title = getComputedStyle(document.querySelector('h1')).fontFamily.includes('monospace') ? 'mono' : '${TITLE}'; }, 200)</script>`);
@@ -152,6 +153,12 @@ async function withLab(fn) {
   }
 }
 
+/** The keys and mouse reports the browser last read (DEBROWSER_TERMINAL_TRACE). */
+function trace() {
+  const path = require('path');
+  try { return require('fs').readFileSync(path.join(profile(), 'Terminal', 'terminal.log'), 'utf8').split('\n').filter((l) => l.startsWith('input ')).slice(-8).join(' | '); } catch (err) { return err.message; }
+}
+
 /** The end of debrowser --terminal's log, which says what it took the terminal for. */
 function log() {
   const path = require('path');
@@ -191,16 +198,17 @@ function sharp(out, text, kind) {
  * The screen is read back through a terminal emulator (@xterm/headless), so
  * what is checked is where things land, not just that they were sent.
  */
-function interact(url) {
+function interact(url, conptyDll = false) {
   let Terminal;
   let pty;
   try { pty = require('node-pty'); ({ Terminal } = require('@xterm/headless')); } catch { console.log('interact: skipped (needs node-pty and @xterm/headless)'); return Promise.resolve(true); }
   return new Promise((resolve) => {
     const win = process.platform === 'win32';
-    const env = { ...process.env, TERM: 'xterm-256color' };
+    const env = { ...process.env, TERM: 'xterm-256color', DEBROWSER_TERMINAL_TRACE: '1' };
+    const name = `interact${conptyDll ? ', Windows Terminal\'s ConPTY' : ''}`;
     delete env.WT_SESSION; delete env.KITTY_WINDOW_ID; delete env.TMUX;
     const args = [...extra, '--terminal', url];
-    const t = pty.spawn(win ? 'cmd.exe' : program, win ? ['/d', '/c', program, ...args] : args, { cols: COLS, rows: ROWS, env, name: env.TERM });
+    const t = pty.spawn(win ? 'cmd.exe' : program, win ? ['/d', '/c', program, ...args] : args, { cols: COLS, rows: ROWS, env, name: env.TERM, useConptyDll: conptyDll });
     const term = new Terminal({ cols: COLS, rows: ROWS, allowProposedApi: true });
     let exited = null;
     t.onData((d) => term.write(d));
@@ -226,18 +234,19 @@ function interact(url) {
       if (at === steps.length) {
         if (exited === null && Date.now() - since < 15000) return;
         clearInterval(tick);
-        if (exited === null) { try { t.kill(); } catch { /* gone */ } console.error('FAIL (interact): Ctrl+Q did not quit'); return resolve(false); }
+        if (exited === null) { try { t.kill(); } catch { /* gone */ } console.error(`FAIL (${name}): Ctrl+Q did not quit`); return resolve(false); }
+        try { require('fs').rmSync(require('path').join(require('os').homedir(), 'Downloads', 'e2e-download.txt'), { force: true }); } catch { /* not there */ }
         if (failed) return resolve(false);
-        console.log('PASS (interact): address bar, resize, new tab after resize, link click'); return resolve(true);
+        console.log(`PASS (${name}): address bar, resize, new tab after resize, link click`); return resolve(true);
       }
       const [what, ok, then] = steps[at];
       const l = lines();
-      if (ok(l)) { console.log(`interact: ${what}: ok`); at++; since = Date.now(); setTimeout(() => then(l), 400); return; }
-      if (exited !== null) { clearInterval(tick); console.error(`FAIL (interact): exited waiting for ${what}`); return resolve(false); }
+      if (ok(l)) { console.log(`${name}: ${what}: ok`); at++; since = Date.now(); setTimeout(() => then(l), 400); return; }
+      if (exited !== null) { clearInterval(tick); console.error(`FAIL (${name}): exited waiting for ${what}`); return resolve(false); }
       if (Date.now() - since > 45000) {
         // Each check is reported; the rest still run.
         failed = true;
-        console.error(`FAIL (interact): waiting for ${what}\nterminal.log: ${log()}\n--- screen ---\n${screen()}`);
+        console.error(`FAIL (${name}): waiting for ${what}\ninput seen: ${trace()}\n--- screen ---\n${screen()}`);
         at++; since = Date.now(); then(l);
       }
     }, 250);
@@ -247,6 +256,7 @@ function interact(url) {
 server.listen(0, '127.0.0.1', async () => {
   const url = `http://127.0.0.1:${server.address().port}/`;
   let ok = await interact(url);
+  if (process.platform === 'win32') ok = await interact(url, true) && ok;
   ok = await session(url, '') && ok;
   for (const kind of process.platform === 'win32' ? ['sixel'] : ['kitty', 'sixel']) if (ok) ok = await session(url, kind);
   if (ok) ok = await withLab(() => session(`${url}guard`, 'guard'));
