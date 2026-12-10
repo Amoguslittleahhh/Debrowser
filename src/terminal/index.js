@@ -33,7 +33,7 @@ let guardPrefs = null;
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'a site'; } };
 
 const { CELL_W, CELL_H } = render;
-const HELP_KEYS = 'Ctrl+T tab · Ctrl+W close · Ctrl+L address · Ctrl+F find · Ctrl+Q quit';
+const HELP_KEYS = 'Ctrl+T tab · Ctrl+W close · Ctrl+L address · Ctrl+F find · Ctrl+O downloads · Ctrl+Q quit';
 
 /** What a page may have without asking: there is no one to ask. */
 const PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen']);
@@ -184,12 +184,30 @@ const START_PAGE = `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype
 <p><b>Ctrl+L</b> type an address or a search<br><b>Alt+←</b> back · <b>Alt+→</b> forward · <b>Ctrl+R</b> reload<br>
 <b>Click</b> links and fields, or <b>Tab</b> to them · <b>scroll</b> with the wheel, the arrows or Page Up/Down</p>
 <p><b>Ctrl+T</b> new tab · <b>Ctrl+W</b> close it · <b>Alt+1</b>…<b>9</b> or <b>Ctrl+Page Up/Down</b> to change tab<br>
-<b>Ctrl+F</b> find on the page · <b>Ctrl+Q</b> quit</p>
+<b>Ctrl+F</b> find on the page · <b>Ctrl+O</b> downloads · <b>Ctrl+Q</b> quit</p>
 <p style="color:#a5a5a5">A separate profile from the desktop browser: nothing you do here shows up there.</p></body>`)}`;
 
 const TAB_ROW = 1;
 const NAV_ROW = 2;
 const PAGE_TOP = 3;
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const sizeOf = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`);
+
+/** The Ctrl+O page: downloads now and before, newest first. Pure, for the test suite. */
+function downloadsPage(list) {
+  const rows = list.map((d) => {
+    const done = d.state === 'completed';
+    const status = d.state === 'progressing' ? `${sizeOf(d.received)}${d.total ? ` of ${sizeOf(d.total)}` : ''}` : done ? sizeOf(d.total || d.received) : d.state;
+    return `<li style="margin:0 0 14px"><b>${esc(d.name)}</b> · ${esc(status)}<br><span style="color:#a5a5a5">${esc(done ? d.file : d.url)}</span></li>`;
+  }).join('');
+  return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><title>Downloads</title>
+<body style="margin:0;padding:32px 40px;background:#16171a;color:#eae7e0;font:16px/1.6 sans-serif">
+<h1 style="font-size:28px;margin:0 0 12px">Downloads</h1>
+${rows ? `<ul style="list-style:none;padding:0">${rows}</ul>` : '<p style="color:#a5a5a5">Files you download will be listed here.</p>'}</body>`)}`;
+}
+
+const DOWNLOADS_AT = `data:text/html;charset=utf-8,${encodeURIComponent('<!doctype html><title>Downloads</title>')}`;
 
 const fit = (s, n) => (s.length > n ? `${s.slice(0, Math.max(0, n - 1))}…` : s.padEnd(n));
 
@@ -279,6 +297,9 @@ class Tab {
   }
 
   get front() { return this.browser.current === this; }
+
+  /** Pages cannot open data: addresses themselves, so this one is ours. */
+  showsDownloads() { return !this.closed && this.wc.getURL().startsWith(DOWNLOADS_AT); }
 
   title() {
     const t = this.wc.getTitle();
@@ -410,16 +431,63 @@ class TerminalBrowser {
     session.defaultSession.on('will-download', (event, item) => {
       const file = freeName(app.getPath('downloads'), item.getFilename());
       item.setSavePath(file);
-      this.notice = `Downloading ${item.getFilename()}…`;
+      const entry = { name: item.getFilename(), file, url: item.getURL(), state: 'progressing', received: 0, total: item.getTotalBytes() };
+      this.downloads.unshift(entry);
+      this.downloadsChanged(true);
+      this.notice = `Downloading ${item.getFilename()}…  ·  Ctrl+O downloads`;
       this.drawBars();
+      item.on('updated', () => { entry.received = item.getReceivedBytes(); entry.total = item.getTotalBytes(); this.downloadsChanged(); });
       item.once('done', (e, state) => {
+        Object.assign(entry, { state, received: item.getReceivedBytes() });
+        this.downloadsChanged(true);
         this.notice = state === 'completed' ? `Saved to ${file.replace(os.homedir(), '~')}` : `Download ${state}`;
         // A cancelled or failed download leaves no empty file behind under the name freeName claimed.
         if (state !== 'completed') { try { const fs = require('fs'); if (fs.statSync(file).size === 0) fs.unlinkSync(file); } catch { /* already gone */ } }
         this.drawBars();
       });
     });
+    this.memoryTimer = setInterval(() => this.measureMemory(), 3000);
+    this.memoryTimer.unref();
     this.openTab(this.startUrl);
+  }
+
+  /** Downloads from before, in this profile (Debrowser/Terminal/downloads.json). */
+  get downloads() {
+    if (!this._downloads) {
+      try { this._downloads = JSON.parse(require('fs').readFileSync(path.join(app.getPath('userData'), 'downloads.json'), 'utf8')); } catch { this._downloads = []; }
+      // One cut short by quitting is not still going.
+      for (const d of this._downloads) if (d.state === 'progressing') d.state = 'interrupted';
+    }
+    return this._downloads;
+  }
+
+  /** Saves the list when a download starts or ends, and redraws an open Downloads tab (at most once a second). */
+  downloadsChanged(save) {
+    if (save) {
+      this.downloads.length = Math.min(this.downloads.length, 200);
+      try { require('fs').writeFileSync(path.join(app.getPath('userData'), 'downloads.json'), JSON.stringify(this.downloads)); } catch { /* listed until quit, then */ }
+    }
+    if (this.downloadsTimer) return;
+    this.downloadsTimer = setTimeout(() => {
+      this.downloadsTimer = null;
+      for (const tab of this.tabs) if (tab.showsDownloads()) tab.wc.loadURL(downloadsPage(this.downloads)).catch(() => {});
+    }, 1000);
+  }
+
+  /** Ctrl+O: the Downloads tab, opened or brought to the front. */
+  showDownloads() {
+    const open = this.tabs.find((t) => t.showsDownloads());
+    if (open) { this.select(open); return; }
+    this.openTab(downloadsPage(this.downloads));
+  }
+
+  /** What the whole browser holds in memory, as the desktop toolbar's meter counts it. */
+  measureMemory() {
+    const { footprintMB } = require('../main/memory');
+    let mb = 0;
+    for (const p of app.getAppMetrics()) mb += footprintMB(p.pid, (p.memory && p.memory.workingSetSize || 0) / 1024);
+    const shown = mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
+    if (shown !== this.memory) { this.memory = shown; if (!this.finding) this.drawBars(); }
   }
 
   openTab(url, at = this.tabs.length) {
@@ -579,7 +647,8 @@ class TerminalBrowser {
     } else {
       const status = this.notice || this.current.status || this.current.title();
       const place = this.tabs.length > 1 ? `[${this.tabs.indexOf(this.current) + 1}/${this.tabs.length}] ` : '';
-      foot = `${sgr([200, 196, 188], base)}${fit(`${place}${status}  ·  ${HELP_KEYS}`, cols)}`;
+      const meter = this.memory ? ` ${this.memory} ` : '';
+      foot = `${sgr([200, 196, 188], base)}${fit(`${place}${status}  ·  ${HELP_KEYS}`, cols - meter.length)}${sgr([234, 231, 224], [26, 26, 23])}${meter}`;
     }
     this.out.write(`\x1b[${this.rows};1H${foot}\x1b[0m`);
     this.placeCursor();
@@ -613,6 +682,7 @@ class TerminalBrowser {
     if (ev.ctrl && k === 'g' && this.pendingGo) { const go = this.pendingGo; this.pendingGo = null; this.notice = ''; go(); return true; }
     if (ev.ctrl && k === 't') { this.openTab(START_PAGE); this.editing = ''; this.drawBars(); return true; }
     if (ev.ctrl && k === 'w') { this.editing = null; this.closeTab(); return true; }
+    if (ev.ctrl && k === 'o') { this.editing = null; this.showDownloads(); return true; }
     if (ev.ctrl && (k === 'PageDown' || k === 'PageUp')) { this.step(k === 'PageDown' ? 1 : -1); return true; }
     if (ev.alt && /^[1-9]$/.test(k)) {
       const n = Number(k);
@@ -802,4 +872,8 @@ function run(argv = process.argv) {
   app.whenReady().then(() => browser.start()).catch(bail);
 }
 
+<<<<<<< HEAD
 module.exports = { run, addressFor, freeName, monoCss, tabStrip, COLLECT_TEXT };
+=======
+module.exports = { run, addressFor, freeName, monoCss, tabStrip, downloadsPage, TerminalBrowser, COLLECT_TEXT };
+>>>>>>> 028e0d2 (Terminal: downloads list (Ctrl+O) and a memory meter in the status row)
