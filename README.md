@@ -6,7 +6,7 @@
 > run can be blocked while that check finishes. If SmartScreen says "Windows protected your PC" instead,
 > choose More info → Run anyway. [Why the builds are unsigned](#code-signing-policy)
 
-![Debrowser in its default design, Ledger, on a new tab](docs/screenshots/hero.png)
+![Debrowser in the Calm design, dark, on a new tab](docs/screenshots/hero.png)
 
 A web browser built around one idea: **a tab should hold the least memory and
 CPU it can get away with, and you should never be able to tell.** Built on
