@@ -57,12 +57,15 @@
     -ms-transition: background-color .12s; transition: background-color .12s;
   }
   .tab .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 8px 1px 0; vertical-align: middle; }
-  .tab .x { display: inline-block; width: 18px; height: 18px; line-height: 17px; text-align: center; border-radius: 4px; margin-left: 6px; font-size: 14px; }
+  /* Floated so the close button stays visible when narrow tabs cut their titles short. */
+  .tab .x { float: right; width: 18px; height: 18px; line-height: 17px; text-align: center; border-radius: 4px; margin: 6px 0 0 6px; font-size: 14px; }
   #addtab { display: inline-block; vertical-align: top; padding: 7px; border-radius: 6px; cursor: pointer; }
 
   #bar { display: -ms-flexbox; display: flex; -ms-flex-align: center; align-items: center; padding: 6px 8px; }
   .ib { background: transparent; border: 0; padding: 7px; border-radius: 6px; margin-right: 2px; }
   #url { -ms-flex: 1; flex: 1; height: 30px; padding: 0 14px; margin: 0 6px; font: inherit; outline: none; }
+  /* IE's own clear button sat on top of the star. */
+  input::-ms-clear { display: none; }
   #star { margin-left: -44px; margin-right: 14px; } /* inside the address field, as in Debrowser */
   #engine { background: transparent; height: 26px; padding: 0 10px; font-size: 12px; margin-right: 4px; }
 
