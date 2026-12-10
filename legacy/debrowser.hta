@@ -1068,7 +1068,7 @@ function activate(id) {
   }
   setVisible(tab, !panelOpen);
   showModernView();
-  showUrl(tab);
+  showUrl(tab, true);
   enforceCap();
   renderStrip();
   dirty.session = true;
@@ -1555,10 +1555,11 @@ function renderStatus() {
   document.getElementById("status").innerHTML = parts.join(" &middot; ");
 }
 
-function showUrl(tab) {
+/* force: another tab is shown now, so half-typed text in the field belongs to none. */
+function showUrl(tab, force) {
   if (tab.id !== activeId) return;
   var url = document.getElementById("url");
-  if (document.activeElement !== url) url.value = tab.url;
+  if (force || document.activeElement !== url) url.value = tab.url;
   var star = document.getElementById("star");
   var on = bookmarkIndex(tab.url) >= 0;
   star.className = on ? "ib on" : "ib";
@@ -1731,6 +1732,8 @@ document.getElementById("url").onkeydown = function (ev) {
   if (t) navigate(t, target); else newTab(target);
   this.blur();
 };
+/* Leaving the field without pressing Enter puts the page's address back. */
+document.getElementById("url").onblur = function () { var t = activeTab(); if (t) this.value = t.url; };
 document.getElementById("panel").onclick = function (ev) {
   var el = (ev || window.event).srcElement;
   while (el && el !== this && !el.getAttribute("data-act")) el = el.parentNode;
@@ -1879,6 +1882,7 @@ function runSelftest(out, withModern) {
     var opened = tabs.length === before + 1;
     if (opened) { closeTab(activeId); activate(t.id); }
     pass("shortcut inside a Classic page", opened, how);
+    pass("address bar shows the tab after switching", document.getElementById("url").value === t.url, document.getElementById("url").value);
     next();
   });
 
