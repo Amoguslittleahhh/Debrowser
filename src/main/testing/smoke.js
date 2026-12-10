@@ -6610,6 +6610,10 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     runCommand('apply-light-graphics', { on: true });
     const on = { motion: prefs.get('reduceMotion'), prefetch: prefs.get('hoverPrefetch'), flag: prefs.all().lightGraphics,
       saver: governor.saver, leaf: shell.saver === true };
+    // The leaf drawn in the toolbar, not only the flag: it followed the pace once.
+    await new Promise((r) => setTimeout(r, 400));
+    on.leaf = on.leaf || await shell.chromeView.webContents.executeJavaScript(
+      "!document.getElementById('meter-leaf').hasAttribute('hidden')").catch(() => true);
     runCommand('set-pref', { key: 'reduceMotion', value: false });
     const kept = prefs.get('reduceMotion') === false;
     runCommand('apply-light-graphics', { on: false });

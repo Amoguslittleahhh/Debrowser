@@ -936,7 +936,9 @@ function main() {
    */
   const stateFor = (w, state) => {
     const mine = new Set(w.tabs.all().map((t) => t.id));
-    const out = { ...withExtras(state, w.shell), windowCount: windows.length, windowColor: w.color, windowName: windowName(w) };
+    // The leaf is battery mode's alone: light graphics shares its pace
+    // (governor.saver) but not its leaf.
+    const out = { ...withExtras(state, w.shell), saver: w.shell.saver === true, windowCount: windows.length, windowColor: w.color, windowName: windowName(w) };
     if (Array.isArray(state.tabs)) out.tabs = state.tabs.filter((t) => mine.has(t.id));
     const front = w.tabs.activeTab();
     if (out.spaces && front && front.spaceId) out.spaces = { ...out.spaces, activeId: front.spaceId };
@@ -2296,6 +2298,10 @@ function main() {
       applySaver();
       powerMonitor.on('on-battery', applySaver);
       powerMonitor.on('on-ac', applySaver);
+      // A plug-in missed while asleep, or an event Windows never sent, would
+      // leave the leaf up on charge: read the power source again now and then.
+      powerMonitor.on('resume', applySaver);
+      setInterval(applySaver, 30_000).unref?.();
       governor.applySaver = applySaver;
     }
 
