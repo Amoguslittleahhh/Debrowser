@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Fixes for Windows: no console window flashes up after an update, and `debrowser --terminal` follows the window when it is resized, and the battery leaf no longer shows while a laptop is plugged in.
+Fixes: on Windows no console window flashes up after an update and `debrowser --terminal` follows the window when it is resized; and the battery leaf no longer shows while a laptop is plugged in.
 
 ### Fixed
 
