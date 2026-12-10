@@ -43,6 +43,8 @@ const server = http.createServer((req, res) => {
   // The redirect guard: a page that sends you to another site on a timer, with no click.
   if (req.url === '/guard') return res.end(`<title>${TITLE}</title><h1>${WORD}</h1><script>setTimeout(() => { location.href = 'http://localhost:${server.address().port}/there'; }, 1500)</script>`);
   if (req.url === '/there') return res.end('<title>arrived</title><h1>arrived</h1>');
+  if (req.url === '/two') return res.end('<title>secondpage</title><body style="font:16px sans-serif"><h1>otherword</h1><p><a href="/three" style="font-size:24px">clickme</a></p>');
+  if (req.url === '/three') return res.end('<title>thirdpage</title><h1>thirdword</h1>');
   res.end(`<title>${TITLE}</title><body style="background:#fff;color:#000;font:24px serif"><h1>${WORD}</h1>` +
     `<script>setInterval(() => { document.title = getComputedStyle(document.querySelector('h1')).fontFamily.includes('monospace') ? 'mono' : '${TITLE}'; }, 200)</script>`);
 });
@@ -182,9 +184,70 @@ function sharp(out, text, kind) {
   return '';
 }
 
+/**
+ * Use, the way a person does, in a terminal that changes size: the address
+ * typed after Ctrl+L, the window made bigger (the drawing must fill it), a
+ * new tab after that (its words must stay on their lines), a click on a link.
+ * The screen is read back through a terminal emulator (@xterm/headless), so
+ * what is checked is where things land, not just that they were sent.
+ */
+function interact(url) {
+  let Terminal;
+  let pty;
+  try { pty = require('node-pty'); ({ Terminal } = require('@xterm/headless')); } catch { console.log('interact: skipped (needs node-pty and @xterm/headless)'); return Promise.resolve(true); }
+  return new Promise((resolve) => {
+    const win = process.platform === 'win32';
+    const env = { ...process.env, TERM: 'xterm-256color' };
+    delete env.WT_SESSION; delete env.KITTY_WINDOW_ID; delete env.TMUX;
+    const args = [...extra, '--terminal', url];
+    const t = pty.spawn(win ? 'cmd.exe' : program, win ? ['/d', '/c', program, ...args] : args, { cols: COLS, rows: ROWS, env, name: env.TERM });
+    const term = new Terminal({ cols: COLS, rows: ROWS, allowProposedApi: true });
+    let exited = null;
+    t.onData((d) => term.write(d));
+    t.onExit(({ exitCode }) => { exited = exitCode; });
+    const lines = () => { const b = term.buffer.active; const l = []; for (let i = 0; i < term.rows; i++) l.push((b.getLine(b.viewportY + i) || { translateToString: () => '' }).translateToString(true).replace(/[▀▄█]/g, ' ')); return l; };
+    const screen = () => lines().map((l, i) => `${String(i + 1).padStart(2)}|${l}`).join('\n');
+    const steps = [
+      ['the first page', (l) => l.some((x) => x.includes(WORD)), () => { t.write('\x0c'); setTimeout(() => t.write(`${url}two\r`), 300); }],
+      ['the address typed after Ctrl+L to load', (l) => l.some((x) => x.includes('otherword')), () => { t.resize(COLS + 40, ROWS + 10); term.resize(COLS + 40, ROWS + 10); }],
+      ['the drawing to fill the bigger window (status on the last row, page as wide)', (l) => l.length === ROWS + 10 && /Ctrl\+Q quit/.test(l[ROWS + 9]) && l.some((x) => x.includes('otherword')), () => t.write('\x14')],
+      ['a new tab after the resize, its lines whole', (l) => l.some((x) => /^\s{0,12}Debrowser, in your terminal\s*$/.test(x)) && l.some((x) => /^\s{0,12}Ctrl\+T new tab · Ctrl\+W close it/.test(x)), () => t.write('\x17')],
+      ['back on the page, then a click on its link', (l) => l.some((x) => x.includes('clickme')), (l) => {
+        const row = l.findIndex((x) => x.includes('clickme'));
+        const col = l[row].indexOf('clickme') + 3;
+        t.write(`\x1b[<0;${col};${row + 1}M`); t.write(`\x1b[<0;${col};${row + 1}m`);
+      }],
+      ['the click to follow the link', (l) => l.some((x) => x.includes('thirdword')), () => t.write('\x11')]
+    ];
+    let at = 0;
+    let failed = false;
+    let since = Date.now();
+    const tick = setInterval(() => {
+      if (at === steps.length) {
+        if (exited === null && Date.now() - since < 15000) return;
+        clearInterval(tick);
+        if (exited === null) { try { t.kill(); } catch { /* gone */ } console.error('FAIL (interact): Ctrl+Q did not quit'); return resolve(false); }
+        if (failed) return resolve(false);
+        console.log('PASS (interact): address bar, resize, new tab after resize, link click'); return resolve(true);
+      }
+      const [what, ok, then] = steps[at];
+      const l = lines();
+      if (ok(l)) { console.log(`interact: ${what}: ok`); at++; since = Date.now(); setTimeout(() => then(l), 400); return; }
+      if (exited !== null) { clearInterval(tick); console.error(`FAIL (interact): exited waiting for ${what}`); return resolve(false); }
+      if (Date.now() - since > 45000) {
+        // Each check is reported; the rest still run.
+        failed = true;
+        console.error(`FAIL (interact): waiting for ${what}\nterminal.log: ${log()}\n--- screen ---\n${screen()}`);
+        at++; since = Date.now(); then(l);
+      }
+    }, 250);
+  });
+}
+
 server.listen(0, '127.0.0.1', async () => {
   const url = `http://127.0.0.1:${server.address().port}/`;
-  let ok = await session(url, '');
+  let ok = await interact(url);
+  ok = await session(url, '') && ok;
   for (const kind of process.platform === 'win32' ? ['sixel'] : ['kitty', 'sixel']) if (ok) ok = await session(url, kind);
   if (ok) ok = await withLab(() => session(`${url}guard`, 'guard'));
   server.close();
