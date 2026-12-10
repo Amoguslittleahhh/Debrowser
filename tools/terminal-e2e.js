@@ -211,25 +211,39 @@ function interact(url, conptyDll = false) {
     const t = pty.spawn(win ? 'cmd.exe' : program, win ? ['/d', '/c', program, ...args] : args, { cols: COLS, rows: ROWS, env, name: env.TERM, useConptyDll: conptyDll });
     const term = new Terminal({ cols: COLS, rows: ROWS, allowProposedApi: true });
     let exited = null;
-    t.onData((d) => term.write(d));
+    // Windows Terminal answers ConPTY's request for win32-input-mode (?9001h)
+    // and from then on sends every key as CSI Vk;Sc;Uc;Kd;Cs;Rc _, down and up.
+    let win32Keys = false;
+    t.onData((d) => { if (d.includes('\x1b[?9001h')) win32Keys = true; if (d.includes('\x1b[?9001l')) win32Keys = false; term.write(d); });
+    const VK = { '\r': 13, '\x1b': 27, '\t': 9, '\x7f': 8 };
+    const key = (s) => {
+      if (!win32Keys || s.startsWith('\x1b[<')) return t.write(s);
+      for (const ch of s) {
+        const c = ch.charCodeAt(0);
+        const ctrl = c >= 1 && c <= 26 && ch !== '\r' && ch !== '\t';
+        const vk = VK[ch] || (ctrl ? 64 + c : ch.toUpperCase().charCodeAt(0));
+        const cs = ctrl ? 8 : /[A-Z:]/.test(ch) ? 16 : 0;
+        t.write(`\x1b[${vk};0;${c};1;${cs};1_\x1b[${vk};0;${c};0;${cs};1_`);
+      }
+    };
     t.onExit(({ exitCode }) => { exited = exitCode; });
     const lines = () => { const b = term.buffer.active; const l = []; for (let i = 0; i < term.rows; i++) l.push((b.getLine(b.viewportY + i) || { translateToString: () => '' }).translateToString(true).replace(/[▀▄█]/g, ' ')); return l; };
     const screen = () => lines().map((l, i) => `${String(i + 1).padStart(2)}|${l}`).join('\n');
     const whole = (l) => l.some((x) => /^\s{0,12}Debrowser, in your terminal\s*$/.test(x)) && l.some((x) => /^\s{0,12}Ctrl\+T new tab · Ctrl\+W close it/.test(x));
     const steps = [
-      ['the first page', (l) => l.some((x) => x.includes(WORD)), () => { t.write('\x0c'); setTimeout(() => t.write(`${url}two\r`), 300); }],
+      ['the first page', (l) => l.some((x) => x.includes(WORD)), () => { key('\x0c'); setTimeout(() => key(`${url}two\r`), 300); }],
       ['the address typed after Ctrl+L to load', (l) => l.some((x) => x.includes('otherword')), () => { t.resize(COLS + 40, ROWS + 10); term.resize(COLS + 40, ROWS + 10); }],
-      ['the drawing to fill the bigger window (status on the last row, page as wide)', (l) => l.length === ROWS + 10 && /Ctrl\+Q quit/.test(l[ROWS + 9]) && l.some((x) => x.includes('otherword')), () => t.write('\x14')],
+      ['the drawing to fill the bigger window (status on the last row, page as wide)', (l) => l.length === ROWS + 10 && /Ctrl\+Q quit/.test(l[ROWS + 9]) && l.some((x) => x.includes('otherword')), () => key('\x14')],
       ['a new tab after the resize, its lines whole', whole, () => { t.resize(COLS - 10, ROWS - 4); term.resize(COLS - 10, ROWS - 4); }],
-      ['the drawing to fit a smaller window, lines still whole', (l) => l.length === ROWS - 4 && /Ctrl\+T tab/.test(l[ROWS - 5]) && whole(l), () => t.write('\x17')],
+      ['the drawing to fit a smaller window, lines still whole', (l) => l.length === ROWS - 4 && /Ctrl\+T tab/.test(l[ROWS - 5]) && whole(l), () => key('\x17')],
       ['back on the page, then a click on its link', (l) => l.some((x) => x.includes('clickme')), (l) => {
         const row = l.findIndex((x) => x.includes('clickme'));
         const col = l[row].indexOf('clickme') + 3;
-        t.write(`\x1b[<0;${col};${row + 1}M`); t.write(`\x1b[<0;${col};${row + 1}m`);
+        key(`\x1b[<0;${col};${row + 1}M`); key(`\x1b[<0;${col};${row + 1}m`);
       }],
-      ['the click to follow the link, and the memory meter in the status row', (l) => l.some((x) => x.includes('thirdword')) && /\d+ MB\s*$/.test(l[l.length - 1]), () => { t.write('\x0c'); setTimeout(() => t.write(`${url}file\r`), 300); }],
-      ['a download to be noticed', (l) => /Saved to .*e2e-download/.test(l[l.length - 1]), () => t.write('\x0f')],
-      ['Ctrl+O to list it', (l) => l.some((x) => x.includes('Downloads')) && l.some((x) => x.includes('e2e-download')), () => t.write('\x11')]
+      ['the click to follow the link, and the memory meter in the status row', (l) => l.some((x) => x.includes('thirdword')) && /\d+ MB\s*$/.test(l[l.length - 1]), () => { key('\x0c'); setTimeout(() => key(`${url}file\r`), 300); }],
+      ['a download to be noticed', (l) => /Saved to .*e2e-download/.test(l[l.length - 1]), () => key('\x0f')],
+      ['Ctrl+O to list it', (l) => l.some((x) => x.includes('Downloads')) && l.some((x) => x.includes('e2e-download')), () => key('\x11')]
     ];
     let at = 0;
     let failed = false;
@@ -240,6 +254,7 @@ function interact(url, conptyDll = false) {
         clearInterval(tick);
         if (exited === null) { try { t.kill(); } catch { /* gone */ } console.error(`FAIL (${name}): Ctrl+Q did not quit`); return resolve(false); }
         try { require('fs').rmSync(require('path').join(require('os').homedir(), 'Downloads', 'e2e-download.txt'), { force: true }); } catch { /* not there */ }
+        console.log(`${name}: keys sent ${win32Keys ? 'as win32-input-mode, like Windows Terminal' : 'as plain VT'}`);
         if (failed) return resolve(false);
         console.log(`PASS (${name}): address bar, resize, new tab after resize, link click, memory meter, downloads list`); return resolve(true);
       }
@@ -250,7 +265,7 @@ function interact(url, conptyDll = false) {
       if (Date.now() - since > 45000) {
         // Each check is reported; the rest still run.
         failed = true;
-        console.error(`FAIL (${name}): waiting for ${what}\ninput seen: ${trace()}\n--- screen ---\n${screen()}`);
+        console.error(`FAIL (${name}, keys ${win32Keys ? 'win32-input-mode' : 'VT'}): waiting for ${what}\ninput seen: ${trace()}\n--- screen ---\n${screen()}`);
         at++; since = Date.now(); then(l);
       }
     }, 250);
