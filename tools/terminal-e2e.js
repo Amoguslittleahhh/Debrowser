@@ -215,11 +215,13 @@ function interact(url, conptyDll = false) {
     t.onExit(({ exitCode }) => { exited = exitCode; });
     const lines = () => { const b = term.buffer.active; const l = []; for (let i = 0; i < term.rows; i++) l.push((b.getLine(b.viewportY + i) || { translateToString: () => '' }).translateToString(true).replace(/[▀▄█]/g, ' ')); return l; };
     const screen = () => lines().map((l, i) => `${String(i + 1).padStart(2)}|${l}`).join('\n');
+    const whole = (l) => l.some((x) => /^\s{0,12}Debrowser, in your terminal\s*$/.test(x)) && l.some((x) => /^\s{0,12}Ctrl\+T new tab · Ctrl\+W close it/.test(x));
     const steps = [
       ['the first page', (l) => l.some((x) => x.includes(WORD)), () => { t.write('\x0c'); setTimeout(() => t.write(`${url}two\r`), 300); }],
       ['the address typed after Ctrl+L to load', (l) => l.some((x) => x.includes('otherword')), () => { t.resize(COLS + 40, ROWS + 10); term.resize(COLS + 40, ROWS + 10); }],
       ['the drawing to fill the bigger window (status on the last row, page as wide)', (l) => l.length === ROWS + 10 && /Ctrl\+Q quit/.test(l[ROWS + 9]) && l.some((x) => x.includes('otherword')), () => t.write('\x14')],
-      ['a new tab after the resize, its lines whole', (l) => l.some((x) => /^\s{0,12}Debrowser, in your terminal\s*$/.test(x)) && l.some((x) => /^\s{0,12}Ctrl\+T new tab · Ctrl\+W close it/.test(x)), () => t.write('\x17')],
+      ['a new tab after the resize, its lines whole', whole, () => { t.resize(COLS - 10, ROWS - 4); term.resize(COLS - 10, ROWS - 4); }],
+      ['the drawing to fit a smaller window, lines still whole', (l) => l.length === ROWS - 4 && /Ctrl\+T tab/.test(l[ROWS - 5]) && whole(l), () => t.write('\x17')],
       ['back on the page, then a click on its link', (l) => l.some((x) => x.includes('clickme')), (l) => {
         const row = l.findIndex((x) => x.includes('clickme'));
         const col = l[row].indexOf('clickme') + 3;
