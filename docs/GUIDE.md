@@ -286,7 +286,8 @@ Where the command is:
 In kitty, WezTerm, Ghostty, Windows Terminal 1.22 or newer and terminals with sixel graphics, each page is
 shown as a real picture at the window's own size, with the site's fonts and
 images (`DEBROWSER_TERMINAL_GRAPHICS=kitty`, `sixel` or `blocks` forces one;
-inside tmux it is always blocks). Elsewhere the picture - layout,
+inside tmux it is always blocks). Only the parts of the picture that change are
+sent, so it keeps up over SSH and slow connections. Elsewhere the picture - layout,
 colours, buttons, images - is in coloured half blocks, two to a character, and
 the words are laid over it as real characters, so they read sharply and can be
 copied (with Shift held as you drag, in most terminals). Every page is shown in the terminal's own

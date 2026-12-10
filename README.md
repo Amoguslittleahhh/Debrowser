@@ -60,7 +60,7 @@ curl -fsSL https://amoguslittleahhh.github.io/Debrowser/install.sh | sh
 
 It installs the right package for your system (on Arch, a `debrowser-bin` package built with makepkg), checks it against the release first, and updates it when run again.
 
-**In a terminal** - on Linux, macOS and Windows, and on Linux even over SSH or with no desktop at all - `debrowser --terminal` opens it inside the terminal: pages drawn in coloured blocks with their words as real text, in tabs, with find on the page, the keyboard and the mouse working as on a screen. See [Debrowser in a terminal](#debrowser-in-a-terminal) below.
+**In a terminal** - on Linux, macOS and Windows, and on Linux even over SSH or with no desktop at all - `debrowser --terminal` opens it inside the terminal: pages drawn as real pictures in Kitty, WezTerm, Ghostty, Windows Terminal and sixel terminals, or in coloured blocks with their words as real text elsewhere, in tabs, with find on the page, the keyboard and the mouse working as on a screen. See [Debrowser in a terminal](#debrowser-in-a-terminal) below.
 
 The release's other files are for updates and package managers.
 
