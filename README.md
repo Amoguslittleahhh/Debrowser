@@ -6,14 +6,14 @@ There are two ways to use Debrowser inside a terminal. Both run a real, current 
 |---|---|---|
 | Needs | Debrowser installed | Node 22 and a Chromium. No Debrowser app |
 | Draws pages as | real pixels (kitty graphics or sixel) where the terminal shows them, otherwise coloured half blocks with words as real text | real pixels (kitty graphics or sixel), or quarter blocks with words as real text |
-| Where to get it | on `claude/master-build` now; in the next Debrowser release (2.7.0 has the Linux-only, blocks-only version) | [npm](https://www.npmjs.com/package/terminal-debrowser) (0.1.2); code in `terminal/` on this branch |
+| Where to get it | Debrowser 3.0.0 or newer ([latest release](https://github.com/Amoguslittleahhh/Debrowser/releases/latest)) | [npm](https://www.npmjs.com/package/terminal-debrowser) (0.2.0); code in `terminal/` on this branch |
 | Systems | Windows, macOS and Linux | Windows, macOS and Linux |
 
 ## How it works
 
 **Built in.** `debrowser --terminal` starts the same Electron engine as the desktop browser, drawing into the terminal instead of a window. On Linux no display is needed (the process restarts itself with `--ozone-platform=headless` before anything else loads); on Windows it uses the console that started it. Each page is rendered off-screen at the terminal's size. In kitty, WezTerm, Ghostty and sixel terminals it is shown as a real picture, with the site's own fonts and images (`DEBROWSER_TERMINAL_GRAPHICS=kitty|sixel|blocks` forces a mode). Elsewhere, inside tmux, and in practice on Windows consoles, it is drawn as coloured half blocks with the page's words laid over them as real characters, so they read sharply and can be copied. It keeps its own profile (`Debrowser/Terminal` in the config folder), so it can run while the desktop browser is open, and Chromium's log goes to `terminal.log` there rather than over the page. Pages get only clipboard writing and fullscreen without asking, because there is no one to ask.
 
-**Standalone.** `terminal-debrowser` is a single Node script (`debrowser-tui.js`); its only npm dependency fetches Chromium on first run. It starts `chrome-headless-shell` (or another Chromium) and talks to it over the DevTools protocol through a pipe, so no port is opened. Chromium renders only when asked (begin-frame control): up to 15 times a second while something changes, 4 times a second otherwise, and background tabs not at all. Each changed frame is drawn the best way the terminal allows:
+**Standalone.** `terminal-debrowser` is a single Node script (`debrowser-tui.js`); its only npm dependency fetches Chromium on first run. It starts `chrome-headless-shell` (or another Chromium) and talks to it over the DevTools protocol through a pipe, so no port is opened. Chromium renders only when asked (begin-frame control): up to 15 times a second while something changes, 4 times a second otherwise, and background tabs not at all. Each changed frame is drawn the best way the terminal allows, and in kitty and sixel only the parts of the picture that changed are sent, so it keeps up over SSH and slow connections:
 
 | Terminal | How it draws |
 |---|---|
@@ -25,7 +25,7 @@ Row 1 is the tabs, row 2 the address bar, the last row the status line.
 
 ## Install and run
 
-**Built in** (Linux in 2.7.0; Windows and macOS from the next release): install Debrowser from [the latest release](https://github.com/Amoguslittleahhh/Debrowser/releases/latest), then
+**Built in** (Debrowser 3.0.0 or newer, on Windows, macOS and Linux): install Debrowser from [the latest release](https://github.com/Amoguslittleahhh/Debrowser/releases/latest), then
 
 ```sh
 debrowser --terminal example.com
