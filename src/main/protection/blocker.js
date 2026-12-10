@@ -389,6 +389,8 @@ class ContentBlocker {
     // Off: the engine goes (8MB and more), rather than staying for the rest
     // of the session for nothing. On again, it is read back from disk.
     if (this.enabled() === false) { this.engine = null; this.native = null; return; }
+    // Changed while one was loading: checked again once that one lands.
+    if (this.loading) { this.loading.then(() => this.refresh()); return; }
     if (!this.engine || this.engineCookies !== (this.cookieBanners() !== false) ||
       this.engineRust !== this.wantsRust()) this.load();
   }
@@ -410,10 +412,16 @@ function cspFrom(native, details) {
   return { responseHeaders };
 }
 
-/** The page a request is judged against: a navigation's own address, else the frame that asked. */
+/**
+ * The page a request is judged against: a navigation's own address; for a
+ * frame being loaded, the page embedding it; else the frame that asked (its
+ * origin, so an about:blank frame counts as its creator's).
+ */
 function sourceOf(details) {
   if (details.resourceType === 'mainFrame') return details.url;
-  return safely(() => details.frame?.parent?.url) || safely(() => details.frame?.top?.url) || details.referrer || '';
+  const frame = details.resourceType === 'subFrame' ? safely(() => details.frame?.parent) : safely(() => details.frame);
+  const origin = safely(() => frame?.origin);
+  return (origin && origin !== 'null' ? origin : safely(() => frame?.url)) || details.referrer || '';
 }
 
 function safely(read) {
