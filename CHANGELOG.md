@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-A fix for Windows: no console window flashes up after an update.
+Fixes for Windows: no console window flashes up after an update, and `debrowser --terminal` follows the window when it is resized.
 
 ### Fixed
 
 - **Windows: no command window flashes up after an update.** The installer tidied up its own temporary file with a command that briefly opened a console window. It now runs hidden, and so do the small helper programs Debrowser starts.
+- **Windows: `debrowser --terminal` follows the window's size.** Maximising or resizing the terminal left the page drawn at its old size, and a new tab opened after that came out with its lines scattered. It now redraws to fit, and clicks land where you click.
 
 ## 3.0.0
 
