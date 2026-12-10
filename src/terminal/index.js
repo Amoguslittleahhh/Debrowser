@@ -597,6 +597,7 @@ class TerminalBrowser {
   }
 
   onInput(chunk) {
+    if (process.env.DEBROWSER_TERMINAL_TRACE) process.stderr.write(`input ${JSON.stringify(chunk.toString('latin1'))}\n`);
     const text = this.pending + chunk.toString('utf8');
     if (/\x1b\[\?[\d;]*c/.test(text)) this.drawn();   // the terminal's answer after a frame
     const { events, rest } = parse(text);
@@ -747,8 +748,10 @@ function terminalStreams() {
     const input = new tty.ReadStream(fs.openSync('\\\\.\\CONIN$', 'r+'));
     const out = new tty.WriteStream(fs.openSync('\\\\.\\CONOUT$', 'r+'));
     // By device path: a bare CONIN$ is taken as a file in the working folder.
-    // Node refreshes the size on a console resize for process.stdout only.
-    process.on('SIGWINCH', () => { out._refreshSize(); });
+    // No SIGWINCH here: libuv watches for console resizes only if a console
+    // was there when the program started, and a windowed exe attaches to the
+    // prompt's later. So the size is asked; out emits 'resize' on a change.
+    setInterval(() => { try { out._refreshSize(); } catch { /* console gone */ } }, 250).unref();
     // Warnings and stacks to the log, not over the page.
     const log = path.join(app.getPath('appData'), 'Debrowser', 'Terminal', 'terminal.log');
     try { fs.mkdirSync(path.dirname(log), { recursive: true }); } catch { /* no log, then */ }
