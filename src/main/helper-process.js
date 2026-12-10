@@ -97,7 +97,7 @@ class HelperProcess {
     }
 
     try {
-      this.child = spawn(this.binary, [], { stdio: ['pipe', 'pipe', 'ignore'] });
+      this.child = spawn(this.binary, [], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
       this.warmed = false;
     } catch (err) {
       this.reason = `could not start helper: ${err.message}`;

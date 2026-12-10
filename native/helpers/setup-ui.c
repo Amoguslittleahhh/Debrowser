@@ -474,6 +474,9 @@ static void borrowIcon(HANDLE parent) {
  * may still be fading out, so this file and the folder are left behind in
  * %TEMP%. Removed a moment later by a hidden cmd: this file, then the folder
  * if it is empty, and only a folder named as NSIS names them.
+ *
+ * CREATE_NO_WINDOW alone: with DETACHED_PROCESS it is ignored, cmd has no
+ * console, and ping, a console program, opens a visible one of its own.
  */
 static void removeSelfLater(void) {
   wchar_t self[MAX_PATH], dir[MAX_PATH], cmd[3 * MAX_PATH + 128];
@@ -493,7 +496,7 @@ static void removeSelfLater(void) {
   ZeroMemory(&si, sizeof si);
   si.cb = sizeof si;
   PROCESS_INFORMATION pi;
-  if (CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, NULL, NULL, &si, &pi)) {
+  if (CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
   }

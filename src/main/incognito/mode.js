@@ -321,7 +321,7 @@ function startReaper(ctx, helperBinary, log = () => {}) {
   try {
     const { spawn } = require('child_process');
     const child = spawn(helperBinary, ['--reap', String(process.pid), ctx.sessionDir],
-      { detached: true, stdio: 'ignore' });
+      { detached: true, stdio: 'ignore', windowsHide: true });
     child.on('error', () => {});
     child.unref();
     return true;
