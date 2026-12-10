@@ -138,6 +138,12 @@ protocols:
 ## after you start paying. Only EV and Azure Trusted Signing carry it from the
 ## first release. See docs/PACKAGING.md.
 win:
+  # `debrowser` typed in Debrowser's folder (or with it on PATH): a console
+  # launcher the prompt waits for, so --terminal gets the keyboard
+  # (native/helpers/launcher.c). Skipped when not built.
+  extraFiles:
+    - from: native/helpers/debrowser.com
+      to: debrowser.com
   target:
     - target: nsis
       arch: [x64]

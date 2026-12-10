@@ -205,7 +205,7 @@ function interact(url, conptyDll = false, prompt = '') {
   return new Promise((resolve) => {
     const win = process.platform === 'win32';
     const env = { ...process.env, TERM: 'xterm-256color', DEBROWSER_TERMINAL_TRACE: '1' };
-    const name = `interact${conptyDll ? ', Windows Terminal\'s ConPTY' : ''}${prompt ? `, typed at a cmd prompt: ${require('path').basename(prompt)}` : ''}`;
+    const name = `interact${conptyDll ? ', Windows Terminal\'s ConPTY' : ''}${prompt ? `, typed at a cmd prompt${/\.cmd$/i.test(prompt) ? '' : ' in Debrowser\'s folder'}` : ''}`;
     delete env.WT_SESSION; delete env.KITTY_WINDOW_ID; delete env.TMUX;
     const args = [...extra, '--terminal', url];
     // prompt: an interactive cmd.exe, the command typed into it, as a person does.
@@ -232,7 +232,7 @@ function interact(url, conptyDll = false, prompt = '') {
     const screen = () => lines().map((l, i) => `${String(i + 1).padStart(2)}|${l}`).join('\n');
     const whole = (l) => l.some((x) => /^\s{0,12}Debrowser, in your terminal\s*$/.test(x)) && l.some((x) => /^\s{0,12}Ctrl\+T new tab · Ctrl\+W close it/.test(x));
     const steps = [
-      ...(prompt ? [['the prompt', (l) => l.some((x) => />\s*$/.test(x)), () => key(`"${prompt}" ${args.join(' ')}\r`)]] : []),
+      ...(prompt ? [['the prompt', (l) => l.some((x) => />\s*$/.test(x)), () => key(`${/\.cmd$/i.test(prompt) ? `"${prompt}"` : `cd /d "${prompt}" && debrowser`} ${args.join(' ')}\r`)]] : []),
       ['the first page', (l) => l.some((x) => x.includes(WORD)), () => { key('\x0c'); setTimeout(() => key(`${url}two\r`), 300); }],
       ['the address typed after Ctrl+L to load', (l) => l.some((x) => x.includes('otherword')), () => { t.resize(COLS + 40, ROWS + 10); term.resize(COLS + 40, ROWS + 10); }],
       ['the drawing to fill the bigger window (status on the last row, page as wide)', (l) => l.length === ROWS + 10 && /Ctrl\+Q quit/.test(l[ROWS + 9]) && l.some((x) => x.includes('otherword')), () => key('\x14')],
@@ -282,9 +282,10 @@ server.listen(0, '127.0.0.1', async () => {
     ok = await interact(url, true) && ok;
     // What a person does: `debrowser --terminal` typed at a prompt in Windows Terminal.
     ok = await interact(url, true, program) && ok;
-    // Debrowser.exe typed at the prompt itself: the prompt does not wait for a windowed
-    // program and goes on reading the keyboard. Reported, not required.
-    await interact(url, true, require('path').resolve(program, '..', '..', '..', 'Debrowser.exe'));
+    // `debrowser --terminal` typed in Debrowser's own folder, where cmd finds the
+    // program before the waiting script: debrowser.com, which the prompt waits for.
+    // (Debrowser.exe itself would leave the prompt reading the keys.)
+    ok = await interact(url, true, require('path').resolve(program, '..', '..', '..')) && ok;
   }
   ok = await session(url, '') && ok;
   for (const kind of process.platform === 'win32' ? ['sixel'] : ['kitty', 'sixel']) if (ok) ok = await session(url, kind);
