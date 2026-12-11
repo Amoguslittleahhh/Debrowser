@@ -79,16 +79,38 @@ int WINAPI GdipFillEllipse(void *graphics, void *brush, float x, float y, float 
 
 typedef struct {
   COLORREF bg, border, text, dim, track, accent, accentHover, ghostHover;
+  COLORREF mark;          /* the bar, the mark's dot, the focus ring: no text on it */
 } Palette;
 
 static const Palette DARK = {
   RGB(0x1a, 0x1c, 0x1b), RGB(0x2e, 0x32, 0x2f), RGB(0xe6, 0xe8, 0xe4), RGB(0x8e, 0x94, 0x8f),
-  RGB(0x21, 0x24, 0x22), RGB(0x2f, 0x85, 0x7b), RGB(0x4e, 0x96, 0x8d), RGB(0x24, 0x27, 0x25)
+  RGB(0x21, 0x24, 0x22), RGB(0x2f, 0x85, 0x7b), RGB(0x4e, 0x96, 0x8d), RGB(0x24, 0x27, 0x25),
+  RGB(0x2f, 0x85, 0x7b)
 };
 static const Palette LIGHT = {
   RGB(0xf7, 0xf8, 0xf5), RGB(0xcd, 0xd3, 0xcb), RGB(0x1c, 0x23, 0x20), RGB(0x5f, 0x6a, 0x64),
-  RGB(0xe1, 0xe5, 0xdf), RGB(0x2f, 0x85, 0x7b), RGB(0x27, 0x70, 0x67), RGB(0xec, 0xee, 0xea)
+  RGB(0xe1, 0xe5, 0xdf), RGB(0x2f, 0x85, 0x7b), RGB(0x27, 0x70, 0x67), RGB(0xec, 0xee, 0xea),
+  RGB(0x2f, 0x85, 0x7b)
 };
+
+/*
+ * An update started from the browser passes its own colours down, so this
+ * window matches the design, theme and accent in use: DEBROWSER_SETUP_LOOK,
+ * nine rrggbb values in Palette's order, comma-separated (src/main/main.js).
+ */
+static Palette BROWSER;
+static BOOL browserLook(void) {
+  wchar_t v[128];
+  DWORD n = GetEnvironmentVariableW(L"DEBROWSER_SETUP_LOOK", v, 128);
+  if (n != 9 * 7 - 1) return FALSE;
+  COLORREF *out = (COLORREF *)&BROWSER;
+  for (int i = 0; i < 9; i++) {
+    unsigned r, g, b;
+    if (swscanf(v + i * 7, L"%2x%2x%2x", &r, &g, &b) != 3) return FALSE;
+    out[i] = RGB(r, g, b);
+  }
+  return TRUE;
+}
 
 /* ---- State --------------------------------------------------------------- */
 
@@ -228,7 +250,7 @@ static void drawMark(void *g, float x, float y, float size) {
   float k = size / 64.0f;
   strokeRounded(g, x + 10 * k, y + 10 * k, 44 * k, 44 * k, 13 * k, 5.5f * k, ARGB(ui.pal->text, 255));
   void *brush = NULL;
-  GdipCreateSolidFill(ARGB(ui.pal->accent, 255), &brush);
+  GdipCreateSolidFill(ARGB(ui.pal->mark, 255), &brush);
   GdipFillEllipse(g, brush, x + 19 * k, y + 19 * k, 14 * k, 14 * k);
   GdipDeleteBrush(brush);
 }
@@ -296,7 +318,7 @@ static void paint(HDC target) {
         if (lit) fillRounded(g, bx, by, bw, bh, S(6), ARGB(ui.pal->ghostHover, 255));
         strokeRounded(g, bx + 0.5f, by + 0.5f, bw - 1, bh - 1, S(6), S(1), ARGB(ui.pal->border, 255));
       }
-      if (ui.focus == i) strokeRounded(g, bx - S(3), by - S(3), bw + S(6), bh + S(6), S(8), S(2), ARGB(ui.pal->accent, 255));
+      if (ui.focus == i) strokeRounded(g, bx - S(3), by - S(3), bw + S(6), bh + S(6), S(8), S(2), ARGB(ui.pal->mark, 255));
     }
   } else {
     /* The bar: a track, and a segment crossing it. Still when the system says no animation. */
@@ -307,9 +329,9 @@ static void paint(HDC target) {
       float seg = tw * 0.32f;
       float x = -seg + (tw + seg) * easeInOut(t);
       float left = x < 0 ? 0 : x, right = x + seg > tw ? tw : x + seg;
-      if (right > left) fillRounded(g, tx + left, ty, right - left, th, th / 2, ARGB(ui.pal->accent, 255));
+      if (right > left) fillRounded(g, tx + left, ty, right - left, th, th / 2, ARGB(ui.pal->mark, 255));
     } else {
-      fillRounded(g, tx, ty, tw, th, th / 2, ARGB(ui.pal->accent, 110));
+      fillRounded(g, tx, ty, tw, th, th / 2, ARGB(ui.pal->mark, 110));
     }
   }
   GdipDeleteGraphics(g);
@@ -561,7 +583,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR line, int show) {
   GdiplusStartupInput gin = { 1, NULL, FALSE, FALSE };
   if (GdiplusStartup(&gdiplus, &gin, NULL) != 0) return 4;
 
-  ui.pal = lightTheme() ? &LIGHT : &DARK;
+  ui.pal = browserLook() ? &BROWSER : lightTheme() ? &LIGHT : &DARK;
   BOOL animations = TRUE;
   SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
   ui.motion = animations;
