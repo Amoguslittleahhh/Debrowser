@@ -877,7 +877,9 @@ body:not([data-design="legacy"]) input[type="checkbox"]:checked::before { transl
 /* Remove shows on the row the pointer is over, or with keyboard focus. Where
    there is no pointer to hover with, it stays, since it could not be reached. */
 @media (hover: hover) {
-  body:not([data-design="legacy"]) .ghost-btn.reveal { opacity: 0; transition: opacity var(--fast) var(--ease); }
+  /* First in the row while hidden, so its empty slot does not push the row's
+     visible button off the right edge it shares with every other row. */
+  body:not([data-design="legacy"]) .ghost-btn.reveal { opacity: 0; transition: opacity var(--fast) var(--ease); order: -1; }
   body:not([data-design="legacy"]) .row:hover .ghost-btn.reveal,
   body:not([data-design="legacy"]) .ghost-btn.reveal:focus-visible { opacity: 1; }
 }
