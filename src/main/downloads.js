@@ -583,7 +583,9 @@ class DownloadManager {
    * between runs; null (a private window, a test) keeps it for this run only.
    */
   constructor({ dir, connections = () => 4, session = null, log = () => {}, onChange = () => {},
-                saveAs = null, store = null, recordSource = true }) {
+                saveAs = null, store = null, recordSource = true, folders = () => [] }) {
+    /** Folders a moved file may be found in again, by name and size. */
+    this.folders = folders;
     /** Whether a finished file is marked with where it came from (not in a private window). */
     this.recordSource = recordSource;
     this.dir = dir;
@@ -766,8 +768,23 @@ class DownloadManager {
   pathOf(id) {
     const item = this.items.get(id);
     const file = item && item.state === 'done' ? item.file : null;
-    // A file moved or deleted since is not there to open.
-    return file && fs.existsSync(file) ? file : null;
+    if (file && fs.existsSync(file)) return file;
+    // Moved: look for the same name and size in the download folders, so a
+    // file put back, or moved into the folder now chosen, is found again.
+    const name = item && item.state === 'done' && item.filename;
+    if (!name) return null;
+    for (const dir of this.folders()) {
+      if (!dir) continue;
+      const candidate = path.join(dir, name);
+      if (candidate === file) continue;
+      const stat = fs.statSync(candidate, { throwIfNoEntry: false });
+      if (stat && stat.isFile() && (!item.received || stat.size === item.received)) {
+        item.file = candidate;
+        this.persist();
+        return candidate;
+      }
+    }
+    return null;
   }
 
   /**

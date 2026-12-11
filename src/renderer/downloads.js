@@ -180,6 +180,7 @@ function updateRow(node, item) {
   // change check too: a file deleted since it finished leaves the state at
   // "done", and the button stayed, opening nothing.
   node.open.hidden = item.state !== 'done' || item.missing === true;
+  node.root.dataset.missing = String(item.missing === true);
 
   if (prev.state !== item.state) {
     node.root.dataset.state = item.state;
@@ -294,6 +295,8 @@ api.onState((state) => {
   }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+// Back from a file manager where a file was moved, renamed or deleted.
+window.addEventListener('focus', load);
 
 // A half-written search keeps this page off the reclaim ladder; see theme.js.
 watchTransientInput(api);

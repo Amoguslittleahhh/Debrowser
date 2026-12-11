@@ -123,7 +123,7 @@ function timeLeft(item) {
  * file arrives, not anything about it, and "over 4 connections" read as the
  * browser talking to itself.
  */
-/* eslint-disable-next-line no-unused-vars -- read by downloads.js, flyout.js, settings.js */
+/* eslint-disable-next-line no-unused-vars -- read by downloads.js, flyout.js */
 function describeDownload(item, { brief = false } = {}) {
   switch (item.state) {
     case 'done':
