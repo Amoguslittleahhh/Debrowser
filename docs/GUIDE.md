@@ -141,7 +141,7 @@ without `https://` (Calm shows just the site); clicking shows the full address,
 and an address hiding a user name before an `@` reads as the real site. Local addresses (`localhost:3000`, `192.168.1.1`,
 `printer.local`) open over `http://` without a detour.
 
-**Designs.** Settings → Appearance → Design picks the look: **Ledger** (the default: sage by day, near-black green by night), **Paper** (warm paper, tabs as underlined words, a serif search), **Grid** (black and white, square, numbered tabs, the one in front inverted) **Calm** (quiet colours and calm motion, after Arc and Zen: across the top, the tabs and toolbar are one tinted frame with the page as a rounded card inside it) or **Legacy design**, the look Debrowser had up to 1.7. Each works in light and dark, tabs across the top or down the side, and keeps your accent colour, tab bar colour and translucency; the window's Mica or Acrylic stays behind the tab and address bars, never behind pages. The interface is set in IBM Plex Sans (San Francisco on a Mac; Grid keeps its own face). In every design but Legacy the new tab page shows the mark above a search field boxed like an address bar, and "Continue with these tabs" right under it, listing the sites you visit most with how many times you have gone to each, counted from this device's history only; its ⋮ menu hides it, and Settings brings it back. Private windows never show it.
+**Designs.** Settings → Appearance → Design picks the look: **Ledger** (the default: sage by day, near-black green by night), **Paper** (warm paper, tabs as underlined words, a serif search), **Grid** (black and white, square, numbered tabs, the one in front inverted) **Calm** (quiet colours and calm motion, after Arc and Zen: across the top, the open tab is the toolbar's own colour and runs straight into it, as in Chrome) or **Legacy design**, the look Debrowser had up to 1.7. Each works in light and dark, tabs across the top or down the side, and keeps your accent colour, tab bar colour and translucency; the window's Mica or Acrylic stays behind the tab and address bars, never behind pages. The interface is set in IBM Plex Sans (San Francisco on a Mac; Grid keeps its own face). In every design but Legacy the new tab page shows the mark above a search field boxed like an address bar, and "Continue with these tabs" right under it, listing the sites you visit most with how many times you have gone to each, counted from this device's history only; its ⋮ menu hides it, and Settings brings it back. Private windows never show it.
 
 **New tab wallpaper.** Settings → Appearance → New tab wallpaper puts a picture of your own behind the new tab page (PNG, JPEG, GIF, WebP, AVIF, BMP or SVG, up to 25 MB). The text stays readable over it in every design, websites cannot see it, and private windows show none.
 
@@ -207,8 +207,8 @@ online. A tab that crashes says so and offers Reload.
 **Bookmarks, history and downloads.** Ctrl+D bookmarks the page; the bar
 (Ctrl+Shift+B) shows what fits and puts the rest behind `»`. Bookmarks can be
 imported from other browsers in Settings. History (Ctrl+H) is searchable and
-can be paused. Downloads show progress on the toolbar button, which opens the
-list (Ctrl+J).
+can be paused. Downloads show progress on the toolbar button, which opens a small
+list; Ctrl+J and the menu's Downloads open the Downloads page in a tab of its own, which notices when a file has been moved or deleted.
 
 **Menu.** The ⋮ menu keeps the everyday items; Save page, Install this site
 as an app, Screenshot page, Print, Task manager and Developer tools are under
@@ -277,7 +277,7 @@ Where the command is:
   the installer adds it (a small script in your WindowsApps folder, which is
   already on your path). It waits for the browser and gives it the keyboard;
   starting `Debrowser.exe` itself would not, as Windows does not wait for a
-  windowed program.
+  windowed program. Typed in Debrowser's own folder, a small `debrowser.com` there does the same.
 - **macOS:** the program inside the app,
   `/Applications/Debrowser.app/Contents/MacOS/Debrowser --terminal`. To type
   just `debrowser`, link it once:
@@ -304,13 +304,14 @@ underneath, so sites work as they do there, scripts and sign-ins included.
 | Scroll | the wheel, the arrows, `Page Up` · `Page Down` |
 | New tab · close tab | `Ctrl+T` · `Ctrl+W`, or `+` and `×` in the tab row |
 | Next · previous tab · tab 1–8 · last tab | `Ctrl+Page Down` · `Ctrl+Page Up` · `Alt+1`…`Alt+8` · `Alt+9`, or click it |
+| Downloads, now and before | `Ctrl+O` |
 | Find on the page | `Ctrl+F`, then `Enter` or `↓` for the next, `↑` for the one before, `Esc` to close |
 | Go where the redirect guard stopped a page | `Ctrl+G` (with the Labs redirect guard on) |
 | Quit | `Ctrl+Q` or `Ctrl+C` |
 
 Tabs are along the top row, the one in front highlighted; with more than fit,
 the row follows the one in front and the bottom row says which of how many it
-is. A link that would open a new window opens a tab beside its page, and a tab
+is, and the bottom-right corner shows how much memory the browser is using. A link that would open a new window opens a tab beside its page, and a tab
 behind the one in front draws nothing until it is in front again. Closing the
 last tab leaves a new one rather than quitting. Find marks the match it is on
 and counts them, "2 of 5", as the desktop browser's find bar does.
