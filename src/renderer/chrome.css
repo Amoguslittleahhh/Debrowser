@@ -310,22 +310,10 @@ body[data-strip-ink][data-design="paper"][data-layout="left"] .tab.active,
 body[data-strip-ink] .new-tab,
 body[data-strip-ink] .bookmarks,
 body[data-strip-ink] .pin,
-body[data-strip-ink][data-layout="left"] .toolbar > :is(.nav, .icon-btn, .meter),
-/* Calm's open tab on the dark frame is a wash over the strip, not a card. */
-body[data-strip-ink][data-design="calm"][data-theme="dark"]:not([data-layout="left"]) .tab.active {
+body[data-strip-ink][data-layout="left"] .toolbar > :is(.nav, .icon-btn, .meter) {
   --text: var(--strip-ink);
   --text-dim: var(--strip-ink);
 }
-@media (prefers-color-scheme: dark) {
-  body[data-strip-ink][data-design="calm"][data-theme="system"]:not([data-layout="left"]) .tab.active {
-    --text: var(--strip-ink);
-    --text-dim: var(--strip-ink);
-  }
-}
-/* Its wash goes the other way from the ink, or it pales the tab under white
-   text: darker under white, lighter under black. */
-body[data-strip-ink="#ffffff"][data-design="calm"]:is([data-theme="dark"], [data-theme="system"]):not([data-layout="left"]) .tab.active { --wash: rgb(0 0 0 / 0.18); }
-body[data-strip-ink="#000000"][data-design="calm"]:is([data-theme="dark"], [data-theme="system"]):not([data-layout="left"]) .tab.active { --wash: rgb(255 255 255 / 0.3); }
 
 body[data-tabs="compact"] .tab {
   flex-basis: 150px; max-width: 170px; gap: 6px;
@@ -2028,8 +2016,8 @@ body[data-design="grid"][data-layout="left"] .meter { font-family: var(--font-mo
   display: block;
 }
 /* The feet: the open tab curving out into the toolbar on both sides. */
-:is(body[data-design="ledger"], body[data-design="paper"]):not([data-layout="left"]) .tab.active::before,
-:is(body[data-design="ledger"], body[data-design="paper"]):not([data-layout="left"]) .tab.active::after {
+:is(body[data-design="ledger"], body[data-design="paper"], body[data-design="calm"]):not([data-layout="left"]) .tab.active::before,
+:is(body[data-design="ledger"], body[data-design="paper"], body[data-design="calm"]):not([data-layout="left"]) .tab.active::after {
   content: '';
   display: block;
   position: absolute;
@@ -2040,12 +2028,12 @@ body[data-design="grid"][data-layout="left"] .meter { font-family: var(--font-mo
   border-radius: 0;
   opacity: 1;
 }
-:is(body[data-design="ledger"], body[data-design="paper"]):not([data-layout="left"]) .tab.active::before {
+:is(body[data-design="ledger"], body[data-design="paper"], body[data-design="calm"]):not([data-layout="left"]) .tab.active::before {
   left: calc(var(--foot) * -1);
   right: auto;
   background: radial-gradient(circle at 0 0, transparent calc(var(--foot) - 0.5px), var(--bar) var(--foot));
 }
-:is(body[data-design="ledger"], body[data-design="paper"]):not([data-layout="left"]) .tab.active::after {
+:is(body[data-design="ledger"], body[data-design="paper"], body[data-design="calm"]):not([data-layout="left"]) .tab.active::after {
   left: auto;
   right: calc(var(--foot) * -1);
   background: radial-gradient(circle at 100% 0, transparent calc(var(--foot) - 0.5px), var(--bar) var(--foot));
@@ -2086,7 +2074,7 @@ body[data-design="grid"]:not([data-layout="left"]) .tab.active .tab-close { colo
 /* Room for the feet at the ends of the row: the list scrolls, so it clips
    whatever reaches past its first and last tab, and a curve cut off on one
    side is a notch. */
-:is(body[data-design="ledger"], body[data-design="paper"]):not([data-layout="left"]) .tabs { padding: 0 var(--foot); }
+:is(body[data-design="ledger"], body[data-design="paper"], body[data-design="calm"]):not([data-layout="left"]) .tabs { padding: 0 var(--foot); }
 
 /*
  * Paper, across the top: folder tabs, not Ledger's lifted chips. Drawn in ink
@@ -2637,31 +2625,15 @@ body[data-theme="dark"] img[data-dark-glyph] { filter: invert(1); }
 }
 
 /*
- * Calm across the top: one tinted frame, as Arc and Zen draw it. The tabs and
- * the toolbar share the strip's tint with no line between them, the page is a
- * card inset from the frame (window.js, carded), and the open tab is a raised
- * surface of the card's own colour - not a folder tab joined to a toolbar band.
+ * Calm across the top, Chrome's model: tabs on the tinted frame, the open tab
+ * the toolbar's own colour and run straight into it, curving out at its feet.
+ * Soft corners and no accent rule keep it Calm.
  */
-body[data-design="calm"]:not([data-layout="left"]) {
-  --bar: var(--strip);
-}
-body[data-design="calm"]:not([data-layout="left"]) .toolbar {
-  background: var(--strip);
-  border-bottom: none;
-}
-body[data-design="calm"]:not([data-layout="left"]) .tab {
-  height: 30px;
-  margin-top: 5px;
-  border-radius: var(--radius);
-}
-body[data-design="calm"]:not([data-layout="left"]) .tab + .tab::after { display: none; }
-body[data-design="calm"]:not([data-layout="left"]) .tab.active {
-  background: var(--bg-raised);
-  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--text) 10%, transparent), 0 1px 2px color-mix(in srgb, #000 8%, transparent);
-}
-body[data-design="calm"]:not([data-layout="left"]) .tab.active::before { display: none; }
+body[data-design="calm"]:not([data-layout="left"]) { --foot: 10px; }
+body[data-design="calm"]:not([data-layout="left"]) .tab { border-radius: 10px 10px 0 0; }
+body[data-design="calm"]:not([data-layout="left"]) .toolbar { border-bottom: none; }
 body[data-design="calm"]:not([data-layout="left"]) .omnibox {
-  background: color-mix(in srgb, var(--bg-raised) 55%, transparent);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   border-color: transparent;
 }
 body[data-design="calm"]:not([data-layout="left"]) .omnibox:focus-within {
@@ -2674,34 +2646,5 @@ body[data-design="calm"]:not([data-layout="left"]) .omnibox:focus-within {
   text-overflow: clip;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
 }
-/* On the dark frame a lighter card colour barely registers; a wash of the
-   text colour gives the field its shape back. */
-body[data-design="calm"][data-theme="dark"]:not([data-layout="left"]) .omnibox:not(:focus-within) {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-}
-@media (prefers-color-scheme: dark) {
-  body[data-design="calm"]:not([data-theme="light"]):not([data-layout="left"]) .omnibox:not(:focus-within) {
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-}
-/* On a mirrored accent the half-clear field let the frame's colour through
-   under the address: nearly solid there. After the
-   washes above, which it overrides. */
-body[data-strip-ink][data-design="calm"]:not([data-layout="left"]) .omnibox:not(:focus-within) {
-  background: color-mix(in srgb, var(--bg-raised) 88%, transparent);
-}
-/* The open tab on the dark frame: the card colour is too near the frame to
-   read, so it is a lighter wash instead, as Arc marks it. */
-body[data-design="calm"][data-theme="dark"]:not([data-layout="left"]) .tab.active {
-  background: var(--wash, color-mix(in srgb, var(--text) 13%, transparent));
-  box-shadow: none;
-}
-@media (prefers-color-scheme: dark) {
-  body[data-design="calm"]:not([data-theme="light"]):not([data-layout="left"]) .tab.active {
-    background: var(--wash, color-mix(in srgb, var(--text) 13%, transparent));
-    box-shadow: none;
-  }
-}
-
 /* Calm's frame is one flat tint. The accent glow that broke over the top-left
    corner was removed: a soft gradient blob is the look of a generated template. */
