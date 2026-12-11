@@ -46,6 +46,10 @@ ipcMain.on('debrowser:pressed', (event, p) => {
     p.swapped && p.swapped !== p.href ? site(String(p.swapped)) || '' : '');
 });
 
+// Whether pages should report presses at all: the guard is here and on.
+// Pages ask once (probe-preload.js); main.js tells open pages on a change.
+ipcMain.handle('debrowser:guard-on', () => Boolean(engine()) && isOn() === true);
+
 /** Whether this build has the guard. */
 const available = () => Boolean(engine());
 

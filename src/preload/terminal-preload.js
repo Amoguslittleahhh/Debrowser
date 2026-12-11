@@ -20,6 +20,9 @@ const { ipcRenderer } = require('electron');
 if (window.top === window) {
   const CONTROL = 'button,input,select,textarea,summary,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[contenteditable=""],[contenteditable=true]';
   const linkIn = (path) => path.find((n) => n instanceof window.Element && n.matches('a[href],area[href]'));
+  // Off (the default), a press costs the page nothing (as in probe-preload.js).
+  let guardOn = false;
+  ipcRenderer.invoke('debrowser:guard-on').then((on) => { guardOn = on === true; }, () => {});
   let down = null;
   const describe = (event) => {
     const path = event.composedPath();
@@ -36,7 +39,7 @@ if (window.top === window) {
     return { link, href: link ? link.href : '', control: !link && Boolean(path.find((n) => n instanceof window.Element && n.matches(CONTROL))), overlay };
   };
   window.addEventListener('pointerdown', (event) => {
-    if (!event.isTrusted) return;
+    if (!event.isTrusted || !guardOn) { down = null; return; }
     down = describe(event);
     ipcRenderer.sendSync('debrowser:pressed', { href: down.href, control: down.control, overlay: down.overlay });
   }, true);
@@ -46,7 +49,7 @@ if (window.top === window) {
   }, true);
   // Enter on a focused link, or a form sent with the keyboard.
   window.addEventListener('keydown', (event) => {
-    if (!event.isTrusted || event.key !== 'Enter') return;
+    if (!event.isTrusted || !guardOn || event.key !== 'Enter') return;
     const link = linkIn(event.composedPath());
     ipcRenderer.sendSync('debrowser:pressed', { href: link ? link.href : '', control: !link, overlay: false });
   }, true);

@@ -5151,6 +5151,9 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
         }
         if (blocker && (payload.key === 'blockAds' || payload.key === 'hideCookieBanners' || payload.key === 'labRustBlocker')) blocker.refresh();
         if (payload.key === 'secureDns') applySecureDns(prefs, log);
+        if (payload.key === 'labRedirectGuard') {
+          for (const tab of everyTab()) if (tab.isLive) tab.wc.send('debrowser:guard', payload.value === true);
+        }
         // Dark websites: open pages change now rather than on their next load.
         if (payload.key === 'theme') recheckDark();
         if (payload.key === 'darkWebsites' && !INCOGNITO) {
