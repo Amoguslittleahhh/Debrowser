@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Fixes: on Windows no console window flashes up after an update and `debrowser --terminal` follows the window when it is resized; and the battery leaf no longer shows while a laptop is plugged in. Downloads now open in a tab of their own, and the list knows when a file has been moved or deleted.
+Fixes: on Windows no console window flashes up after an update and `debrowser --terminal` follows the window when it is resized; and the battery leaf no longer shows while a laptop is plugged in. Downloads now open in a tab of their own, and the list knows when a file has been moved or deleted. Dangerous-site warnings get fresh lists again, clicks on pages are a little quicker, and Electron and Tor are up to date.
 
 ### New
 
@@ -13,6 +13,8 @@ Fixes: on Windows no console window flashes up after an update and `debrowser --
 - **Windows: the update window takes your colours.** The small "Updating Debrowser" window now uses your design, light or dark theme and accent colour instead of a fixed teal.
 - **Downloads have a tab of their own.** Ctrl+J and the menu's Downloads item now open the Downloads page in a tab, and only the toolbar button opens the small panel. Settings › Downloads keeps its options and a Show downloads button. Each file's status is checked again when the page opens or you come back to the window, so a deleted file shows as Moved or deleted and one put back shows as finished. A file moved into your save folder or Downloads folder, with the same name and size, is found again.
 - **Calm's open tab joins the toolbar, as in Chrome.** With tabs across the top, the open tab is now the toolbar's own colour and runs straight into it, curving out at its feet. With tab bar translucency on, the see-through tab row no longer sits above a solid toolbar of a different colour.
+- **Clicks on web pages wait on nothing.** With the Labs redirect guard off, which is the default, a click no longer stops the page to measure what was under the pointer and ask the browser before going on. Measured on a busy page on one CPU core, the time from press to the page seeing it fell by about a quarter.
+- **Up to date underneath.** Electron 45.5.0 (Chromium 156.0.8078.109) and Tor 16.0.4.
 
 ### Fixed
 
@@ -20,6 +22,11 @@ Fixes: on Windows no console window flashes up after an update and `debrowser --
 - **Windows: no command window flashes up after an update.** The installer tidied up its own temporary file with a command that briefly opened a console window. It now runs hidden, and so do the small helper programs Debrowser starts.
 - **Windows: `debrowser --terminal` follows the window's size.** Maximising or resizing the terminal left the page drawn at its old size, and a new tab opened after that came out with its lines scattered. It now redraws to fit, and clicks land where you click.
 - **Windows: typing works in `debrowser --terminal` however you start it.** Typed in Debrowser's own folder, `debrowser` started the browser without the prompt waiting for it, so the prompt kept the keyboard: clicks reached the page but typing did not. A small launcher now makes the prompt wait.
+- **Dangerous-site warnings get fresh lists again.** Since 21 October the malware list's address stopped answering, and because one missing list stopped both from updating, the phishing list went stale too. The malware list now comes from malware-filter's copy of the same URLhaus data, and one list that can't be reached no longer holds back the other.
+
+### Security
+
+- **A build tool's Windows command-injection issue is closed.** `cross-spawn`, used while building, is updated to a fixed version. Nothing in the browser itself used it.
 
 ## 3.0.0
 
