@@ -98,6 +98,41 @@ let tabCycleTimer = null;
  * they had, rather than counting as used because they were on screen for a
  * keystroke.
  */
+
+/*
+ * The installer window's nine colours, as setup-ui.c's Palette orders them:
+ * background, border, text, dim text, bar track, button, button hover, ghost
+ * hover, and the mark (bar, dot, focus ring). Painted to a canvas to resolve
+ * color-mix() and the like into hex. The button carries white text, so it is
+ * --accent-fill and its hover goes darker; the mark is the accent as chosen,
+ * pulled toward the text colour only as far as it takes to show at 3:1.
+ */
+const SETUP_LOOK = `(() => {
+  const s = getComputedStyle(document.body);
+  const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const rgb = (v, under) => {
+    c.fillStyle = under || '#000'; c.fillRect(0, 0, 1, 1);
+    c.fillStyle = v; c.fillRect(0, 0, 1, 1);
+    return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  };
+  const v = (n) => s.getPropertyValue(n).trim();
+  const css = (n) => 'rgb(' + n.join(',') + ')';
+  const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
+  const lum = (n) => n.map((x) => x / 255).map((x) => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, x, i) => sum + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const bg = rgb(v('--bg-raised'));
+  const under = css(bg);
+  const text = rgb(v('--text'), under);
+  const track = rgb(v('--border-soft'), under);
+  const button = rgb(v('--accent-fill') || v('--accent'), under);
+  let mark = rgb(v('--accent'), under);
+  for (let t = 0.1; t <= 1 && (ratio(mark, track) < 3 || ratio(mark, bg) < 3); t += 0.1) mark = mix(rgb(v('--accent'), under), text, t);
+  return [bg, rgb(v('--border'), under), text, rgb(v('--text-dim'), under), track,
+    button, mix(button, [0, 0, 0], 0.15), mix(bg, text, 0.06), mark]
+    .map((n) => n.map((x) => x.toString(16).padStart(2, '0')).join('')).join(',');
+})()`;
+
 function endTabCycle() {
   clearTimeout(tabCycleTimer);
   const run = tabCycle;
@@ -4855,7 +4890,14 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
         // An install that did not start leaves the browser running, and the
         // close-tabs question has to be there again for it.
         const undo = () => { if (quitState) quitState.confirmed = false; };
-        if (!(shell.updater && shell.updater.install(undo))) undo();
+        // The installer's window (native/helpers/setup-ui.c) takes the browser's
+        // own colours: read off the toolbar, passed down through the environment
+        // the updater starts the installer with. Without them it keeps Ledger's.
+        const look = shell.chromeView.webContents.executeJavaScript(SETUP_LOOK).catch(() => '');
+        Promise.race([look, new Promise((r) => setTimeout(r, 300, ''))]).then((value) => {
+          if (/^([0-9a-f]{6},){8}[0-9a-f]{6}$/.test(value)) process.env.DEBROWSER_SETUP_LOOK = value;
+          if (!(shell.updater && shell.updater.install(undo))) undo();
+        });
         break;
 
       case 'open-settings':
