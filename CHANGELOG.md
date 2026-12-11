@@ -2,11 +2,15 @@
 
 ## Unreleased
 
-Fixes: on Windows no console window flashes up after an update and `debrowser --terminal` follows the window when it is resized; and the battery leaf no longer shows while a laptop is plugged in.
+Fixes: on Windows no console window flashes up after an update and `debrowser --terminal` follows the window when it is resized; and the battery leaf no longer shows while a laptop is plugged in. Downloads now open in a tab of their own, and the list knows when a file has been moved or deleted.
 
 ### New
 
 - **`debrowser --terminal` has a downloads list and a memory meter.** Ctrl+O opens a Downloads tab with what you are downloading now and what you downloaded before, and the bottom-right corner shows how much memory the browser is using.
+
+### Improved
+
+- **Downloads have a tab of their own.** Ctrl+J and the menu's Downloads item now open the Downloads page in a tab, and only the toolbar button opens the small panel. Settings › Downloads keeps its options and a Show downloads button. Each file's status is checked again when the page opens or you come back to the window, so a deleted file shows as Moved or deleted and one put back shows as finished. A file moved into your save folder or Downloads folder, with the same name and size, is found again.
 
 ### Fixed
 

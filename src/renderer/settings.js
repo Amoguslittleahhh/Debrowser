@@ -755,6 +755,8 @@ function buildAll(state = {}) {
     const host = document.querySelector(`[data-rows="${sectionId}"]`);
     for (const row of rows) host.append(buildRow(row));
   }
+  // Under the download options, in the same card.
+  document.querySelector('[data-rows="downloads"]').append(document.getElementById('downloads-page-row'));
   // Not preferences, so not descriptors: the tour to take again, and asking
   // the system to make this the default browser. Neither in a private window,
   // which is never the default and has nothing to set up.
@@ -1369,7 +1371,7 @@ function revealSection() {
 /**
  * Keep a section where the jump put it while the page finishes filling in.
  *
- * Passwords, bookmarks and downloads draw their lists a moment after the page
+ * Passwords and bookmarks draw their lists a moment after the page
  * is built, above most sections, and each one pushed the section down by its
  * own height: `#labs` opened at Private windows, two sections short. So for a
  * moment the section is put back whenever the page changes size - until the
@@ -2080,7 +2082,6 @@ api.onState((state) => {
     buildRail();
     revealSection();
   }
-  renderDownloads();
   // A bookmark saved elsewhere - the star, Ctrl+D - shows here while Settings
   // is open, not after a reload. Held while someone is typing in the section,
   // which the redraw would throw away.
@@ -2486,86 +2487,8 @@ function reapplyFilter() {
  * locked. Offering only the first would strand Firefox, Zen and every fork of
  * them; offering only the second would make the easy case needlessly manual.
  */
-/**
- * The downloads list.
- *
- * Re-rendered from the browser's state rather than kept here, because progress
- * arrives on the state broadcast and a copy in this page would be a second
- * thing to keep in step with it.
- */
-/*
- * Keyed rows, updated in place.
- *
- * This runs on every state broadcast, and it used to rebuild the list each
- * time - so a Cancel pressed across a tick was lost with the button it was
- * pressed on, and keyboard focus fell off the list twice a second. A sequence
- * number drops answers that arrive after a newer one.
- */
-const downloadRows = new Map();
-let downloadsAsked = 0;
-
-async function renderDownloads() {
-  const host = document.getElementById('download-list');
-  if (!host) return;
-  const asked = ++downloadsAsked;
-  const res = await api.request('list-downloads');
-  if (asked !== downloadsAsked) return;
-  const items = (res && res.items) || [];
-
-  const live = new Set(items.map((item) => item.id));
-  for (const [id, node] of downloadRows) {
-    if (!live.has(id)) { node.row.remove(); downloadRows.delete(id); }
-  }
-  items.forEach((item, index) => {
-    let node = downloadRows.get(item.id);
-    if (!node) { node = downloadRow(item.id); downloadRows.set(item.id, node); }
-    updateDownloadRow(node, item);
-    if (host.children[index] !== node.row) host.insertBefore(node.row, host.children[index] || null);
-  });
-  // A new row has never been filtered, and this list redraws itself while a
-  // search is on screen.
-  reapplyFilter();
-}
-
-function downloadRow(id) {
-  const row = document.createElement('div');
-  row.className = 'row';
-
-  const text = document.createElement('div');
-  text.className = 'row-text';
-  const label = document.createElement('span');
-  label.className = 'row-label';
-  const hint = document.createElement('span');
-  hint.className = 'row-hint';
-  text.append(label, hint);
-
-  const control = document.createElement('div');
-  control.className = 'row-control';
-  const button = document.createElement('button');
-  const node = { row, label, hint, button, running: null };
-  button.addEventListener('click', async () => {
-    await api.request(node.running ? 'cancel-download' : 'clear-download', { id });
-    renderDownloads();
-  });
-  control.append(button);
-
-  row.append(text, control);
-  return node;
-}
-
-function updateDownloadRow(node, item) {
-  const running = item.state === 'running' || item.state === 'starting';
-  // Written only on a change: this runs for every row on every broadcast.
-  const label = item.filename || item.url;
-  const hint = describeDownload(item);
-  if (node.label.textContent !== label) node.label.textContent = label;
-  if (node.hint.textContent !== hint) node.hint.textContent = hint;
-  if (node.running !== running) {
-    node.running = running;
-    node.button.className = running ? 'ghost-btn danger' : 'ghost-btn';
-    node.button.textContent = running ? 'Cancel' : 'Clear';
-  }
-}
+document.getElementById('open-downloads-page')
+  .addEventListener('click', () => api.send('open-downloads-page'));
 
 /* ------------------------------------------------------------------ */
 /* Sync                                                                */

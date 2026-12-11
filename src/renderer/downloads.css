@@ -60,6 +60,7 @@
    needs to read as a failure - not the filename, which is still just a name. */
 .download[data-state="failed"] .download-status { color: var(--crit); }
 .download[data-state="done"] .download-status { color: var(--ok, var(--text-dim)); }
+.download[data-missing="true"] .download-status { color: var(--text-dim); }
 
 /*
  * The progress bar.

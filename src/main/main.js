@@ -2430,6 +2430,8 @@ function main() {
       store: INCOGNITO || OFFLINE_MODE ? null : path.join(app.getPath('userData'), 'downloads.json'),
       // Marked as from the internet either way; where from, not in a private window.
       recordSource: !INCOGNITO,
+      // Where a file moved out of its spot may turn up again.
+      folders: () => [prefs.get('downloadDir'), (() => { try { return app.getPath('downloads'); } catch { return null; } })()],
       // One connection over Tor: several would share a circuit and gain nothing
       // but load on the exit relay.
       connections: () => (INCOGNITO ? 1 : prefs.get('downloadConnections')),
@@ -4731,20 +4733,15 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
         shell.openSheet('menu', payload);
         break;
 
-      // Edge's shape, and the one asked for: the button in the toolbar opens a
-      // panel of recent files with live progress, and the full page is a click
-      // away inside it. `Ctrl+J` and the menu item come here too, so there is
-      // one downloads gesture rather than two that disagree.
+      // The toolbar button opens a panel of recent files with live progress,
+      // anchored under it. `Ctrl+J` and the menu item have no anchor and open
+      // the full page in its own tab instead (owner, 2026-12-10).
       case 'open-downloads': {
-        // The menu item and a page-level Ctrl+J arrive with no anchor, because
-        // only the chrome knows where its button ended up after the toolbar
-        // laid out. Falling back to the top right, under the toolbar, puts the
-        // panel where that button is rather than in the corner of the window.
-        // So those ask the chrome, which measures its button and sends this
-        // again with the anchor.
         const right = Number(payload?.right);
-        if (!(Number.isFinite(right) && right > 0)) { shell.toChrome('open-downloads'); break; }
-        shell.openSheet('downloads', payload);
+        if (Number.isFinite(right) && right > 0) { shell.openSheet('downloads', payload); break; }
+        shell.closeSheet();
+        openInternalPage(tabs, pages.DOWNLOADS_URL);
+        publish();
         break;
       }
 

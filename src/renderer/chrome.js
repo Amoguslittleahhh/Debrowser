@@ -2303,9 +2303,6 @@ api.onMessage((message) => {
     case 'site-ask':
       openSite(true);
       break;
-    case 'open-downloads':
-      openDownloads();
-      break;
     // The list's selection moved under the pointer; the field keeps what was
     // typed, and Enter takes the row pointed at.
     // It is shown in the field too, as the arrow keys do, so Enter never takes
