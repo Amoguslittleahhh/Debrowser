@@ -17,7 +17,7 @@ operating system's keystore holds. Private windows keep nothing at all.
 | What | Where it goes | What it carries | Turn it off |
 | --- | --- | --- | --- |
 | Update check | GitHub (the project's releases) | The version you have and your system, as any download does | Settings > Updates |
-| Dangerous-site lists, once a day | URLhaus (abuse.ch), Phishing Army | Nothing about you: the whole list is downloaded and every check is made on your computer | Settings > Search and startup > Warn before dangerous sites |
+| Dangerous-site lists, once a day | URLhaus (abuse.ch, via malware-filter.gitlab.io), Phishing Army | Nothing about you: the whole list is downloaded and every check is made on your computer | Settings > Search and startup > Warn before dangerous sites |
 | Ad and tracker block lists, at most weekly | GitHub (EasyList, Peter Lowe's and uBlock Origin's lists, as Ghostery's blocker publishes them; Disconnect's fingerprinting and cryptomining lists, as Mozilla publishes them for Firefox) | Nothing about you: the lists are downloaded whole | Settings > Search and startup > Block ads and trackers |
 | New releases, for the Release Notes page, at most hourly | GitHub's releases list for this project | Nothing about you; an unchanged list costs a "not modified" reply | |
 | Video DRM component (Widevine), so streaming sites play | castLabs and Google's component servers | A check for the component and its updates when the browser starts, as Chrome makes | Can't be turned off |
