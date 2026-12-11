@@ -10,6 +10,8 @@
  * come here instead, once a day, and every check is made on this machine:
  *
  *   URLhaus (abuse.ch)   hosts currently spreading malware        CC0
+ *                        (malware-filter's copy: abuse.ch's own
+ *                        export needs a key since October 2026)
  *   Phishing Army        phishing domains, from several feeds      CC BY-NC 4.0
  *
  * About 150,000 domains, held as 64-bit hashes in one sorted array - a little
@@ -32,7 +34,7 @@ const { getDomain } = require('tldts-experimental');
 const { WebHooks } = require('../web-hooks');
 
 const LISTS = [
-  { url: 'https://urlhaus.abuse.ch/downloads/hostfile/', kind: 'malware' },
+  { url: 'https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts.txt', kind: 'malware' },
   { url: 'https://phishing.army/download/phishing_army_blocklist.txt', kind: 'phishing' }
 ];
 const MAX_AGE_MS = 24 * 3600 * 1000;
@@ -93,12 +95,17 @@ function distance(a, b, max = 1) {
  * sixty-odd megabytes the browser process would be slow to give back.
  */
 async function compileThreats() {
+  // One list gone (moved, down) must not take the other with it.
   const entries = [];
+  const failed = [];
   for (const list of LISTS) {
-    const res = await net.fetch(list.url);
-    if (!res.ok) throw new Error(`${list.url}: HTTP ${res.status}`);
-    for (const d of domainsIn(await res.text())) entries.push({ d, kind: list.kind });
+    try {
+      const res = await net.fetch(list.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      for (const d of domainsIn(await res.text())) entries.push({ d, kind: list.kind });
+    } catch (err) { failed.push(`${list.url}: ${err.message}`); }
   }
+  if (failed.length === LISTS.length) throw new Error(failed.join('; '));
   const { hashes, kinds } = indexOf(entries);
   const head = Buffer.alloc(8);
   head.writeUInt32LE(hashes.length, 0);
