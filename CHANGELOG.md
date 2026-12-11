@@ -39,6 +39,8 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Dark logos show in dark mode.** Black site icons such as GitHub's and X's are drawn light on a dark tab strip instead of disappearing.
 - **Menus, tabs and notices no longer bounce.** They arrive and leave on one smooth curve.
 - **Tabs down the side move smoothly in Calm.** With tabs down the side, Calm's tabs now fold in and out and slide into place, and the tucked-away tab panel slides in, instead of popping. Tabs across the top stay still, and Reduce motion still turns it all off.
+- **Clicks on web pages wait on nothing.** With the Labs redirect guard off, which is the default, a click no longer stops the page to measure what was under the pointer and ask the browser before going on. Measured on a busy page on one CPU core, the time from press to the page seeing it fell by about a quarter.
+- **Up to date underneath.** Electron 45.5.0 (Chromium 156.0.8078.109) and Tor 16.0.4.
 
 ### Fixed
 
@@ -64,6 +66,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Private windows read Tor's full list of circuits in long sessions.** Once Tor had built a hundred or so circuits, Debrowser stopped reading its circuit list part way, so it could miss which bridge had connected.
 - **Debrowser in a terminal no longer leaves an empty file after a cancelled download.** A download that was cancelled or failed left a 0-byte file under its name in your Downloads folder.
 - **Debrowser in a terminal keeps page text in place on pages that keep moving.** In the block view, a page with something always animating, such as a loading spinner, had its text read once and never again, so after scrolling or a change the words stayed where they first were. Text is now read again a moment after every change.
+- **Dangerous-site warnings get fresh lists again.** Since 21 October the malware list's address stopped answering, and because one missing list stopped both from updating, the phishing list went stale too. The malware list now comes from malware-filter's copy of the same URLhaus data, and one list that can't be reached no longer holds back the other.
 
 ### Security
 
@@ -74,6 +77,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **An extension's blocking rule can no longer freeze the browser.** A pattern in an extension's request rules that could take near-forever to check against an address now matches nothing, as Chrome refuses such patterns outright.
 - **A private window says when a file is a program.** Opening a downloaded program from a private window now says it is a program and can do anything you can, as a normal window does, as well as that it goes online without Tor.
 - **Linux: pages in the terminal browser get no permissions.** In `debrowser --terminal`, a page could use the camera, microphone, location and notifications without being asked, because there was no one to ask. It now gets none of them. Downloads there no longer replace a file of the same name, and a page can no longer open a file from your computer in a new tab.
+- **A build tool's Windows command-injection issue is closed.** `cross-spawn`, used while building, is updated to a fixed version. Nothing in the browser itself used it.
 
 ### In Labs
 
