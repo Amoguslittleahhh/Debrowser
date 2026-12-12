@@ -32,6 +32,7 @@ const path = require('path');
 const { ipcMain, net } = require('electron');
 const fingerprinters = require('./fingerprinters');
 const { withFingerprinters } = fingerprinters;
+const { ADS, COOKIES, withIncludes } = require('./filter-lists');
 const { WebHooks } = require('../web-hooks');
 
 const MAX_AGE_MS = 7 * 24 * 3600 * 1000;
@@ -42,12 +43,10 @@ const lib = () => (ghostery ||= require('@ghostery/adblocker-electron'));
 
 /** Which lists, by the two settings. The cookie lists only when asked for. */
 function listsFor(cookieBanners) {
-  const { adsAndTrackingLists, fullLists } = lib();
   // Plus the fingerprinters Firefox blocks by default (fingerprinters.js).
-  if (!cookieBanners) return [...adsAndTrackingLists, fingerprinters.URL];
-  // fullLists adds "annoyances-others" too - newsletter pop-ups, social
-  // widgets - which breaks more than it fixes for most people. Cookies only.
-  return [...fullLists.filter((url) => adsAndTrackingLists.includes(url) || /cookie/i.test(url)), fingerprinters.URL];
+  // No "annoyances-others" (newsletter pop-ups, social widgets): it breaks
+  // more than it fixes for most people. Cookies only.
+  return [...ADS, ...(cookieBanners ? COOKIES : []), fingerprinters.URL];
 }
 
 /**
@@ -152,7 +151,7 @@ class ContentBlocker {
     try {
       // Chromium's network stack, not Node's: it follows the system's proxy.
       const bytes = await this.compile({ urls: listsFor(cookies) },
-        () => ElectronBlocker.fromLists(withFingerprinters((url, init) => net.fetch(url, init)), listsFor(cookies),
+        () => ElectronBlocker.fromLists(withFingerprinters(withIncludes((url, init) => net.fetch(url, init))), listsFor(cookies),
           { loadCosmeticFilters: true }));
       const engine = ElectronBlocker.deserialize(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
       // The last week's engine, if there was one, goes now rather than at the

@@ -17,13 +17,14 @@
 
 const { net } = require('electron');
 const { withFingerprinters } = require('./fingerprinters');
+const { withIncludes } = require('./filter-lists');
 
 const jobs = {
   async blocker({ urls, rules }) {
     const { ElectronBlocker } = require('@ghostery/adblocker-electron');
     if (typeof rules === 'string') return ElectronBlocker.parse(rules, { loadCosmeticFilters: true }).serialize();
     // Chromium's network stack, as in the browser: it follows the system's proxy.
-    const engine = await ElectronBlocker.fromLists(withFingerprinters((url, init) => net.fetch(url, init)), urls,
+    const engine = await ElectronBlocker.fromLists(withFingerprinters(withIncludes((url, init) => net.fetch(url, init))), urls,
       { loadCosmeticFilters: true });
     return engine.serialize();
   },

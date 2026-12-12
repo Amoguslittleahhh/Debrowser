@@ -299,6 +299,13 @@ module.exports = async function securityFeature(t) {
       { Fp: { properties: ['fp-owner.example', 'x.example$important'] } });
     check('Fingerprinters: Firefox\'s list becomes third-party rules that spare the owner\'s own sites',
       rules === '||fp.example^$third-party,domain=~fp-owner.example', JSON.stringify(rules));
+    const { withIncludes } = require('../../protection/filter-lists');
+    const UBO = 'https://ublockorigin.github.io/uAssets/filters/';
+    const served = { 'a.txt': '!#include b.txt\n!#include ../x.txt\n!#include gone.txt\n||a.example^', 'b.txt': '||b.example^' };
+    const fake = async (url) => (served[url.slice(UBO.length)] ? new Response(served[url.slice(UBO.length)]) : new Response('', { status: 404 }));
+    const joined = await (await withIncludes(fake)(`${UBO}a.txt`)).text();
+    check('Ad-block lists: uBlock\'s includes are filled in from its own folder only, and a missing one costs just its rules',
+      joined === '||b.example^\n!#include ../x.txt\n\n||a.example^', JSON.stringify(joined));
   }
 };
 
