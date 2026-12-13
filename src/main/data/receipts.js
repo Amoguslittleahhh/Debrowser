@@ -37,6 +37,7 @@ class Receipts {
     this.file = file;
     this.read = read;
     this.last = null;
+    this.dirty = false;
     /** date -> totals */
     this.days = new Map();
     this.load();
@@ -54,7 +55,9 @@ class Receipts {
   }
 
   save() {
-    if (!this.file) return;
+    // An idle browser changes nothing: don't rewrite the file every minute.
+    if (!this.file || !this.dirty) return;
+    this.dirty = false;
     try {
       fs.writeFileSync(`${this.file}.tmp`, JSON.stringify(Object.fromEntries(this.days)), { mode: 0o600 });
       fs.renameSync(`${this.file}.tmp`, this.file);
@@ -66,11 +69,13 @@ class Receipts {
     const current = this.read();
     const date = dayOf(now);
     const today = this.days.get(date) || Object.fromEntries(KEYS.map((k) => [k, 0]));
+    if (!this.days.has(date)) this.dirty = true;
     for (const key of KEYS) {
       const value = Number(current[key]) || 0;
       const before = this.last ? Number(this.last[key]) || 0 : value;
       // A counter that went down was reset (a new engine, say): count from there.
-      today[key] += value >= before ? value - before : value;
+      const add = value >= before ? value - before : value;
+      if (add) { today[key] += add; this.dirty = true; }
     }
     this.last = current;
     this.days.set(date, today);
