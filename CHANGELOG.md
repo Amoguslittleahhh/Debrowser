@@ -17,6 +17,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **A browser left idle no longer writes to disk every minute.** The daily summary of what Debrowser blocked and saved is now saved only when something changed, instead of 60 times an hour, which spares laptop batteries and SSDs.
 - **Windows: the update window takes your colours.** The small "Updating Debrowser" window now uses your design, light or dark theme and accent colour instead of a fixed teal.
 - **Downloads have a tab of their own.** Ctrl+J and the menu's Downloads item now open the Downloads page in a tab, and only the toolbar button opens the small panel. Settings › Downloads keeps its options and a Show downloads button. Each file's status is checked again when the page opens or you come back to the window, so a deleted file shows as Moved or deleted and one put back shows as finished. A file moved into your save folder or Downloads folder, with the same name and size, is found again.
 - **Calm's open tab joins the toolbar, as in Chrome.** With tabs across the top, the open tab is now the toolbar's own colour and runs straight into it, curving out at its feet. With tab bar translucency on, the see-through tab row no longer sits above a solid toolbar of a different colour.

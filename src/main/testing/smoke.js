@@ -1902,8 +1902,11 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     totals = { freedMB: 360, slept: 5, blocked: 3, cleaned: 1, stopped: 1 };   // the blocker restarted
     r.tick();
     const t = r.today();
-    check('the receipt adds up the day, through a counter restart, over seven days',
-      t.freedMB === 260 && t.slept === 3 && t.blocked === 33 && t.stopped === 1 && r.week().length === 7,
+    const changed = r.dirty;
+    r.dirty = false;
+    r.tick();   // nothing new: an idle minute must not rewrite the file
+    check('the receipt adds up the day, through a counter restart, over seven days, and an idle minute writes nothing',
+      t.freedMB === 260 && t.slept === 3 && t.blocked === 33 && t.stopped === 1 && r.week().length === 7 && changed && !r.dirty,
       JSON.stringify(t));
   }
 
