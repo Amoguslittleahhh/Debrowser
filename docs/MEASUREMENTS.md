@@ -4,7 +4,7 @@ Numbers behind the residency work. Host: linux x64, 4 cores, 16075 MB RAM,
 Electron 44.3.0, software rasterization. PSS unless stated.
 
 Each section names the version it was measured on. Current builds run Electron
-45.2.1 (castLabs, Chromium 156); figures below were not re-measured on it
+45.5.0 (castLabs, Chromium 156); figures below were not re-measured on it
 unless a section says so.
 
 ## M1 — fixed overhead and marginal renderer cost  (gate: proceed if fixed < 250MB)
