@@ -6181,6 +6181,31 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       got.every((g, i) => g === cases[i][1]), got.join(', '));
   }
 
+  // Store extensions update in the background: the store's update check is
+  // read for a newer version only, and an update cut short leaves the old copy.
+  {
+    const { storeUpdate, newerVersion, Extensions } = require('../extensions');
+    const reply = (body) => async () => ({ ok: true, text: async () => body, json: async () => JSON.parse(body) });
+    const ok = '<gupdate><app appid="x"><updatecheck codebase="https://a/b.crx" status="ok" version="2.10.0"/></app></gupdate>';
+    const none = '<gupdate><app appid="x"><updatecheck status="noupdate"/></app></gupdate>';
+    const got = [
+      await storeUpdate({ store: 'chrome', id: 'x' }, '2.9.9', reply(ok), '140'),
+      await storeUpdate({ store: 'edge', id: 'x' }, '2.10.0', reply(ok), '140'),
+      await storeUpdate({ store: 'chrome', id: 'x' }, '1.0', reply(none), '140'),
+      await storeUpdate({ store: 'firefox', id: 'x' }, '1.2', reply('{"current_version":{"version":"1.3"}}'), '140')
+    ];
+    const root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ext-upd-'));
+    fs.mkdirSync(path.join(root, 'abc.old'));
+    fs.writeFileSync(path.join(root, 'abc.old', 'manifest.json'), '{"name":"A","version":"1","manifest_version":3}');
+    fs.mkdirSync(path.join(root, 'abc.part'));
+    fs.writeFileSync(path.join(root, 'abc.part', 'manifest.json'), '{"name":"A","version":"2","manifest_version":3}');
+    const listed = new Extensions(root).list().map((e) => `${e.id}@${e.version}`);
+    fs.rmSync(root, { recursive: true, force: true });
+    check('Extensions: a store\'s newer version is found, an equal or missing one is not, and a cut-short update keeps the old copy',
+      got.join(',') === '2.10.0,,,1.3' && newerVersion('1.10', '1.9') && !newerVersion('1.0', '1') && listed.join() === 'abc@1',
+      `${got.join(',')} | ${listed.join()}`);
+  }
+
   // A start: pinned tabs from last time, then the startup sites that are not
   // already one of them, cleaned of anything that is not a web address.
   {

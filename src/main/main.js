@@ -2067,6 +2067,20 @@ function main() {
         extensions.sessions.add(ses);
         if (prefs.get('extensions') === true) extensions.attach(ses).catch((e) => log(`extensions: ${e.message}`));
       });
+      // Store extensions update in the background, as in Chrome: a minute
+      // after start, then every 5 hours. Through the normal profile's
+      // session only, so a private or Tor window never asks a store.
+      if (!OFFLINE_MODE && !INCOGNITO) {
+        const checkUpdates = () => {
+          if (prefs.get('extensions') !== true) return;
+          const ses = session.fromPartition(BROWSING_PARTITION);
+          extensions.updateFromStores((u) => ses.fetch(u), process.versions.chrome, path.join(app.getPath('temp'), 'debrowser-store'))
+            .then((ids) => Promise.all(ids.map((id) => extensions.loadEverywhere(id))).then(() => { if (ids.length) publish(); }))
+            .catch((e) => log(`extensions: update check failed: ${e.message}`));
+        };
+        setTimeout(checkUpdates, 60_000).unref();
+        setInterval(checkUpdates, 5 * 3600_000).unref();
+      }
     }
 
     // Everything above, on the browsing session - and on each container

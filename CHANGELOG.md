@@ -6,6 +6,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### New
 
+- **Extensions keep themselves up to date.** Extensions added from the Chrome Web Store, Edge Add-ons or Firefox Add-ons now update in the background, as in Chrome: a minute after Debrowser starts, then every 5 hours. Only the normal profile asks the store, never a private or Tor window. An update that would give an extension new permissions is held back until you add it again from its store page.
 - **Report a problem by email.** For anyone without a GitHub account, Help has a "Report by email…" item (also in the command palette) that opens your mail app with the version info already filled in.
 
 - **See the Tor circuit a site is reached through.** In a private window, the padlock now shows the site's Tor circuit, as Tor Browser does: this browser, the guard, middle and exit relays with each one's country, flag and address, then the site. A bridge shows as "Bridge: snowflake" or "Bridge: obfs4" with no address. "New circuit for this site" moves the site to new relays. Countries come from the GeoIP file that ships with Tor and are looked up on your computer; no relay address is sent anywhere to be looked up.
