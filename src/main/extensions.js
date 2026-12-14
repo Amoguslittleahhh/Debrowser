@@ -630,6 +630,38 @@ async function downloadFromStore(target, fetchFn, dir, chromeVersion) {
   return file;
 }
 
+/** True when dotted version `a` is newer than `b` (Chrome's rule: number by number). */
+function newerVersion(a, b) {
+  const x = String(a).split('.'), y = String(b).split('.');
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+
+/**
+ * The newer version a store offers than `current`, or null: Chrome's and
+ * Edge's update check (the same request Chrome makes), or Firefox Add-ons' API.
+ */
+async function storeUpdate(target, current, fetchFn, chromeVersion) {
+  let version;
+  if (target.store === 'firefox') {
+    const res = await fetchFn(`https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(target.id)}/`);
+    if (!res.ok) throw new Error(`Firefox Add-ons answered ${res.status}`);
+    version = (await res.json())?.current_version?.version;
+  } else {
+    const base = target.store === 'chrome' ? 'https://clients2.google.com/service/update2/crx'
+      : 'https://edge.microsoft.com/extensionwebstorebase/v1/crx';
+    const res = await fetchFn(`${base}?prodversion=${encodeURIComponent(chromeVersion)}&acceptformat=crx2,crx3` +
+      `&x=${encodeURIComponent(`id=${target.id}&v=${current}&uc`)}`);
+    if (!res.ok) throw new Error(`the store answered ${res.status}`);
+    const check = /<updatecheck\b[^>]*>/.exec(await res.text())?.[0] || '';
+    version = /\bstatus="ok"/.test(check) ? /\bversion="([^"]+)"/.exec(check)?.[1] : null;
+  }
+  return version && newerVersion(version, current) ? String(version) : null;
+}
+
 /** The same, from an extension's files before they are written anywhere. */
 function localName(files, manifest) {
   const raw = String(manifest.name || '');
@@ -1320,6 +1352,11 @@ class Extensions {
     try { names = fs.readdirSync(this.root); } catch { return []; }
     const out = [];
     for (const id of names) {
+      // An update cut short (see install): the copy moved aside comes back.
+      if (id.endsWith('.old') && !names.includes(id.slice(0, -4))) {
+        try { fs.renameSync(path.join(this.root, id), path.join(this.root, id.slice(0, -4))); names.push(id.slice(0, -4)); } catch { /* left */ }
+      }
+      if (/\.(part|old)$/.test(id)) continue;
       const dir = path.join(this.root, id);
       try {
         const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
@@ -1327,6 +1364,8 @@ class Extensions {
         try { meta = JSON.parse(fs.readFileSync(path.join(dir, META_FILE), 'utf8')); } catch { /* none */ }
         out.push({
           id, dir, name: displayName(dir, manifest), version: String(manifest.version || ''),
+          // Where updates come from: only a package the store itself signed.
+          store: meta.store || null, storeId: meta.store === 'firefox' ? meta.geckoId : meta.storeId || null,
           from: meta.from || 'chrome', addedAt: meta.addedAt || 0, manifestVersion: manifest.manifest_version || 2,
           popup: popupOf(manifest), icon: iconOf(manifest), background: meta.background || null, token: meta.token || null,
           // The page its side panel opens on, if the manifest names one; it
@@ -1467,12 +1506,48 @@ class Extensions {
       try { fs.copyFileSync(path.join(dir, kept), path.join(temp, kept)); } catch { /* none yet */ }
     }
     this.unloadEverywhere(id);
-    fs.rmSync(dir, { recursive: true, force: true });
+    // Moved aside, not deleted, until the new copy is in place: a crash in
+    // between leaves an extension, old or new, never none.
+    const old = `${dir}.old`;
+    fs.rmSync(old, { recursive: true, force: true });
+    if (fs.existsSync(dir)) fs.renameSync(dir, old);
     fs.renameSync(temp, dir);
+    fs.rmSync(old, { recursive: true, force: true });
     this.cached = null;
     this.settingCache?.delete(id);
     this.log(`extensions: installed ${manifest.name} (${from})`);
     return this.list().find((e) => e.id === id);
+  }
+
+  /**
+   * Bring every extension added from a store up to the store's latest
+   * version, as Chrome does in the background. One that would gain a
+   * permission is left as it is (Chrome asks first; here, adding it again
+   * from its store page asks). Never a private window's session: `fetchFn`
+   * is the normal profile's.
+   *
+   * @returns {Promise<string[]>} the IDs updated, to load again
+   */
+  async updateFromStores(fetchFn, chromeVersion, tempDir) {
+    const done = [];
+    for (const ext of this.list()) {
+      if (!ext.store || !ext.storeId) continue;
+      const target = { store: ext.store, id: ext.storeId };
+      try {
+        const version = await storeUpdate(target, ext.version, fetchFn, chromeVersion);
+        if (!version) continue;
+        const had = new Set(permissionWarnings(JSON.parse(fs.readFileSync(path.join(ext.dir, 'manifest.json'), 'utf8'))));
+        const file = await downloadFromStore(target, fetchFn, tempDir, chromeVersion);
+        try {
+          this.install(file, { store: target, confirm: ({ warnings }) => warnings.every((w) => had.has(w)) });
+        } finally { fs.rmSync(file, { force: true }); }
+        this.log(`extensions: updated ${ext.name} ${ext.version} -> ${version}`);
+        done.push(ext.id);
+      } catch (err) {
+        this.log(`extensions: ${ext.name} ${err.cancelled ? 'wants new permissions, not updated' : `update failed: ${err.message}`}`);
+      }
+    }
+    return done;
   }
 
   /**
@@ -1971,5 +2046,5 @@ class Extensions {
 
 module.exports = {
   SITE_SETTINGS, Extensions, crxKey, permissionWarnings, storeTarget,
-  downloadFromStore
+  downloadFromStore, storeUpdate, newerVersion,
 };

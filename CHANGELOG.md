@@ -6,6 +6,7 @@ Fixes: on Windows no console window flashes up after an update and `debrowser --
 
 ### New
 
+- **Extensions keep themselves up to date.** Extensions added from the Chrome Web Store, Edge Add-ons or Firefox Add-ons now update in the background, as in Chrome: a minute after Debrowser starts, then every 5 hours. Only the normal profile asks the store, never a private or Tor window. An update that would give an extension new permissions is held back until you add it again from its store page.
 - **`debrowser --terminal` has a downloads list and a memory meter.** Ctrl+O opens a Downloads tab with what you are downloading now and what you downloaded before, and the bottom-right corner shows how much memory the browser is using.
 
 ### Improved
