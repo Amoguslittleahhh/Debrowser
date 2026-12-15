@@ -1017,7 +1017,8 @@ tried, measured and removed — live on the `claude/research-build` branch.
   a file, and the puzzle button by the address bar lists them. A popup opens
   under the button; a side panel - Claude's, for one - opens down the right of
   the window, for the tab it was opened on, and choosing the extension again
-  closes it. Extensions can sign in to their own service and, if they asked
+  closes it. Ones from a store update themselves in the background, as in
+  Chrome, unless the update asks for new permissions. Extensions can sign in to their own service and, if they asked
   for the debugger permission, read and operate a tab, which Debrowser says
   when it starts. Extensions that work with a desktop program (Claude in Chrome
   with Claude Code or the Claude app, for one) reach it as they do from Chrome,
