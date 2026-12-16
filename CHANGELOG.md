@@ -30,6 +30,7 @@ Fixes: on Windows no console window flashes up after an update and `debrowser --
 ### Security
 
 - **A build tool's Windows command-injection issue is closed.** `cross-spawn`, used while building, is updated to a fixed version. Nothing in the browser itself used it.
+- **The updater's version checks use a fixed `semver`.** `semver` before 7.8.6 could be made to spend a long time on a crafted version range. The updater only compares plain version numbers from Debrowser's own releases, so it was not reachable, but it now uses the fixed version anyway.
 
 ## 3.0.0
 
