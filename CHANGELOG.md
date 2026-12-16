@@ -81,6 +81,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **A private window says when a file is a program.** Opening a downloaded program from a private window now says it is a program and can do anything you can, as a normal window does, as well as that it goes online without Tor.
 - **Linux: pages in the terminal browser get no permissions.** In `debrowser --terminal`, a page could use the camera, microphone, location and notifications without being asked, because there was no one to ask. It now gets none of them. Downloads there no longer replace a file of the same name, and a page can no longer open a file from your computer in a new tab.
 - **A build tool's Windows command-injection issue is closed.** `cross-spawn`, used while building, is updated to a fixed version. Nothing in the browser itself used it.
+- **The updater's version checks use a fixed `semver`.** `semver` before 7.8.6 could be made to spend a long time on a crafted version range. The updater only compares plain version numbers from Debrowser's own releases, so it was not reachable, but it now uses the fixed version anyway.
 
 ### In Labs
 
