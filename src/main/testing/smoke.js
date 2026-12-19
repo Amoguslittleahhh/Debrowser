@@ -320,8 +320,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     const failedOnly = results.filter((r) => !r.passed);
     console.log(`\n=== ${results.length - failedOnly.length}/${results.length} checks passed ===\n`);
     if (fixtures) await fixtures.close();
-    app.exit(failedOnly.length ? 1 : 0);
-    return;
+    return failedOnly.length ? 1 : 0;
   }
 
   // The newer features' own checks (smoke-features.js), alone:
@@ -335,8 +334,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     console.log(`\n=== ${results.length - failedOnly.length}/${results.length} checks passed ===\n`);
     for (const f of failedOnly) console.log(`  - ${f.name}${f.detail ? ` (${f.detail})` : ''}`);
     if (fixtures) await fixtures.close();
-    app.exit(failedOnly.length ? 1 : 0);
-    return;
+    return failedOnly.length ? 1 : 0;
   }
 
   // Compress the idle ladder so the test exercises hours of behaviour in
