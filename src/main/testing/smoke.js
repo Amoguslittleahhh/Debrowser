@@ -327,7 +327,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
   // DEBROWSER_SMOKE_ONLY=features, optionally DEBROWSER_SMOKE_FEATURE=<name>.
   const featureKit = () => ({ check, waitFor, inTime, sleep, pageUrl: (name) => pageUrl(name), tabs, shell, windowOps,
     prefs, runCommand, context, credentials, vault, bookmarks, history, sitePrefs, readingList, getSync, contextMenu, app,
-    openInternalPage, senderPage, menuModel, getExtensions, getWebApps, governor });
+    openInternalPage, senderPage, menuModel, getExtensions, getWebApps, governor, spaces });
   if (process.env.DEBROWSER_SMOKE_ONLY === 'features') {
     await require('./smoke-features').runFeatures(featureKit());
     const failedOnly = results.filter((r) => !r.passed);
@@ -1386,7 +1386,13 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     // Open tabs from a Zen/Firefox session file (mozlz4). Stored as one
     // literal-only LZ4 sequence, which is valid LZ4; the decoder's match copy
     // is checked on its own, with an overlapping run.
-    const { readOpenTabs, lz4Block } = require('../data/importer');
+    const { readOpenTabs, readExtensions, lz4Block } = require('../data/importer');
+    const mozLz4 = (value) => {
+      const json = Buffer.from(JSON.stringify(value));
+      const ext = []; { let n = json.length - 15; while (n >= 255) { ext.push(255); n -= 255; } ext.push(n); }
+      const size = Buffer.alloc(4); size.writeUInt32LE(json.length);
+      return Buffer.concat([Buffer.from('mozLz40\0', 'latin1'), size, Buffer.from([0xf0, ...ext]), json]);
+    };
     const json = Buffer.from(JSON.stringify({ windows: [{ tabs: [
       { entries: [{ url: 'https://a.example/', title: 'A' }, { url: 'https://b.example/', title: 'B' }], index: 2, pinned: true },
       { entries: [{ url: 'about:preferences' }], index: 1 },
@@ -1398,13 +1404,43 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     fs.writeFileSync(path.join(dir, 'zen', 'sessionstore.jsonlz4'),
       Buffer.concat([Buffer.from('mozLz40\0', 'latin1'), size, Buffer.from([0xf0, ...ext]), json]));
     const zt = readOpenTabs({ kind: 'firefox', browser: 'Zen', path: path.join(dir, 'zen', 'places.sqlite') });
+    // Zen's own file: spaces, Essentials, a pinned tab's first page, Glance skipped.
+    fs.mkdirSync(path.join(dir, 'zen2', 'extensions'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'zen2', 'zen-sessions.jsonlz4'), mozLz4({
+      spaces: [{ uuid: '{w1}', name: 'Work', containerTabId: 2 }, { uuid: '{w2}', name: 'Home' }],
+      tabs: [
+        { entries: [{ url: 'https://mail.example/', title: 'Mail' }], index: 1, pinned: true, zenEssential: true, zenWorkspace: '{w2}' },
+        { entries: [{ url: 'https://docs.example/x', title: 'X' }], index: 1, pinned: true, zenWorkspace: '{w1}',
+          _zenPinnedInitialState: { entry: { url: 'https://docs.example/', title: 'Docs' } } },
+        { entries: [{ url: 'https://docs.example/' }], index: 1, zenWorkspace: '{w2}' },
+        { entries: [{ url: 'https://peek.example/' }], index: 1, zenIsGlance: true, zenWorkspace: '{w1}' }] }));
+    fs.writeFileSync(path.join(dir, 'zen2', 'extensions.json'), JSON.stringify({ addons: [
+      { id: 'a@x', type: 'extension', location: 'app-profile', active: true, defaultLocale: { name: 'A' } },
+      { id: 'b@x', type: 'extension', location: 'app-profile', active: false },
+      { id: 'c@x', type: 'theme', location: 'app-profile', active: true },
+      { id: '../../d', type: 'extension', location: 'app-profile', active: true }] }));
+    fs.writeFileSync(path.join(dir, 'zen2', 'extensions', 'a@x.xpi'), 'zip');
+    fs.writeFileSync(path.join(dir, 'zen2', 'extensions', 'b@x.xpi'), 'zip');
+    const zen2 = { kind: 'firefox', browser: 'Zen', path: path.join(dir, 'zen2', 'places.sqlite') };
+    const zs = readOpenTabs(zen2);
+    const zx = readExtensions(zen2);
+    const spacesOk = zs.ok && JSON.stringify(zs.spaces) === JSON.stringify([
+      { id: '{w1}', name: 'Work', container: true }, { id: '{w2}', name: 'Home', container: false }]) &&
+      JSON.stringify(zs.tabs) === JSON.stringify([
+        { url: 'https://mail.example/', title: 'Mail', pinned: true, essential: true, space: null },
+        { url: 'https://docs.example/', title: 'Docs', pinned: true, essential: false, space: '{w1}' },
+        { url: 'https://docs.example/', title: '', pinned: false, essential: false, space: '{w2}' }]) &&
+      zx.ok && zx.items.length === 1 && zx.items[0].name === 'A' && zx.items[0].file === path.join(dir, 'zen2', 'extensions', 'a@x.xpi');
     const overlap = lz4Block(Buffer.from([0x35, 0x61, 0x62, 0x63, 0x03, 0x00, 0x10, 0x78]), 13).toString();
     const tabsOk = zt.ok && JSON.stringify(zt.tabs) === JSON.stringify([
-      { url: 'https://b.example/', title: 'B', pinned: true }, { url: 'https://c.example/', title: 'C', pinned: false }]) &&
+      { url: 'https://b.example/', title: 'B', pinned: true, essential: false, space: null },
+      { url: 'https://c.example/', title: 'C', pinned: false, essential: false, space: null }]) &&
       overlap === 'abcabcabcabcx' && !readOpenTabs({ kind: 'chromium', browser: 'Chrome', path: dir }).ok;
     fs.rmSync(dir, { recursive: true, force: true });
     check('a Zen/Firefox profile\'s open tabs are read from its session file, web pages only, each once',
       tabsOk, JSON.stringify({ zt, overlap }).slice(0, 400));
+    check('a Zen profile\'s spaces, Essentials, pinned tabs\' first pages and extensions are read',
+      spacesOk, JSON.stringify({ zs, zx }).slice(0, 600));
     check('passwords import from any exporter\'s CSV; history and Firefox bookmarks from a profile',
       csvOk && dbOk, JSON.stringify({ csv: chrome.logins, ch: ch.entries || ch.reason, ff: ff.entries || ff.reason, fb: fb.entries || fb.reason }).slice(0, 400));
   }
