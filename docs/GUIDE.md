@@ -149,7 +149,7 @@ and an address hiding a user name before an `@` reads as the real site. Local ad
 Appearance). Down the side they can be detached (the button at the foot of the strip): the page gets the whole window, and pointing at the left edge brings the tabs out as a floating panel. Right-click a tab to pin, mute, duplicate or close several at
 once. The speaker appears while a tab plays sound; click it to mute. Each start
 begins with a fresh tab unless you turn on "Reopen your tabs when you start"
-in Settings. Importing from Zen, Firefox or Floorp (Settings → Bookmarks) also brings the tabs you had open there, pinned ones pinned, each asleep until you click it. A tab you haven't looked at in a while gives its memory back and
+in Settings. Importing from Zen, Firefox or Floorp (Settings → Bookmarks) also brings the tabs you had open there, pinned ones pinned, each asleep until you click it. From Zen it brings your spaces too (each with its tabs; Essentials become pinned tabs in Home), and with extensions turned on it offers that profile's own extensions, one by one. A tab you haven't looked at in a while gives its memory back and
 reloads when you return to it, behind a picture of how you left it.
 
 **Windows.** Ctrl+N opens another, and a tab dragged out of the strip and let

@@ -32,7 +32,8 @@ is **3.0.0**; see [what's new](CHANGELOG.md).
   their own, as in Chrome.
 - **Translate a page or a selection**, and **dark versions of light websites**.
 - **Import from other browsers**, Safari included on macOS, and bring your
-  open tabs over from Zen, Firefox or Floorp.
+  open tabs over from Zen, Firefox or Floorp (from Zen also its spaces,
+  Essentials and extensions).
 - **Spaces, split view, reader view and a command bar (Ctrl+K).**
 - **Battery mode** that puts background tabs in your system's efficiency mode.
 - **Five designs** (Ledger, Paper, Grid, Legacy and the quieter Calm), light
