@@ -68,7 +68,7 @@ const { COLOURS: WINDOW_COLOURS } = require('./spaces');
 /** What each of the spaces' colours is called, as a window's name. */
 const WINDOW_COLOUR_NAMES = ['Teal', 'Green', 'Copper', 'Gold', 'Violet', 'Blue', 'Rose'];
 const { commandList } = require('./commands');
-const { Spaces, COLOURS } = require('./spaces');
+const { Spaces, COLOURS, HOME: HOME_SPACE } = require('./spaces');
 const { SiteStyles } = require('./site-styles');
 const { Archive } = require('./data/archive');
 
@@ -2509,7 +2509,7 @@ function main() {
     wireRequests({ tabs: tabsInUse, shell: shellInUse, windowOps, credentials, vault, bookmarks, history, downloads, prefs, log, context,
       sitePermissions, permissionAsks, blocker, sitePrefs, getReceipts: () => receipts,
       getArchive: () => archive, getExtensions: () => extensions, getSync: () => sync, getWebApps: () => webApps,
-      wake: (tab) => (governor ? governor.wake(tab) : null), getPrewarm: () => prewarm });
+      wake: (tab) => (governor ? governor.wake(tab) : null), getPrewarm: () => prewarm, getSpaces: () => (INCOGNITO ? null : spaces) });
 
     /*
      * The tabs from last time, or one new one.
@@ -6016,7 +6016,7 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
                        sitePermissions = null, permissionAsks = null, blocker = null, sitePrefs = null,
                        getReceipts = () => null, getArchive = () => null, getExtensions = () => null,
                        getSync = () => null, getWebApps = () => null, context = { model: null }, wake = async () => {},
-                       getPrewarm = () => null }) {
+                       getPrewarm = () => null, getSpaces = () => null }) {
   const everyTab = () => (windowOps ? windowOps.all.all() : tabs.all());
   // The engine's completions of what is typed (engine-suggest.js): asked
   // without cookies, on the browsing session so its proxy and DNS apply.
@@ -6614,10 +6614,23 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
         if (payload?.withTabs === true && !INCOGNITO) {
           const open = require('./data/importer').readOpenTabs(profile);
           if (open.ok) {
-            const already = new Set(everyTab().map((t) => t.url));
+            // Zen's spaces become spaces here, matched by name so a second
+            // import fills the same ones; Essentials are pinned in Home.
+            // A space that kept its own cookies there keeps its own here.
+            const spaces = getSpaces();
+            const spaceFor = new Map();
+            for (const s of spaces ? open.spaces : []) {
+              const name = s.name.replace(/\s+/g, ' ').trim();
+              const same = name && spaces.list.find((x) => x.name.toLowerCase() === name.toLowerCase());
+              const made = same || spaces.create({ name, container: s.container });
+              if (made) spaceFor.set(s.id, made.id);
+            }
+            const already = new Set(everyTab().flatMap((t) => [t.url, `${t.spaceId} ${t.url}`]));
             for (const entry of open.tabs) {
-              if (already.has(entry.url)) continue;
-              const tab = tabs.create({ url: entry.url, activate: false, realise: false });
+              // No space of its own (plain Firefox): the one showing, as before.
+              const spaceId = spaceFor.get(entry.space) || (entry.essential && spaces ? HOME_SPACE : null);
+              if (already.has(spaceId ? `${spaceId} ${entry.url}` : entry.url)) continue;
+              const tab = tabs.create({ url: entry.url, activate: false, realise: false, spaceId });
               tab.title = entry.title || tab.title;
               if (entry.pinned) tabs.setPinned(tab.id, true);
               opened++;
@@ -6625,7 +6638,26 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
           }
           log('tabs', open.ok ? `opened ${opened} tab(s) from ${profile.browser}` : open.reason);
         }
-        return { ok: true, ...result, pages, opened, browser: profile.browser };
+        // Its extensions, each asked about as if added by hand. Only where
+        // extensions are on: the welcome tour does not ask for them.
+        let extensionsAdded = 0;
+        const ext = getExtensions();
+        if (payload?.withExtensions === true && !INCOGNITO && ext && prefs.get('extensions') === true) {
+          const found = require('./data/importer').readExtensions(profile);
+          const have = new Set(ext.list().map(({ id }) => { const d = ext.details(id); return d && d.geckoId; }));
+          for (const item of found.ok ? found.items : []) {
+            if (have.has(item.id)) continue;
+            try {
+              const added = ext.install(item.file, { confirm: confirmExtension });
+              await ext.loadEverywhere(added.id);
+              extensionsAdded++;
+            } catch (err) {
+              if (!err.cancelled) log('extensions', `${item.name} from ${profile.browser} not added: ${err.message}`);
+            }
+          }
+          log('extensions', found.ok ? `added ${extensionsAdded} extension(s) from ${profile.browser}` : found.reason);
+        }
+        return { ok: true, ...result, pages, opened, extensionsAdded, browser: profile.browser };
       }
 
       // Extensions: the list, adding one from a file or a folder the

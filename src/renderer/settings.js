@@ -2700,12 +2700,13 @@ function renderProfiles(profiles, state, host) {
     'Import',
     async (button) => {
       button.disabled = true;
-      const res = await api.request('import-from-profile', { path: profile.path, withTabs: true });
+      const res = await api.request('import-from-profile', { path: profile.path, withTabs: true, withExtensions: true });
       button.disabled = false;
       if (res && res.ok) {
         state.textContent = `Imported ${res.added} from ${res.browser}` +
           `${res.skipped ? `, skipped ${res.skipped} already saved or unsupported` : ''}` +
-          `${res.opened ? `, and opened ${res.opened} of its tabs` : ''}.`;
+          `${res.opened ? `, opened ${res.opened} of its tabs` : ''}` +
+          `${res.extensionsAdded ? `, and added ${res.extensionsAdded} extension${res.extensionsAdded === 1 ? '' : 's'}` : ''}.`;
         renderBookmarks();
       } else {
         state.textContent = (res && res.reason) || 'That import didn’t work.';
