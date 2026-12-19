@@ -148,7 +148,8 @@ class Sync {
     this.timer = null;
     /** { folder, deviceId, deviceName, lastSync, lastWritten, remote: { id: {at, name, snapshot} } } */
     this.state = this.loadState();
-    if (this.state) this.key = this.loadKey();
+    /** Settles once the kept key is unsealed (or found unusable). */
+    this.ready = this.state ? this.loadKey() : Promise.resolve();
   }
 
   loadState() {
@@ -166,14 +167,17 @@ class Sync {
     if (this.state) writeJsonFile(path.join(this.dir, LOCAL_FILE), this.state);
   }
 
-  loadKey() {
+  async loadKey() {
+    const file = path.join(this.dir, KEY_FILE);
     try {
-      const sealed = fs.readFileSync(path.join(this.dir, KEY_FILE));
-      return Buffer.from(this.safeStorage.decryptString(sealed), 'base64');
+      const { result, shouldReEncrypt } = await this.safeStorage.decryptStringAsync(fs.readFileSync(file));
+      if (shouldReEncrypt) {
+        try { fs.writeFileSync(file, await this.safeStorage.encryptStringAsync(result), { mode: 0o600 }); } catch { /* the old one still opens */ }
+      }
+      if (this.state) this.key = Buffer.from(result, 'base64');
     } catch (err) {
       this.error = 'Sync needs its passphrase again on this computer.';
       this.log(`sync: could not read the key: ${err.message}`);
-      return null;
     }
   }
 
@@ -209,6 +213,8 @@ class Sync {
     if (typeof passphrase !== 'string' || passphrase.length < MIN_PASSPHRASE) {
       return { ok: false, reason: `Choose a passphrase of at least ${MIN_PASSPHRASE} characters.` };
     }
+    // A key still being unsealed would land after this one and undo it.
+    await this.ready;
     const root = path.basename(folder) === DIR_NAME ? folder : path.join(folder, DIR_NAME);
     const metaFile = path.join(root, 'sync.json');
     let key;
@@ -232,7 +238,7 @@ class Sync {
         key = await deriveKey(passphrase, salt);
         writeJsonFile(metaFile, { v: 1, salt: salt.toString('base64'), check: seal(key, CHECK_TEXT) });
       }
-      fs.writeFileSync(path.join(this.dir, KEY_FILE), this.safeStorage.encryptString(key.toString('base64')), { mode: 0o600 });
+      fs.writeFileSync(path.join(this.dir, KEY_FILE), await this.safeStorage.encryptStringAsync(key.toString('base64')), { mode: 0o600 });
     } catch (err) {
       return { ok: false, reason: `Couldn’t use that folder: ${err.message}.` };
     }

@@ -130,7 +130,7 @@ function removeOwnLog(env = process.env) {
   try { fs.rmSync(file, { force: true }); } catch { /* still open on Windows */ }
 }
 
-function launchIncognito(log = () => {}, torExtra = [], state = {}) {
+async function launchIncognito(log = () => {}, torExtra = [], state = {}) {
   const env = childEnv();
   sweepLogs();
 
@@ -151,7 +151,7 @@ function launchIncognito(log = () => {}, torExtra = [], state = {}) {
     if (launcher && state.keepTorState) {
       const seed = path.join(launcher.root, `seed-${crypto.randomBytes(8).toString('hex')}`);
       fs.mkdirSync(seed, { mode: 0o700 });
-      if (require('./torstate').restore(state.userData, seed, log) > 0) env.DEBROWSER_TOR_SEED = seed;
+      if (await require('./torstate').restore(state.userData, seed, log) > 0) env.DEBROWSER_TOR_SEED = seed;
       else fs.rmSync(seed, { recursive: true, force: true });
     }
     // What it says as it starts goes to a file of this user's alone, read only

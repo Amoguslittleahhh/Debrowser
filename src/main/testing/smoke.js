@@ -4138,9 +4138,23 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
   // snapshot still never reads one. These checks cover the opposite path - the
   // explicit one - and the one thing that would make it worthless, which is
   // writing a secret to disk that anything can read.
-  const { Credentials } = require('../data/credentials');
+  const { Credentials, prepareKeystore } = require('../data/credentials');
+  await prepareKeystore();
   const creds = new Credentials(() => {});
   const credCap = creds.capability();
+
+  // A key sealed by the old synchronous safeStorage calls - every profile from
+  // before the move to the async ones - still opens.
+  if (credCap.available) {
+    const old = new Credentials(() => {});
+    old.dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'debrowser-keyring-'));
+    const key = require('crypto').randomBytes(32);
+    fs.writeFileSync(path.join(old.dir, 'keyring.dat'), require('electron').safeStorage.encryptString(key.toString('base64')));
+    await old.prepare();
+    check('a password key saved by an older Debrowser still opens', !!old.key && old.key.equals(key),
+      old.key ? 'same key' : `not opened: ${old.unavailable}`);
+    fs.rmSync(old.dir, { recursive: true, force: true });
+  }
 
   check('the credential store refuses to save without real OS encryption',
     credCap.available === true || (credCap.available === false && typeof credCap.reason === 'string'),
@@ -4189,6 +4203,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
   }
 
   if (credCap.available) {
+    await creds.prepare();
     const secret = `smoke-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const stored = creds.put('login', {
       origin: 'https://smoke.test', username: 'someone', password: secret

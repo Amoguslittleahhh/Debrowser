@@ -12,6 +12,7 @@ Fixes: on Windows no console window flashes up after an update and `debrowser --
 
 ### Improved
 
+- **Saved passwords, sync and kept Tor state use the system keystore's newer interface.** Their keys are now sealed through Electron's asynchronous safeStorage, which replaces the old calls Electron is retiring and lets the system rotate its key. Nothing saved needs converting: existing keys open as before, and one the system says is due for a fresh seal is saved again as it is read.
 - **A browser left idle no longer writes to disk every minute.** The daily summary of what Debrowser blocked and saved is now saved only when something changed, instead of 60 times an hour, which spares laptop batteries and SSDs.
 - **Windows: the update window takes your colours.** The small "Updating Debrowser" window now uses your design, light or dark theme and accent colour instead of a fixed teal.
 - **Downloads have a tab of their own.** Ctrl+J and the menu's Downloads item now open the Downloads page in a tab, and only the toolbar button opens the small panel. Settings › Downloads keeps its options and a Show downloads button. Each file's status is checked again when the page opens or you come back to the window, so a deleted file shows as Moved or deleted and one put back shows as finished. A file moved into your save folder or Downloads folder, with the same name and size, is found again.

@@ -625,10 +625,10 @@ if (STREAMVIEW_TEST) {
       // After ready rather than now, because unsealing Tor's kept state needs
       // the OS keystore, which on Linux is not reachable earlier. A Tor the
       // launcher started had its state put in place before it ran.
-      app.whenReady().then(() => {
+      app.whenReady().then(async () => {
         const keep = earlyPrefs.get('incognitoKeepTorState');
         if (!tor.attached && keep) {
-          torState.restore(incognitoCtx.normalUserData, path.join(tor.dir, 'data'), log);
+          await torState.restore(incognitoCtx.normalUserData, path.join(tor.dir, 'data'), log);
         }
         // Off means no file, however Tor was started: under the Linux launcher
         // it was never deleted at all, and a sealed guard and consensus in the
@@ -645,10 +645,9 @@ if (STREAMVIEW_TEST) {
         if (sealed || !earlyPrefs.get('incognitoKeepTorState') || !tor.everReady) return;
         event.preventDefault();
         sealed = true;
-        tor.stopAndWait(3000).then(() => {
-          torState.save(incognitoCtx.normalUserData, path.join(tor.dir, 'data'), log);
-          app.quit();
-        });
+        tor.stopAndWait(3000)
+          .then(() => torState.save(incognitoCtx.normalUserData, path.join(tor.dir, 'data'), log))
+          .finally(() => app.quit());
       });
     }
   }
@@ -1850,6 +1849,7 @@ function main() {
     // that created one in the private profile: the leak test found it left
     // behind after exit. A store that is not there cannot be asked.
     credentials = INCOGNITO ? null : new Credentials(log);
+    if (credentials) credentials.prepare().catch((err) => log('credentials', `key not ready: ${err.message}`));
     // Links fetched on the pointer's way to them (speculation.js). Not in a
     // private window, where nothing is watched and nothing is asked - and not
     // under `--no-speculation`, which the speed test uses to measure what the
