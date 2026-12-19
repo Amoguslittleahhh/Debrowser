@@ -6,6 +6,7 @@ Fixes: on Windows no console window flashes up after an update and `debrowser --
 
 ### New
 
+- **Moving from Zen brings your setup, not just your data.** Importing a Zen profile in Settings › Bookmarks now brings its spaces too: each Zen space becomes a Debrowser space with its tabs in it (one that kept its own cookies in Zen keeps them apart here, signed out), Essentials become pinned tabs in Home, and each pinned tab opens on the page you pinned it on. With extensions turned on, the profile's own extensions are offered as well, one by one, as if added by hand. Importing again adds nothing twice. Zen's folders and Firefox's open tabs in older Zen versions (before its own session file) are not brought over yet.
 - **Extensions keep themselves up to date.** Extensions added from the Chrome Web Store, Edge Add-ons or Firefox Add-ons now update in the background, as in Chrome: a minute after Debrowser starts, then every 5 hours. Only the normal profile asks the store, never a private or Tor window. An update that would give an extension new permissions is held back until you add it again from its store page.
 - **`debrowser --terminal` has a downloads list and a memory meter.** Ctrl+O opens a Downloads tab with what you are downloading now and what you downloaded before, and the bottom-right corner shows how much memory the browser is using.
 

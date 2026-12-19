@@ -147,36 +147,83 @@ function readMozLz4(file) {
 
 /**
  * The tabs a Firefox-family profile (Zen, Firefox, Floorp) has open, from its
- * session file: `sessionstore.jsonlz4` after a clean exit, or the recovery
- * file it keeps while running - whichever is newer. Web pages only, each once.
- * shortcut: Chromium-family sessions (SNSS files) are not read; add if asked.
- * @returns {{ok: boolean, tabs?: Array<{url, title, pinned}>, reason?: string}}
+ * session file: `sessionstore.jsonlz4` after a clean exit, the recovery file it
+ * keeps while running, or Zen's own `zen-sessions.jsonlz4` - whichever is
+ * newest. Web pages only, each once per space.
+ *
+ * Zen's spaces come too: each tab says which space it is in (`zenWorkspace`)
+ * and whether it is an Essential, and a pinned tab keeps the page it was
+ * pinned on (`_zenPinnedInitialState`), which is what it goes back to there.
+ * shortcut: Zen before its session file (spaces only in places.sqlite) gives
+ * tabs without spaces; Chromium-family sessions (SNSS) are not read. Add if asked.
+ * @returns {{ok: boolean, tabs?: Array<{url, title, pinned, essential, space}>,
+ *   spaces?: Array<{id, name, container}>, reason?: string}}
  */
 function readOpenTabs(profile) {
   if (profile.kind !== 'firefox') return { ok: false, reason: `${profile.browser}'s open tabs can't be brought over yet` };
   const dir = path.dirname(profile.path);
-  const files = [path.join(dir, 'sessionstore.jsonlz4'), path.join(dir, 'sessionstore-backups', 'recovery.jsonlz4')]
+  const files = [path.join(dir, 'sessionstore.jsonlz4'), path.join(dir, 'sessionstore-backups', 'recovery.jsonlz4'),
+    path.join(dir, 'zen-sessions.jsonlz4')]
     .filter((f) => fs.existsSync(f))
     .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
   if (!files.length) return { ok: false, reason: `${profile.browser} has no open tabs saved` };
   try {
     const session = readMozLz4(files[0]);
-    const seen = new Set();
-    const tabs = [];
-    for (const win of session.windows || []) {
-      for (const tab of win.tabs || []) {
-        const entries = tab.entries || [];
-        const at = entries[Math.min(Math.max((tab.index || entries.length) - 1, 0), entries.length - 1)];
-        const url = at && at.url;
-        if (!/^https?:/i.test(url || '') || seen.has(url)) continue;
-        seen.add(url);
-        tabs.push({ url, title: at.title || '', pinned: tab.pinned === true });
-        if (tabs.length >= MAX_OPEN_TABS) return { ok: true, tabs };
+    // Zen's file is one sidebar ({tabs, spaces}), Firefox's a list of windows.
+    const windows = Array.isArray(session.windows) ? session.windows : [session];
+    const spaces = [];
+    for (const win of windows) {
+      for (const s of win.spaces || []) {
+        if (s && typeof s.uuid === 'string' && !spaces.some((x) => x.id === s.uuid)) {
+          spaces.push({ id: s.uuid, name: typeof s.name === 'string' ? s.name : '', container: Number(s.containerTabId) > 0 });
+        }
       }
     }
-    return { ok: true, tabs };
+    const seen = new Set();
+    const tabs = [];
+    for (const win of windows) {
+      for (const tab of win.tabs || []) {
+        if (tab.zenIsGlance) continue; // a Glance preview, not a tab of its own
+        const entries = tab.entries || [];
+        const at = entries[Math.min(Math.max((tab.index || entries.length) - 1, 0), entries.length - 1)];
+        const pinned = tab.pinned === true || tab.zenEssential === true;
+        const first = pinned && tab._zenPinnedInitialState && tab._zenPinnedInitialState.entry;
+        const page = first && /^https?:/i.test(first.url || '') ? first : at;
+        const url = page && page.url;
+        const space = tab.zenEssential !== true && spaces.some((s) => s.id === tab.zenWorkspace) ? tab.zenWorkspace : null;
+        if (!/^https?:/i.test(url || '') || seen.has(`${space} ${url}`)) continue;
+        seen.add(`${space} ${url}`);
+        tabs.push({ url, title: tab.zenStaticLabel || page.title || '', pinned, essential: tab.zenEssential === true, space });
+        if (tabs.length >= MAX_OPEN_TABS) return { ok: true, tabs, spaces };
+      }
+    }
+    return { ok: true, tabs, spaces };
   } catch (err) {
     return { ok: false, reason: `could not read ${profile.browser}'s open tabs (${err.message})` };
+  }
+}
+
+/**
+ * The extensions a Firefox-family profile has installed and turned on, from
+ * its `extensions.json`: each one's own .xpi in the profile, so nothing is
+ * downloaded. Built-in ones (themes, the browser's own add-ons) are left out.
+ * @returns {{ok: boolean, items?: Array<{id, name, file}>, reason?: string}}
+ */
+function readExtensions(profile) {
+  if (profile.kind !== 'firefox') return { ok: false, reason: `${profile.browser}'s extensions can't be brought over yet` };
+  const dir = path.dirname(profile.path);
+  try {
+    const { addons = [] } = JSON.parse(fs.readFileSync(path.join(dir, 'extensions.json'), 'utf8'));
+    const items = [];
+    for (const a of addons) {
+      if (!a || a.type !== 'extension' || a.location !== 'app-profile' || !a.active || a.userDisabled) continue;
+      // By its ID, in the profile's own folder: a path in the file is not trusted.
+      const file = path.join(dir, 'extensions', `${path.basename(String(a.id))}.xpi`);
+      if (fs.existsSync(file)) items.push({ id: a.id, name: (a.defaultLocale && a.defaultLocale.name) || a.id, file });
+    }
+    return { ok: true, items };
+  } catch (err) {
+    return { ok: false, reason: err.code === 'ENOENT' ? `${profile.browser} has no extensions` : `could not read ${profile.browser}'s extensions (${err.message})` };
   }
 }
 
@@ -399,6 +446,6 @@ function parseLoginCsv(text) {
 }
 
 module.exports = {
-  readHistory, readOpenTabs, lz4Block, readFirefoxBookmarks,
+  readHistory, readOpenTabs, readExtensions, lz4Block, readFirefoxBookmarks,
   readSafariBookmarks, parseBinaryPlist, parseLoginCsv
 };
