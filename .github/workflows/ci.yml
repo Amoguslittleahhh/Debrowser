@@ -4,6 +4,8 @@
 #
 #   lint     eslint over src, tools, bench and test
 #   smoke    the browser started headless and driven through its suite
+#   packaged the app built as installs get it (fuses on, asar), started, and its
+#            fuses read back: packaged-only breaks never show in smoke
 #   audit    every page the browser draws itself, against axe-core's WCAG 2.2
 #            A and AA rules and tools/audit/audit-probe.js (tools/audit/audit.sh)
 #
@@ -28,7 +30,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
@@ -58,6 +60,32 @@ jobs:
       - name: Smoke test
         timeout-minutes: 15
         run: npm run smoke:headless
+
+      # As release.yml's "Start the packaged app": smoke runs unpackaged, where
+      # fuses and the archive do not apply (2.6.0 shipped with no toolbar).
+      # Linux dir build only, no Tor: it starts the browser, not a private window.
+      - name: Package (Linux, unpacked)
+        run: npx electron-builder --linux dir --publish never
+
+      - name: Start the packaged app
+        timeout-minutes: 10
+        env:
+          DEBROWSER_SMOKE_ONLY: windows
+        run: |
+          bin=dist/linux-unpacked/debrowser
+          # Once more on a failure: a packaged-only break fails both times, the
+          # window checks' rare timing flake does not.
+          xvfb-run -a $bin --smoke-test --no-sandbox --disable-gpu || xvfb-run -a $bin --smoke-test --no-sandbox --disable-gpu
+
+      - name: Check the packaged fuses
+        timeout-minutes: 3
+        run: |
+          npx electron-fuses read --app dist/linux-unpacked/debrowser | tee fuses.txt
+          for want in "RunAsNode is Disabled" "EnableNodeOptionsEnvironmentVariable is Disabled" \
+                      "EnableNodeCliInspectArguments is Disabled" "EnableEmbeddedAsarIntegrityValidation is Enabled" \
+                      "OnlyLoadAppFromAsar is Enabled" "GrantFileProtocolExtraPrivileges is Disabled"; do
+            grep -q "$want" fuses.txt || { echo "fuse not set: $want"; exit 1; }
+          done
 
       # Both themes of the default design, each page in a process of its own.
       - name: Accessibility audit
