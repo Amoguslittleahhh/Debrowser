@@ -84,6 +84,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Linux: pages in the terminal browser get no permissions.** In `debrowser --terminal`, a page could use the camera, microphone, location and notifications without being asked, because there was no one to ask. It now gets none of them. Downloads there no longer replace a file of the same name, and a page can no longer open a file from your computer in a new tab.
 - **A build tool's Windows command-injection issue is closed.** `cross-spawn`, used while building, is updated to a fixed version. Nothing in the browser itself used it.
 - **The updater's version checks use a fixed `semver`.** `semver` before 7.8.6 could be made to spend a long time on a crafted version range. The updater only compares plain version numbers from Debrowser's own releases, so it was not reachable, but it now uses the fixed version anyway.
+- **The updater reads its release files with a fixed YAML parser.** `js-yaml` 4.3.3 and 5.6.1 now refuse out-of-range Unicode escapes in quoted text. The update file only comes from Debrowser's own releases, so this is a tidy-up rather than a fix for anything reachable.
 
 ### In Labs
 
