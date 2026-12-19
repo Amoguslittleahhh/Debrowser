@@ -27,8 +27,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { safeStorage } = require('electron');
-const { keystoreCapability } = require('../data/credentials');
+const { keystoreCapability, prepareKeystore, unsealString, sealString } = require('../data/credentials');
 
 const FILE = 'incognito-tor.sealed';
 const MAGIC = Buffer.from('DBT1');
@@ -48,11 +47,12 @@ const sealedPath = (normalUserData) => path.join(normalUserData, FILE);
 
 /**
  * Put the kept files back into Tor's data directory before it starts.
- * Returns how many were restored; any failure is a fresh start, never an error.
+ * Resolves to how many were restored; any failure is a fresh start, never an error.
  */
-function restore(normalUserData, dataDir, log = () => {}) {
+async function restore(normalUserData, dataDir, log = () => {}) {
   const file = sealedPath(normalUserData);
   if (!fs.existsSync(file)) return 0;
+  await prepareKeystore();
   if (!keystoreCapability().available) return 0;
   try {
     const blob = fs.readFileSync(file);
@@ -62,7 +62,8 @@ function restore(normalUserData, dataDir, log = () => {}) {
     const iv = blob.subarray(8 + wrappedLength, 20 + wrappedLength);
     const tag = blob.subarray(20 + wrappedLength, 36 + wrappedLength);
     const body = blob.subarray(36 + wrappedLength);
-    const key = Buffer.from(safeStorage.decryptString(wrapped), 'base64');
+    // No rewrite on rotation: every save seals with a fresh key anyway.
+    const key = Buffer.from(await unsealString(wrapped, () => {}), 'base64');
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
     decipher.setAuthTag(tag);
     const files = JSON.parse(zlib.gunzipSync(Buffer.concat([decipher.update(body), decipher.final()])).toString());
@@ -84,7 +85,8 @@ function restore(normalUserData, dataDir, log = () => {}) {
 }
 
 /** Seal the kept files from Tor's data directory. Returns whether anything was written. */
-function save(normalUserData, dataDir, log = () => {}) {
+async function save(normalUserData, dataDir, log = () => {}) {
+  await prepareKeystore();
   const cap = keystoreCapability();
   if (!cap.available) {
     log('tor', `not keeping Tor's state: ${cap.reason}`);
@@ -100,7 +102,11 @@ function save(normalUserData, dataDir, log = () => {}) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   const body = Buffer.concat([cipher.update(zlib.gzipSync(JSON.stringify(files))), cipher.final()]);
-  const wrapped = safeStorage.encryptString(key.toString('base64'));
+  let wrapped;
+  try { wrapped = await sealString(key.toString('base64')); } catch (err) {
+    log('tor', `could not keep Tor's state: ${err.message}`);
+    return false;
+  }
   const length = Buffer.alloc(4);
   length.writeUInt32BE(wrapped.length);
   const blob = Buffer.concat([MAGIC, length, wrapped, iv, cipher.getAuthTag(), body]);

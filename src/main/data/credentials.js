@@ -55,12 +55,13 @@ const { app, safeStorage } = require('electron');
  * secret service that is not up before then.
  */
 function keystoreCapability() {
-  if (!safeStorage.isEncryptionAvailable()) {
+  if (asyncAvailable !== true) {
     return {
       available: false,
-      reason: process.platform === 'linux'
-        ? 'no OS keyring available – install gnome-keyring or another libsecret provider'
-        : 'the OS keystore is unavailable'
+      reason: asyncAvailable === null ? 'the OS keystore has not answered yet'
+        : process.platform === 'linux'
+          ? 'no OS keyring available – install gnome-keyring or another libsecret provider'
+          : 'the OS keystore is unavailable'
     };
   }
   // Linux only: Electron falls back to a "basic text" backend that is
@@ -78,6 +79,42 @@ function keystoreCapability() {
   }
   return { available: true, reason: null };
 }
+
+/*
+ * safeStorage's synchronous calls are deprecated (Electron 45) for async ones
+ * on Chromium's OSCrypt Async, which can rotate keys and move to better
+ * backends. They read what the old calls wrote, and the old calls read theirs
+ * (checked on Linux/libsecret: both v11), so nothing on disk needs converting
+ * and going back a version still opens it. A value the keystore says is due
+ * for re-encryption is written again as it is read.
+ */
+let keystoreReady = null;
+/** null until `prepareKeystore` has an answer. */
+let asyncAvailable = null;
+
+/** Ask once, after `app.whenReady()`. Everything that seals a secret awaits it. */
+function prepareKeystore() {
+  if (!keystoreReady) {
+    // With no session bus the question never comes back on Linux (seen in a
+    // container). A keystore silent for 10 seconds counts as none.
+    const late = new Promise((resolve) => setTimeout(resolve, 10000, false).unref());
+    keystoreReady = Promise.race([safeStorage.isAsyncEncryptionAvailable(), late])
+      .catch(() => false)
+      .then((ok) => { asyncAvailable = ok === true; return asyncAvailable; });
+  }
+  return keystoreReady;
+}
+
+/** Open a sealed string; `rewrite(buffer)` saves it again when the keystore asks. */
+async function unsealString(sealed, rewrite) {
+  const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(sealed);
+  if (shouldReEncrypt) {
+    try { rewrite(await safeStorage.encryptStringAsync(result)); } catch { /* the old one still opens */ }
+  }
+  return result;
+}
+
+const sealString = (text) => safeStorage.encryptStringAsync(text);
 
 /** The kinds, and the file each lives in. */
 const KINDS = {
@@ -199,7 +236,8 @@ class Credentials {
   capability() {
     if (this.unavailable) return { available: false, reason: this.unavailable };
     const cap = keystoreCapability();
-    if (!cap.available) this.unavailable = cap.reason;
+    // Not cached while the keystore has not answered: that is not a verdict.
+    if (!cap.available && asyncAvailable !== null) this.unavailable = cap.reason;
     return cap;
   }
 
@@ -207,38 +245,38 @@ class Credentials {
   /* The key                                                           */
   /* ---------------------------------------------------------------- */
 
-  /** Load the master key, generating one on first use. */
-  loadKey() {
-    if (this.key) return this.key;
-    const cap = this.capability();
-    if (!cap.available) return null;
+  /**
+   * Unseal the master key, or make one. Called once, after ready: until it
+   * finishes nothing is listed or saved, and nothing on disk is touched.
+   */
+  async prepare() {
+    await prepareKeystore();
+    if (this.key || !this.capability().available) return;
 
     const file = path.join(this.dir, KEY_FILE);
     try {
       if (fs.existsSync(file)) {
-        const sealed = fs.readFileSync(file);
-        const raw = Buffer.from(safeStorage.decryptString(sealed), 'base64');
-        if (raw.length === 32) { this.key = raw; return this.key; }
+        const raw = Buffer.from(await unsealString(fs.readFileSync(file), (b) => this.writeFile(file, b)), 'base64');
+        if (raw.length === 32) { this.key = raw; return; }
         // A key of the wrong length is a corrupt file, not a usable key.
         // Refusing is right: generating a new one here would silently orphan
         // every record already encrypted with the old one.
         this.unavailable = 'the stored key is corrupt; saved items cannot be read';
-        return null;
+        return;
       }
     } catch (err) {
       this.unavailable = `the stored key could not be read: ${err.message}`;
-      return null;
+      return;
     }
 
     const key = crypto.randomBytes(32);
     try {
-      this.writeFile(file, safeStorage.encryptString(key.toString('base64')));
+      this.writeFile(file, await sealString(key.toString('base64')));
     } catch (err) {
       this.unavailable = `the key could not be saved: ${err.message}`;
-      return null;
+      return;
     }
     this.key = key;
-    return this.key;
   }
 
   /* ---------------------------------------------------------------- */
@@ -303,9 +341,10 @@ class Credentials {
   }
 
   load() {
-    if (this.loaded) return;
+    // Not marked loaded without a key: one that is still being unsealed is
+    // read on the next call rather than never.
+    if (this.loaded || !this.key) return;
     this.loaded = true;
-    if (!this.loadKey()) return;
 
     // What could not be read is never written over. A file another program
     // held open (EBUSY, EACCES) is read again next time rather than replaced by
@@ -487,4 +526,4 @@ class Credentials {
   }
 }
 
-module.exports = { Credentials, originOf, validate, KINDS, keystoreCapability };
+module.exports = { Credentials, originOf, validate, KINDS, keystoreCapability, prepareKeystore, unsealString, sealString };

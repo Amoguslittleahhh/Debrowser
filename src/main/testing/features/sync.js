@@ -44,7 +44,9 @@ function keystore(machine) {
       const text = Buffer.from(sealed).toString();
       if (!text.startsWith(mark)) throw new Error('sealed on another machine');
       return Buffer.from(text.slice(mark.length), 'hex').toString();
-    }
+    },
+    async encryptStringAsync(text) { return this.encryptString(text); },
+    async decryptStringAsync(sealed) { return { result: this.decryptString(sealed), shouldReEncrypt: false }; }
   };
 }
 
@@ -489,6 +491,7 @@ async function sharedFolder(t, tmp, computer) {
     deskFile: contents(deviceFile(A)), laptopFile: contents(deviceFile(B)) };
   A.make();
   B.make();
+  await Promise.all([A.sync.ready, B.sync.ready]);
   const carriedOn = await round(t, A, B, A, B);
   const deskNow = A.sync.status();
   check('restarted, a computer carries on from where it was: still on, nothing taken in or set again, its file not written again',
@@ -501,6 +504,7 @@ async function sharedFolder(t, tmp, computer) {
   // Deleted, and the browser closed before the next sync.
   B.bookmarks.remove(at('laptop-two'));
   B.make();
+  await B.sync.ready;
   await round(t, B, A, C);
   check('a bookmark deleted just before the browser closed still goes from the other computers once it is back',
     !has(A, 'laptop-two') && !has(C, 'laptop-two') && !has(B, 'laptop-two'), `desk ${urls(A).join(' ')}`);
@@ -508,6 +512,7 @@ async function sharedFolder(t, tmp, computer) {
   // The laptop's keystore no longer opens the key - a reinstalled system.
   B.keystore = keystore('laptop, reinstalled');
   B.make();
+  await B.sync.ready;
   const lost = B.sync.status();
   const refused = B.sync.syncNow();
   const appliedBefore = B.applied.length;
@@ -803,6 +808,7 @@ async function sideFolders(t, tmp, computer) {
   const copyDir = path.join(tmp, 'home-copy');
   fs.cpSync(Q.dir, copyDir, { recursive: true });
   const R = computer('home-copy');
+  await R.sync.ready;
   const needs = R.sync.status().needsPassphrase;
   const copyStarted = await R.sync.start(cloud, composed);
   R.bookmarks.add({ url: at('copy-only'), title: 'Only on the copy' });
