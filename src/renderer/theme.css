@@ -1015,46 +1015,48 @@ select {
  * The new tab page keeps its look (CLAUDE.md: its layout is frozen). It loads
  * this file, so the readability changes above - secondary text raised to 7:1,
  * the 12px floor, the bundled face - would reach it too. #wordmark is on that
- * page alone; each rule here is one above with the page's old value, so the
- * cascade between designs and themes is the same as it was.
+ * page alone, and theme.js marks the page `#newtab-page` once instead of each
+ * rule asking `:has(#wordmark)`, which re-tested on every DOM change in every
+ * view. Each rule here is one above with the page's old value, at the same
+ * specificity, so the cascade between designs and themes is the same as it was.
  */
-:root:has(#wordmark) {
+:root#newtab-page {
   --fs-micro: 11px;
   --fs-small: 12px;
 }
-:root:has(#wordmark) { --text-dim: #9b978e; }
+:root#newtab-page { --text-dim: #9b978e; }
 @media (prefers-color-scheme: light) {
-  body:has(#wordmark):not([data-theme="dark"]) { --text-dim: #6b6559; }
+  #newtab-page body:not([data-theme="dark"]) { --text-dim: #6b6559; }
 }
-body:has(#wordmark)[data-theme="light"] { --text-dim: #6b6559; }
-body:has(#wordmark)[data-theme="dark"] { --text-dim: #9b978e; }
-body:has(#wordmark)[data-design="ledger"] { --text-dim: #8e948f; }
+#newtab-page body[data-theme="light"] { --text-dim: #6b6559; }
+#newtab-page body[data-theme="dark"] { --text-dim: #9b978e; }
+#newtab-page body[data-design="ledger"] { --text-dim: #8e948f; }
 @media (prefers-color-scheme: light) {
-  body:has(#wordmark)[data-design="ledger"]:not([data-theme="dark"]) { --text-dim: #5f6a64; }
+  #newtab-page body[data-design="ledger"]:not([data-theme="dark"]) { --text-dim: #5f6a64; }
 }
-body:has(#wordmark)[data-design="ledger"][data-theme="light"] { --text-dim: #5f6a64; }
-body:has(#wordmark)[data-design="paper"] { --text-dim: #a39b8e; }
+#newtab-page body[data-design="ledger"][data-theme="light"] { --text-dim: #5f6a64; }
+#newtab-page body[data-design="paper"] { --text-dim: #a39b8e; }
 @media (prefers-color-scheme: light) {
-  body:has(#wordmark)[data-design="paper"]:not([data-theme="dark"]) { --text-dim: #6e685e; }
+  #newtab-page body[data-design="paper"]:not([data-theme="dark"]) { --text-dim: #6e685e; }
 }
-body:has(#wordmark)[data-design="paper"][data-theme="light"] { --text-dim: #6e685e; }
-body:has(#wordmark)[data-design="grid"] { --text-dim: #8c8c8c; }
+#newtab-page body[data-design="paper"][data-theme="light"] { --text-dim: #6e685e; }
+#newtab-page body[data-design="grid"] { --text-dim: #8c8c8c; }
 @media (prefers-color-scheme: light) {
-  body:has(#wordmark)[data-design="grid"]:not([data-theme="dark"]) { --text-dim: #595959; }
+  #newtab-page body[data-design="grid"]:not([data-theme="dark"]) { --text-dim: #595959; }
 }
-body:has(#wordmark)[data-design="grid"][data-theme="light"] { --text-dim: #595959; }
-body:has(#wordmark)[data-design="ledger"]:not([data-platform="darwin"]),
-body:has(#wordmark)[data-design="paper"]:not([data-platform="darwin"]) {
+#newtab-page body[data-design="grid"][data-theme="light"] { --text-dim: #595959; }
+#newtab-page body[data-design="ledger"]:not([data-platform="darwin"]),
+#newtab-page body[data-design="paper"]:not([data-platform="darwin"]) {
   --font-ui: Aptos, Calibri, Carlito, "Segoe UI Variable Text", "Segoe UI",
              system-ui, -apple-system, Roboto, Ubuntu, sans-serif;
 }
 /* Calm's new tab page: Ledger's layout in Calm's warm greys and system face. */
-body:has(#wordmark)[data-look="calm"] { --text-dim: #9b978e; }
+#newtab-page body[data-look="calm"] { --text-dim: #9b978e; }
 @media (prefers-color-scheme: light) {
-  body:has(#wordmark)[data-look="calm"]:not([data-theme="dark"]) { --text-dim: #6b6559; }
+  #newtab-page body[data-look="calm"]:not([data-theme="dark"]) { --text-dim: #6b6559; }
 }
-body:has(#wordmark)[data-look="calm"][data-theme="light"] { --text-dim: #6b6559; }
-body:has(#wordmark)[data-look="calm"]:not([data-platform="darwin"]) {
+#newtab-page body[data-look="calm"][data-theme="light"] { --text-dim: #6b6559; }
+#newtab-page body[data-look="calm"]:not([data-platform="darwin"]) {
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, Inter, Cantarell, Ubuntu,
              "Noto Sans", Aptos, Calibri, Carlito, sans-serif;
 }
@@ -1065,4 +1067,4 @@ body:has(#wordmark)[data-look="calm"]:not([data-platform="darwin"]) {
  * generated interface, and the letter alone tells two sites apart. Not on the
  * new tab page, which is frozen (CLAUDE.md).
  */
-body:not(:has(#wordmark)) { --chip-fg-s: 0%; --chip-bg-s: 0%; }
+html:not(#newtab-page) body { --chip-fg-s: 0%; --chip-bg-s: 0%; }

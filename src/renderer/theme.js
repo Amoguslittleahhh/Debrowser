@@ -1,5 +1,8 @@
 'use strict';
 
+// The new tab page's frozen look keys off this (theme.css); it loads theme.js after #wordmark.
+if (document.getElementById('wordmark')) document.documentElement.id = 'newtab-page';
+
 /**
  * Apply personalisation preferences to whichever view loads this.
  *
