@@ -62,7 +62,7 @@
     "@ghostery/adblocker-electron-preload": "^2.20.3",
     "@mozilla/readability": "^0.6.0",
     "electron-updater": "^6.8.11",
-    "tldts-experimental": "^7.6.9"
+    "tldts-experimental": "^7.6.10"
   },
   "overrides": {
     "electron-updater": {

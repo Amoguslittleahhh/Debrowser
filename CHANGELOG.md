@@ -44,6 +44,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 - **Menus, tabs and notices no longer bounce.** They arrive and leave on one smooth curve.
 - **Tabs down the side move smoothly in Calm.** With tabs down the side, Calm's tabs now fold in and out and slide into place, and the tucked-away tab panel slides in, instead of popping. Tabs across the top stay still, and Reduce motion still turns it all off.
 - **Clicks on web pages wait on nothing.** With the Labs redirect guard off, which is the default, a click no longer stops the page to measure what was under the pointer and ask the browser before going on. Measured on a busy page on one CPU core, the time from press to the page seeing it fell by about a quarter.
+- **The tab strip and toolbar restyle less on every change.** A few style rules that keep the new tab page as it was asked, on every change anywhere in the window, whether they were on the new tab page. That page is now marked once when it opens, so opening, closing or updating a tab costs the window less than half the restyling it did (0.5 ms to 0.2 ms per change, measured with 40 tabs open). The new tab page looks the same.
 - **Up to date underneath.** Electron 45.5.0 (Chromium 156.0.8078.109) and Tor 16.0.4.
 
 ### Fixed
