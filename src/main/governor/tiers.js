@@ -222,6 +222,10 @@ async function demote(tab, target, ctx) {
       // attached, page in an unfreezable state such as holding a lock). Stay
       // at COLD rather than reporting a tier we are not actually in.
       log(`tab ${tab.id}: freeze refused; holding at cold`);
+      // A timeout is reported as a refusal, but the command was sent and can
+      // still land; nothing at COLD would thaw it. CDP keeps order, so this
+      // undoes a late freeze and is a no-op on a page that never froze.
+      tab.cdp?.unfreeze();
       return Tier.COLD;
     }
 

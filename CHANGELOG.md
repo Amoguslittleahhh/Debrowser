@@ -29,6 +29,7 @@ Fixes: on Windows no console window flashes up after an update and `debrowser --
 - **Windows: typing works in `debrowser --terminal` however you start it.** Typed in Debrowser's own folder, `debrowser` started the browser without the prompt waiting for it, so the prompt kept the keyboard: clicks reached the page but typing did not. A small launcher now makes the prompt wait.
 - **Dangerous-site warnings get fresh lists again.** Since 21 October the malware list's address stopped answering, and because one missing list stopped both from updating, the phishing list went stale too. The malware list now comes from malware-filter's copy of the same URLhaus data, and one list that can't be reached no longer holds back the other.
 - **The ad blocker gets this week's lists again.** Its lists came from copies inside the blocking library that stopped updating in August, so every weekly refresh fetched the same old rules and missed uBlock Origin's 2025 and 2026 filters. They now come straight from EasyList, Peter Lowe and uBlock Origin, about 10,000 more blocking rules and 5,000 more hiding rules; the saved lists grow by under 1 MB.
+- **A tab put to sleep on a busy computer no longer wakes up stuck.** If the computer was too slow to confirm a sleeping tab in time, the tab could still go to sleep later without the browser knowing, and the page stayed unresponsive when you came back to it. The browser now wakes it again in that case.
 
 ### Security
 
