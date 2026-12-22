@@ -218,6 +218,8 @@ const COMMANDS = new Set([
   'sidebar-hover',
   'sidebar-slid',
   'sidebar-typing',
+  'sidebar-resize',
+  'toolbar-menu',
   'sidebar-dragging',
   'chrome-size',
   'bookmarks-overflow',

@@ -124,7 +124,7 @@ async function refreshStar(url) {
   if (starUrl === url) setStar(items.some((b) => b.url === url));
 }
 
-function setStar(on) {
+function setStar(on, saved = false) {
   // A private window cannot save bookmarks - see renderPrivate.
   if (document.body.classList.contains('incognito')) {
     el.star.title = 'Bookmarks can’t be saved from a private window';
@@ -136,6 +136,12 @@ function setStar(on) {
   el.star.title = on ? 'Remove bookmark' : 'Bookmark this page (Ctrl+D)';
   el.star.setAttribute('aria-label', 'Bookmark this page');
   el.star.setAttribute('aria-pressed', String(Boolean(on)));
+  // Only a save you just made is traced; arriving on a saved page is not news.
+  if (on && saved && motionOk()) {
+    el.star.classList.remove('saved');
+    void el.star.offsetWidth;
+    el.star.classList.add('saved');
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1637,15 +1643,14 @@ function updateTabElement(node, tab) {
 
 function tierLabel(tab) {
   const mb = `${tab.memNowMB ?? tab.rssMB} MB`;
+  // Short, as Chrome and Edge word their hover cards: a state and a number.
   switch (tab.tier) {
-    case 'active': return tab.boosted ? 'Open now, kept smooth for its animation' : 'Open now';
-    case 'warm': return `Running in the background · ${mb}`;
-    case 'cold': return `Quiet · ${mb}. It sleeps if memory runs short`;
-    case 'frozen': return `Asleep · paused, using no processor`;
-    case 'hibernated': return 'Asleep · memory squeezed down, wakes instantly';
-    case 'discarded': return tab.gaveBackMB > 0
-      ? `Asleep · gave back ${tab.gaveBackMB} MB, reloads when you open it`
-      : 'Asleep · memory given back, reloads when you open it';
+    case 'active': return 'Open now';
+    case 'warm': return `In the background · ${mb}`;
+    case 'cold': return `Idle · ${mb}`;
+    case 'frozen': return 'Paused';
+    case 'hibernated': return 'Sleeping';
+    case 'discarded': return tab.gaveBackMB > 0 ? `Sleeping · ${tab.gaveBackMB} MB freed` : 'Sleeping';
     default: return tab.tier;
   }
 }
@@ -1716,6 +1721,12 @@ function renderToolbar(state) {
     // The label too: a screen reader went on announcing "Reload" for a
     // button that stops the load.
     el.reload.setAttribute('aria-label', shows === 'stop' ? 'Stop' : 'Reload');
+    // The arrow winds a quarter turn into the cross, and the cross back out
+    // into the arrow, so Reload and Stop read as one control changing its mind.
+    if (reloadShows && motionOk()) {
+      el.reloadIcon.animate([{ rotate: '-90deg', opacity: 0.4 }, { rotate: '0deg', opacity: 1 }],
+        { duration: 220, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' });
+    }
     reloadShows = shows;
   }
 }
@@ -1856,7 +1867,14 @@ function renderMeter(state) {
 /* Events                                                              */
 /* ------------------------------------------------------------------ */
 
-el.newTab.addEventListener('click', () => api.send('new-tab'));
+el.newTab.addEventListener('click', () => {
+  api.send('new-tab');
+  // The plus gives a quarter turn as the tab opens, like a knob clicking over.
+  if (motionOk()) {
+    el.newTab.querySelector('svg').animate([{ rotate: '0deg' }, { rotate: '90deg' }],
+      { duration: 260, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' });
+  }
+});
 
 /*
  * Start the renderer while the pointer is still on its way.
@@ -1905,7 +1923,7 @@ el.star.addEventListener('click', async () => {
   // The browser decides, and says so. Toggling optimistically here would light
   // the star for a page that cannot be bookmarked at all - the store refuses
   // anything that is not http, https or one of our own pages.
-  setStar(Boolean(res.bookmarked));
+  setStar(Boolean(res.bookmarked), true);
 });
 el.meter.addEventListener('click', () => api.send('toggle-panel'));
 // Extensions: the list, and each one's popup, hang off this button.
@@ -2045,8 +2063,48 @@ function applyChromePrefs(next) {
   chromePrefs = next;
   const closeButton = next.tabCloseButton || 'hover';
   if (document.body.dataset.closeButton !== closeButton) document.body.dataset.closeButton = closeButton;
+  // Buttons taken off with a right-click on the toolbar (chrome.css hides them).
+  const hidden = Array.isArray(next.toolbarHidden) ? next.toolbarHidden.join(' ') : '';
+  if ((document.body.dataset.toolbarHidden || '') !== hidden) document.body.dataset.toolbarHidden = hidden;
 }
 applyChromePrefs(api.prefs);
+
+// Right-click on the toolbar's empty space or a button: choose what it shows,
+// as in Chrome and Firefox. The address field keeps its own menu.
+document.querySelector('.toolbar').addEventListener('contextmenu', (event) => {
+  if (event.target.closest('.omnibox input, .pinned-extensions')) return;
+  event.preventDefault();
+  api.send('toolbar-menu', { x: Math.round(event.clientX), y: Math.round(event.clientY) });
+});
+
+// Drag the side strip's edge to resize it; double-click puts it back. Screen
+// coordinates, because the view under the pointer is resized while it moves.
+{
+  const grip = document.getElementById('sidebar-grip');
+  let from = null;
+  let frame = 0;
+  grip.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    grip.setPointerCapture(event.pointerId);
+    from = { x: event.screenX, width: window.innerWidth };
+    document.body.classList.add('resizing-sidebar');
+  });
+  grip.addEventListener('pointermove', (event) => {
+    if (!from || frame) return;
+    const width = from.width + event.screenX - from.x;
+    frame = requestAnimationFrame(() => { frame = 0; api.send('sidebar-resize', { width }); });
+  });
+  const end = (event) => {
+    if (!from) return;
+    cancelAnimationFrame(frame); frame = 0;
+    api.send('sidebar-resize', { width: from.width + event.screenX - from.x, done: true });
+    from = null;
+    document.body.classList.remove('resizing-sidebar');
+  };
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+  grip.addEventListener('dblclick', () => api.send('sidebar-resize', { width: 240, done: true }));
+}
 
 /*
  * Finish the address as it is being typed.
@@ -2380,7 +2438,7 @@ api.onMessage((message) => {
       break;
 
     case 'bookmarked':
-      if (message.url === starUrl) setStar(Boolean(message.bookmarked));
+      if (message.url === starUrl) setStar(Boolean(message.bookmarked), true);
       break;
     default:
       break;

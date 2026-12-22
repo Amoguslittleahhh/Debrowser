@@ -1068,3 +1068,19 @@ select {
  * new tab page, which is frozen (CLAUDE.md).
  */
 html:not(#newtab-page) body { --chip-fg-s: 0%; --chip-bg-s: 0%; }
+
+/* The interface's face (uiFont). Grid keeps Helvetica, macOS keeps SF, and the
+   new tab page is left as it is. The bundled IBM Plex Sans stays a choice.
+   Calibri, the default, comes with Windows and Office; Carlito is its free twin
+   on Linux. It draws small for its size, so it is scaled to the system font's
+   x-height. */
+html:not(#newtab-page) body[data-ui-font="calibri"]:not([data-design="grid"]):not([data-platform="darwin"]) {
+  --font-ui: Calibri, Carlito, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size-adjust: 0.5;
+}
+/* The system's own face, as Chrome, Edge and Firefox use: Segoe UI on Windows,
+   the desktop's font on Linux. */
+html:not(#newtab-page) body[data-ui-font="system"]:not([data-design="grid"]):not([data-platform="darwin"]) {
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, Cantarell, Ubuntu,
+             "Noto Sans", Inter, Roboto, sans-serif;
+}

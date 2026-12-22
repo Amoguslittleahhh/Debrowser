@@ -88,7 +88,7 @@ function render(items) {
       button.append(menuIcon(item.icon));
     }
     if (item.checked !== undefined) {
-      button.setAttribute('role', 'menuitemradio');
+      button.setAttribute('role', item.kind === 'checkbox' ? 'menuitemcheckbox' : 'menuitemradio');
       button.setAttribute('aria-checked', String(item.checked === true));
       button.classList.toggle('checked', item.checked === true);
     }
@@ -97,6 +97,19 @@ function render(items) {
     label.className = 'item-label';
     label.textContent = item.label;
     button.append(label);
+
+    // A setting switched on or off: a tick at the end says which, as in a
+    // system menu. Bold alone (the radio style) read as emphasis, not state.
+    if (item.kind === 'checkbox') {
+      const tick = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      tick.setAttribute('viewBox', '0 0 16 16');
+      tick.setAttribute('aria-hidden', 'true');
+      tick.classList.add('tick');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M3.5 8.5l3 3 6-7');
+      tick.append(path);
+      button.append(tick);
+    }
 
     if (item.accel) {
       const accel = document.createElement('span');
