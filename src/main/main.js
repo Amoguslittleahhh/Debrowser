@@ -5386,6 +5386,34 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
         break;
       }
 
+      // Right-click on the toolbar: which buttons it shows. Each item writes
+      // the whole new list through set-pref, so no new command is needed.
+      case 'toolbar-menu': {
+        const hidden = prefs.get('toolbarHidden') || [];
+        const flip = (name) => hidden.includes(name) ? hidden.filter((n) => n !== name) : [...hidden, name];
+        const row = (name, label, icon) => ({ id: 'set-pref', label, icon, kind: 'checkbox',
+          checked: !hidden.includes(name), payload: { key: 'toolbarHidden', value: flip(name) } });
+        context.model = {
+          params: {},
+          items: [
+            row('nav', 'Back and forward', 'back'),
+            row('reload', 'Reload', 'reload'),
+            row('star', 'Bookmark star', 'star'),
+            row('extensions', 'Extensions', 'puzzle'),
+            row('downloads', 'Downloads', 'download'),
+            { id: 'set-pref', label: 'Memory meter', icon: 'gauge', kind: 'checkbox',
+              checked: prefs.get('showMemoryMeter') === true, payload: { key: 'showMemoryMeter', value: !prefs.get('showMemoryMeter') } },
+            { kind: 'separator' },
+            { id: 'set-pref', label: 'Bookmarks bar', icon: 'notes', kind: 'checkbox',
+              checked: prefs.get('showBookmarksBar') === true, payload: { key: 'showBookmarksBar', value: !prefs.get('showBookmarksBar') } }
+          ]
+        };
+        const x = Math.round(Number(payload?.x) || 0);
+        const y = Math.round(Number(payload?.y) || 0);
+        shell.openSheet('context', { x, y, right: x });
+        break;
+      }
+
       // The bookmarks that did not fit on the bar, as a menu.
       //
       // The chrome names them by id and nothing else: it holds no addresses,
@@ -5426,6 +5454,9 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
         break;
       case 'sidebar-slid':
         shell.sidebarSlid();
+        break;
+      case 'sidebar-resize':
+        shell.resizeSidebar(Number(payload?.width), payload?.done === true);
         break;
       case 'sidebar-typing':
         shell.sidebarTyping = Boolean(payload?.typing);

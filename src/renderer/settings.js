@@ -70,7 +70,7 @@ const SECTIONS = {
     {
       key: 'design',
       label: 'Design',
-      hint: 'Shapes and type. Legacy is the look from before 1.8.',
+      hint: 'Legacy is the look from before 1.8.',
       type: 'select',
       options: [
         { value: 'ledger', name: 'Ledger' },
@@ -78,6 +78,16 @@ const SECTIONS = {
         { value: 'grid', name: 'Grid' },
         { value: 'calm', name: 'Calm' },
         { value: 'legacy', name: 'Legacy design' }
+      ]
+    },
+    {
+      key: 'uiFont',
+      label: 'Font',
+      type: 'select',
+      options: [
+        { value: 'calibri', name: 'Calibri' },
+        { value: 'system', name: 'System font' },
+        { value: 'plex', name: 'IBM Plex Sans' }
       ]
     },
     {
@@ -154,7 +164,7 @@ const SECTIONS = {
     {
       key: 'windowOpacity',
       label: 'Tab bar translucency',
-      hint: 'Shows only with a window material, set just below.',
+      hint: 'Needs a window material.',
       unavailable: () => (api.platform === 'linux' ? 'Needs Windows or macOS: Linux has no window material to show through.' : ''),
       type: 'range',
       // Shown as translucency, which is what the row is called, not as the
@@ -187,13 +197,12 @@ const SECTIONS = {
     {
       key: 'darkWebsites',
       label: 'Dark websites',
-      hint: 'Shows sites that only come in light with dark colours. Sites with a dark look of their own keep it. Right-click a page to turn it off there.',
+      hint: 'Gives light-only sites a dark look. Right-click a page to turn it off there.',
       type: 'checkbox'
     },
     {
       key: 'showMemoryMeter',
       label: 'Show the memory meter',
-      hint: 'Hiding it doesn’t stop tabs sleeping.',
       type: 'checkbox'
     },
     {
@@ -204,7 +213,6 @@ const SECTIONS = {
     {
       key: 'hoverCards',
       label: 'Show a card when you rest on a tab',
-      hint: 'Its whole title, its site, and how much memory it uses or gave back.',
       type: 'checkbox'
     }
   ],
@@ -215,13 +223,12 @@ const SECTIONS = {
     {
       key: 'restoreTabs',
       label: 'Reopen your tabs when you start',
-      hint: 'Off starts with a fresh tab each time. Reopened tabs load when you visit them.',
       type: 'checkbox'
     },
     {
       key: 'startupSites',
       label: 'Open these sites when you start',
-      hint: 'One address per line. They wait asleep until you click one, so they cost almost nothing. Pinned tabs always come back.',
+      hint: 'One address per line.',
       type: 'textarea',
       placeholder: 'mail.google.com\ngithub.com',
       startupFill: true
@@ -230,13 +237,13 @@ const SECTIONS = {
     {
       key: 'searchSuggestions',
       label: 'Show search suggestions',
-      hint: 'Your search engine suggests searches as you type in the address bar and on the new tab page. What you type is sent to it without your cookies. Never in a private window. Mojeek has no suggestions.',
+      hint: 'What you type goes to your search engine, without cookies. Not in private windows.',
       type: 'checkbox'
     },
     {
       key: 'translateTo',
       label: 'Translate pages into',
-      hint: 'Right-click a page or a selection to translate it. Google Translate fetches the page to do it, without your cookies, so a page you are signed in to comes back as a visitor sees it.',
+      hint: 'Right-click a page or selection to translate it with Google Translate.',
       type: 'select',
       options: [{ value: 'auto', name: 'Your system’s language' }, ...TRANSLATE_LANGUAGES.map((code) => ({
         value: code, name: new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code
@@ -245,7 +252,7 @@ const SECTIONS = {
     {
       key: 'siteShortcuts',
       label: 'Site search shortcuts',
-      hint: 'Type the word, a space and your search in the address bar - "yt cats" searches YouTube. One per line: the word, a name, then the address with %s where the search goes.',
+      hint: 'Type "yt cats" to search YouTube. One per line: word, name, address with %s.',
       type: 'textarea',
       placeholder: 'yt  YouTube  https://www.youtube.com/results?search_query=%s',
       rows: 6
@@ -253,13 +260,11 @@ const SECTIONS = {
     {
       key: 'autoPip',
       label: 'Keep a playing video in view when you switch tabs',
-      hint: 'A video playing with sound pops out into a small window over everything, and goes back when you return to its tab.',
       type: 'checkbox'
     },
     {
       key: 'inlineAutocomplete',
       label: 'Complete addresses as I type',
-      hint: 'Fills in the rest of a site you’ve visited.',
       type: 'checkbox'
     },
     {
@@ -297,7 +302,7 @@ const SECTIONS = {
     {
       key: 'warnDangerousSites',
       label: 'Warn before dangerous sites',
-      hint: 'Before known phishing or malware sites, and lookalike names of sites you use. Checked on this computer.',
+      hint: 'Phishing, malware and lookalikes of sites you use. Checked on this computer.',
       type: 'checkbox'
     },
     {
@@ -340,13 +345,13 @@ const SECTIONS = {
     {
       key: 'cleanLinks',
       label: 'Take tracking out of links',
-      hint: 'Strips tracking bits like utm_source and fbclid from links you open and copy.',
+      hint: 'Removes things like utm_source from links.',
       type: 'checkbox'
     },
     {
       key: 'blockAds',
       label: 'Block ads and trackers',
-      hint: 'Uses uBlock Origin’s lists, updated weekly. Turn it off for one site from the padlock.',
+      hint: 'Uses uBlock Origin’s lists. Turn off for a site from the padlock.',
       type: 'checkbox'
     },
     {
@@ -427,7 +432,6 @@ const SECTIONS = {
     {
       key: 'preloadPages',
       label: 'Preload pages you point at',
-      hint: 'Starts loading a link while you hover over it, so pages open sooner.',
       type: 'checkbox'
     },
     {
@@ -465,7 +469,7 @@ const SECTIONS = {
     {
       key: 'batteryMode',
       label: 'Battery mode',
-      hint: 'Tabs sleep sooner, background tabs use less power, and a leaf shows in the memory meter.',
+      hint: 'Tabs sleep sooner to save battery.',
       type: 'select',
       options: [
         { value: 'auto', name: 'On battery' },
@@ -486,7 +490,7 @@ const SECTIONS = {
     {
       key: 'maxLiveTabs',
       label: 'Tabs kept awake',
-      hint: 'Beyond this many, the ones you used longest ago go to sleep. They stay in the tab strip. 0 means no limit.',
+      hint: 'Older tabs sleep past this number. 0 means no limit.',
       type: 'number',
       placeholder: 'Automatic',
       min: 0,
@@ -498,7 +502,7 @@ const SECTIONS = {
     {
       key: 'downloadConnections',
       label: 'Connections per download',
-      hint: 'How many pieces of a file come down at once. More can be faster for big files.',
+      hint: 'More can speed up big files.',
       type: 'number',
       min: 1,
       max: 16
@@ -561,7 +565,7 @@ const SECTIONS = {
     {
       key: 'incognitoKeepTorState',
       label: 'Remember Tor between sessions',
-      hint: 'Connects in seconds next time by remembering the relay it went in through. Off leaves no trace of Tor on this computer.',
+      hint: 'Connects faster next time. Off leaves no trace of Tor.',
       type: 'checkbox'
     },
     {
@@ -578,13 +582,13 @@ const SECTIONS = {
     {
       key: 'incognitoKeepWarm',
       label: 'Keep a private window ready',
-      hint: 'Private windows open instantly. Uses about 300 MB while Debrowser is open.',
+      hint: 'Opens them instantly. Uses about 300 MB.',
       type: 'checkbox'
     },
     {
       key: 'incognitoIdleWipeMinutes',
       label: 'Close private windows when idle',
-      hint: 'After this many minutes unused, the window closes and everything in it is erased. 0 keeps it open.',
+      hint: 'Minutes unused before it closes and erases everything. 0 keeps it open.',
       type: 'number',
       min: 0,
       max: 240,
@@ -628,7 +632,7 @@ const SECTIONS = {
     {
       key: 'graphicsMode',
       label: 'Light graphics',
-      hint: 'Less motion, background tabs asleep sooner, YouTube in H.264 and no smooth scrolling - for a computer with no graphics card, or a virtual machine.',
+      hint: 'For computers without a graphics card, or virtual machines.',
       type: 'select',
       options: [
         { value: 'auto', name: 'Automatic' },
@@ -641,7 +645,7 @@ const SECTIONS = {
     {
       key: 'vmGpu',
       label: 'Virtual machine 3D graphics',
-      hint: 'In a VMware, VirtualBox or QEMU virtual machine, draw pages and 3D with its graphics adapter, which Chromium would otherwise not use. Needs the VM’s 3D acceleration on, and a restart.',
+      hint: 'Uses the virtual machine’s graphics adapter. Needs its 3D acceleration on and a restart.',
       type: 'select',
       options: [
         { value: 'auto', name: 'Use it' },
@@ -653,7 +657,7 @@ const SECTIONS = {
     {
       key: 'gpuIgnoreBlocklist',
       label: 'Use the graphics card even if Chromium doesn’t trust it',
-      hint: 'For virtual machines and older drivers, where pages - and games in them - are otherwise drawn by the processor. Needs a restart. Turned off again by itself if it makes the browser’s graphics crash.',
+      hint: 'For virtual machines and older drivers. Needs a restart. Turns itself off if it crashes.',
       type: 'checkbox'
     },
     {
@@ -684,7 +688,7 @@ const SECTIONS = {
     {
       key: 'labRedirectGuard',
       label: 'Stop sites sending you elsewhere on their own',
-      hint: 'Blocks pop-ups you didn’t ask for, and stops a page jumping to another site when you didn’t click a link to it. Also in private windows and in a terminal.',
+      hint: 'Blocks unwanted pop-ups and pages that jump to another site.',
       unavailable: (state) => (state.rustBlocker === false ? 'This copy of Debrowser was built without it.' : ''),
       type: 'checkbox'
     }
@@ -694,13 +698,12 @@ const SECTIONS = {
     {
       key: 'extensions',
       label: 'Chrome and Firefox extensions',
-      hint: 'Add from the Chrome Web Store, Edge or Firefox Add-ons, or from a file; they open from the puzzle button beside the address bar. Never in private windows.',
+      hint: 'From the Chrome Web Store, Edge or Firefox Add-ons. Not in private windows.',
       type: 'checkbox'
     },
     {
       key: 'extensionsDeveloperMode',
       label: 'Developer mode',
-      hint: 'Show each extension’s ID, manifest and errors, with tools to inspect and reload it.',
       type: 'checkbox'
     }
   ],
@@ -712,7 +715,6 @@ const SECTIONS = {
     {
       key: 'autoUpdate',
       label: 'Install updates automatically',
-      hint: 'Downloads only what changed.',
       unavailable: (state) => (state.updates && state.updates.available === false
         ? sentence(state.updates.reason || 'Updates aren’t available for this copy.') : ''),
       type: 'checkbox'
@@ -1286,7 +1288,7 @@ function renderSpaces(spaces, prefs = {}) {
 }
 
 function safetyRow() {
-  const { row, control } = simpleRow('Safety check', 'Every protection in one place, with anything that needs you.');
+  const { row, control } = simpleRow('Safety check', 'Check your protections in one place.');
   const open = smallButton('Open');
   open.addEventListener('click', () => api.send('open-safety'));
   control.append(open);

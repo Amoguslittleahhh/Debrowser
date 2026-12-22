@@ -76,7 +76,7 @@ const BOOKMARKS_BAR_HEIGHT = 34;
  */
 const FIND_BAR_HEIGHT = 38;
 
-/** Width of the chrome when it runs down the side instead of across the top. */
+/** Default width of the chrome when it runs down the side; the user can drag it (sidebarWidth). */
 const SIDEBAR_WIDTH = 240;
 
 /**
@@ -272,9 +272,9 @@ const CHROME_PRELOAD = path.join(__dirname, '..', 'preload', 'chrome-preload.js'
  * to go there - private bridge lines, hidden new-tab sites, the download
  * folder - in every view. The rest arrives with the first broadcast, over IPC.
  */
-const FIRST_PAINT_PREFS = ['theme', 'design', 'accent', 'accentFromSystem', 'tabWidth', 'tabBarPosition',
+const FIRST_PAINT_PREFS = ['theme', 'design', 'uiFont', 'accent', 'accentFromSystem', 'tabWidth', 'tabBarPosition',
   'tabBarColor', 'windowOpacity', 'backgroundMaterial', 'reduceMotion', 'showMemoryMeter', 'showTierDots',
-  'tabCloseButton', 'sidebarPinned', 'showBookmarksBar', 'settingsLayout', 'batteryMode'];
+  'tabCloseButton', 'sidebarPinned', 'showBookmarksBar', 'settingsLayout', 'batteryMode', 'toolbarHidden'];
 
 function preloadArgs(prefs) {
   if (!prefs) return [];
@@ -2518,7 +2518,9 @@ class BrowserShell {
     if (this.laidOutVertical !== this.vertical() ||
         this.laidOutBookmarksBar !== this.bookmarksBarVisible() ||
         this.laidOutPinned !== this.sidebarPinned() ||
+        this.laidOutSidebarWidth !== this.sidebarFull() ||
         this.laidOutDetached !== this.detached()) {
+      this.laidOutSidebarWidth = this.sidebarFull();
       const wasPinned = this.laidOutPinned;
       this.laidOutDetached = this.detached();
       this.laidOutVertical = this.vertical();
@@ -3073,7 +3075,21 @@ class BrowserShell {
   /** How much width the chrome occupies in sidebar mode, right now. */
   sidebarWidth() {
     if (!this.vertical()) return 0;
-    return this.sidebarPinned() || this.sidebarOpen ? SIDEBAR_WIDTH : SIDEBAR_EDGE;
+    return this.sidebarPinned() || this.sidebarOpen ? this.sidebarFull() : SIDEBAR_EDGE;
+  }
+
+  /** The open strip's width: mid-drag, the width under the pointer; otherwise the saved one. */
+  sidebarFull() {
+    return this.sidebarDragWidth || this.prefs?.get('sidebarWidth') || SIDEBAR_WIDTH;
+  }
+
+  /** Dragging the strip's edge: live while dragging, saved on release. */
+  resizeSidebar(width, done) {
+    if (!this.vertical() || !Number.isFinite(width)) return;
+    const w = Math.round(Math.min(400, Math.max(200, width)));
+    this.sidebarDragWidth = done ? 0 : w;
+    if (done && this.prefs) this.prefs.set('sidebarWidth', w);
+    this.layout();
   }
 
   /**
@@ -3248,7 +3264,7 @@ class BrowserShell {
       // Pinned - unpinned is detached, handled above: the strip is a column
       // beside the page, and the band above the page is the title bar.
       const gap = this.cardInset();
-      const left = SIDEBAR_WIDTH + gap;
+      const left = this.sidebarFull() + gap;
       const top = SIDEBAR_TOP_BAND + gap;
       return {
         x: left,

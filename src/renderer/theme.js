@@ -481,7 +481,8 @@ function applyThemePrefs(prefs) {
     // disagree about which shape the window is.
     layout: prefs.tabBarPosition === 'left' ? 'left' : 'top',
     meter: prefs.showMemoryMeter ? 'on' : 'off',
-    dots: prefs.showTierDots ? 'on' : 'off'
+    dots: prefs.showTierDots ? 'on' : 'off',
+    uiFont: prefs.uiFont || 'calibri'
   };
   // A palette change is instant everywhere. Without this, anything with a
   // colour transition - Settings' rows, most buttons - faded through a

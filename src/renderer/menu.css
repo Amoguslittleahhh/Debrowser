@@ -272,3 +272,8 @@ body.closing .backdrop { transition: opacity 90ms var(--ease-in); opacity: 0; }
 /* The menu arrives whole: rows cascading in one after another is a demo effect,
    not how a shipped browser's menu opens. */
 .sheet > * { animation: none; }
+
+/* Toggles in the context sheet (context.js): a tick, not bold, says on. */
+.item[role="menuitemcheckbox"].checked { font-weight: inherit; }
+.item .tick { flex: none; width: 14px; height: 14px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 1.6; visibility: hidden; }
+.item.checked .tick { visibility: visible; }

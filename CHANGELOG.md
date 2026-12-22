@@ -2,16 +2,22 @@
 
 ## Unreleased
 
-Fixes: on Windows no console window flashes up after an update and `debrowser --terminal` follows the window when it is resized; and the battery leaf no longer shows while a laptop is plugged in. Downloads now open in a tab of their own, and the list knows when a file has been moved or deleted. Dangerous-site warnings get fresh lists again, clicks on pages are a little quicker, and Electron and Tor are up to date.
+Fixes: on Windows no console window flashes up after an update and `debrowser --terminal` follows the window when it is resized; and the battery leaf no longer shows while a laptop is plugged in. Downloads now open in a tab of their own, and the list knows when a file has been moved or deleted. Dangerous-site warnings get fresh lists again, clicks on pages are a little quicker, and Electron and Tor are up to date. The interface is now set in Calibri, with a setting to change it, toolbar buttons move a little to show what they do, and you can choose which buttons the toolbar shows.
 
 ### New
 
+- **Choose the interface's font.** Settings › Appearance › Font offers Calibri, now the default, your system's own font, or IBM Plex Sans. Grid keeps its own typeface, and so does the Mac version.
+- **Choose which buttons the toolbar shows.** Right-click the toolbar to show or hide back and forward, reload, the star, extensions, downloads, the memory meter and the bookmarks bar.
+- **Drag the side tab bar to the width you like.** With tabs down the side, drag its edge to resize it, and double-click the edge to put it back.
 - **Moving from Zen brings your setup, not just your data.** Importing a Zen profile in Settings › Bookmarks now brings its spaces too: each Zen space becomes a Debrowser space with its tabs in it (one that kept its own cookies in Zen keeps them apart here, signed out), Essentials become pinned tabs in Home, and each pinned tab opens on the page you pinned it on. With extensions turned on, the profile's own extensions are offered as well, one by one, as if added by hand. Importing again adds nothing twice. Zen's folders and Firefox's open tabs in older Zen versions (before its own session file) are not brought over yet.
 - **Extensions keep themselves up to date.** Extensions added from the Chrome Web Store, Edge Add-ons or Firefox Add-ons now update in the background, as in Chrome: a minute after Debrowser starts, then every 5 hours. Only the normal profile asks the store, never a private or Tor window. An update that would give an extension new permissions is held back until you add it again from its store page.
 - **`debrowser --terminal` has a downloads list and a memory meter.** Ctrl+O opens a Downloads tab with what you are downloading now and what you downloaded before, and the bottom-right corner shows how much memory the browser is using.
 
 ### Improved
 
+- **Toolbar buttons hint at what they do.** The menu's three dots draw together into the Debrowser mark when you point at them, back and forward lean the way they go, reload winds into stop, and a page you save traces its star before filling it. Reduce motion turns all of it off.
+- **Shorter wording in Settings and on tabs.** Many explanations in Settings are cut or shortened, and pointing at a tab says plainly whether it is idle, paused or sleeping and how much memory that freed.
+- **Calm has a faint paper grain.** It is on the tab bar and toolbar only, never behind a page.
 - **Saved passwords, sync and kept Tor state use the system keystore's newer interface.** Their keys are now sealed through Electron's asynchronous safeStorage, which replaces the old calls Electron is retiring and lets the system rotate its key. Nothing saved needs converting: existing keys open as before, and one the system says is due for a fresh seal is saved again as it is read.
 - **A browser left idle no longer writes to disk every minute.** The daily summary of what Debrowser blocked and saved is now saved only when something changed, instead of 60 times an hour, which spares laptop batteries and SSDs.
 - **Windows: the update window takes your colours.** The small "Updating Debrowser" window now uses your design, light or dark theme and accent colour instead of a fixed teal.

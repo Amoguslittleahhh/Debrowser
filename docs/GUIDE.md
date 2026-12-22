@@ -1001,12 +1001,12 @@ tried, measured and removed — live on the `claude/research-build` branch.
   `build/intune/README.md`. A machine-wide install turns its own updater off,
   since it cannot write to its install directory and update scheduling belongs
   to whoever deployed it.
-- **The interface is set in IBM Plex Sans** on Windows and Linux, in every
-  design but Grid and Legacy, which keep their own faces; a Mac keeps San Francisco. It is
-  bundled (`src/renderer/fonts/`, Latin only, SIL Open Font License), so the
-  browser looks the same on every system; before, the stack began with Aptos and
-  Calibri, which are Microsoft's and cannot be shipped, and Linux got whatever
-  stood in for them. Atkinson Hyperlegible Next, drawn by the Braille Institute
+- **The interface is set in Calibri** on Windows, with Settings → Appearance →
+  Font to use the system font or IBM Plex Sans instead. Calibri is Microsoft's
+  and cannot be shipped, so Linux uses Carlito, its free twin, where it is
+  installed, and the system font where it is not. Grid keeps its own face and a
+  Mac keeps San Francisco. IBM Plex Sans is bundled (`src/renderer/fonts/`,
+  Latin only, SIL Open Font License). Atkinson Hyperlegible Next, drawn by the Braille Institute
   so that I, l and 1 or O and 0 are never mistaken, is bundled too and backs
   up the Ledger and Paper stacks. Secondary text is at least 7:1 against its background (WCAG AAA)
   and nothing is set below 12px. The new tab page keeps its original face and

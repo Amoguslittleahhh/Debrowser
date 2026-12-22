@@ -67,6 +67,8 @@ const SCHEMA = {
    * 'legacy' is how the browser looked up to 1.7, kept because a look someone
    * is used to is not something an update should take away.
    */
+  /** The interface's typeface: Calibri, the system's own as Chrome, Edge and Firefox use, or the bundled IBM Plex Sans. */
+  uiFont:       { def: 'calibri', ok: (v) => ['calibri', 'system', 'plex'].includes(v) },
   design:       { def: 'ledger', ok: (v) => ['ledger', 'paper', 'grid', 'calm', 'legacy'].includes(v) },
   // The new tab wallpaper's version: '' for none. The image itself is a file
   // in the profile (wallpaper.js); this changes with each new pick.
@@ -130,6 +132,16 @@ const SCHEMA = {
    * nothing to slide.
    */
   sidebarPinned: { def: true, ok: (v) => typeof v === 'boolean' },
+
+  /** The side strip's width, dragged at its edge as in Zen and Arc. */
+  sidebarWidth: { def: 240, ok: (v) => Number.isInteger(v) && v >= 200 && v <= 400 },
+
+  /**
+   * Toolbar buttons the user took off with a right-click on the toolbar.
+   * Names, not ids: 'nav' is back and forward together.
+   */
+  toolbarHidden: { def: [], ok: (v) => Array.isArray(v) && v.length <= 8 &&
+    v.every((n) => ['nav', 'reload', 'star', 'extensions', 'downloads'].includes(n)) },
 
   /**
    * Windows 11 only: let the OS paint its own blurred material behind the

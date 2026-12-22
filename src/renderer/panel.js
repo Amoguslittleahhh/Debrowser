@@ -28,11 +28,11 @@ const rows = new Map();
 // the governor's own names for its tiers: one tab, one description.
 const TIER_TEXT = {
   active: 'Open now',
-  warm: 'Running in the background',
-  cold: 'Quiet · sleeps if memory runs short',
-  frozen: 'Asleep · paused, using no processor',
-  hibernated: 'Asleep · memory squeezed down',
-  discarded: 'Asleep · memory given back'
+  warm: 'In the background',
+  cold: 'Idle',
+  frozen: 'Paused',
+  hibernated: 'Sleeping',
+  discarded: 'Sleeping · memory freed'
 };
 
 /**
