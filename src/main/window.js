@@ -3080,7 +3080,9 @@ class BrowserShell {
 
   /** The open strip's width: mid-drag, the width under the pointer; otherwise the saved one. */
   sidebarFull() {
-    return this.sidebarDragWidth || this.prefs?.get('sidebarWidth') || SIDEBAR_WIDTH;
+    const width = this.sidebarDragWidth || this.prefs?.get('sidebarWidth') || SIDEBAR_WIDTH;
+    // A strip dragged wide in a big window must not leave a small one's page a sliver.
+    return Math.min(width, Math.max(SIDEBAR_WIDTH, this.window.getContentBounds().width - 380));
   }
 
   /** Dragging the strip's edge: live while dragging, saved on release. */

@@ -2723,14 +2723,18 @@ body.resizing-sidebar, body.resizing-sidebar * { cursor: col-resize !important; 
 
 /* Calm: a faint paper grain on the frame (tabs and toolbar only, never over the
    page), the way Zen's gradient "texture" and Arc's spaces have one. Flat
-   colour edge to edge is what made the frame read as generated. */
+   colour edge to edge is what made the frame read as generated. The specks
+   carry their own alpha: mix-blend-mode here made every hover and tab animation
+   blend the whole bar again, doubling its compositing cost. */
 body[data-design="calm"]::after {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 2147483647;
-  opacity: var(--calm-grain, 0.18);
-  mix-blend-mode: soft-light;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: url("grain-dark.svg");
 }
+@media (prefers-color-scheme: light) {
+  body[data-design="calm"]:not([data-theme="dark"])::after { background-image: url("grain-light.svg"); }
+}
+body[data-design="calm"][data-theme="light"]::after { background-image: url("grain-light.svg"); }
