@@ -3933,6 +3933,38 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       pinned.width < whole.width,
       `page starts at ${pinned.x}px, ${whole.width} -> ${pinned.width} wide`);
 
+    // Dragged wide in a big window, the strip still leaves a small one its page.
+    {
+      const realBounds = shell.window.getContentBounds;
+      prefs.set('sidebarWidth', 400);
+      shell.window.getContentBounds = () => ({ x: 0, y: 0, width: 620, height: 420 });
+      const small = shell.sidebarFull();
+      shell.window.getContentBounds = () => ({ x: 0, y: 0, width: 1400, height: 900 });
+      const big = shell.sidebarFull();
+      shell.window.getContentBounds = realBounds;
+      prefs.set('sidebarWidth', SIDEBAR_WIDTH);
+      check('a side strip dragged wide narrows in a small window', small === SIDEBAR_WIDTH && big === 400, `${small}, ${big}`);
+    }
+
+    // A new tab past the end of the side strip grows in from nothing, and the
+    // strip has to end up showing all of it, not the place where it started.
+    {
+      const r = await shell.chromeView.webContents.executeJavaScript(`(async () => {
+        const made = Array.from({ length: 40 }, (_, i) => createTabElement('reveal-' + i).root);
+        el.tabs.append(...made);
+        const last = made.at(-1);
+        last.classList.add('active');
+        openTabElement(last);
+        revealTab(last);
+        const hidden = () => last.getBoundingClientRect().bottom - el.tabs.getBoundingClientRect().bottom;
+        for (let i = 0; i < 30 && (i < 5 || hidden() > 1); i++) await new Promise((r) => setTimeout(r, 100));
+        const left = hidden();
+        for (const tab of made) tab.remove();
+        return Math.round(left);
+      })()`);
+      check('a new tab past the end of the side strip is scrolled fully into view', r <= 1, `${r}px still hidden`);
+    }
+
     // A menu opened over the pinned strip must take its clicks. The strip is
     // title bar, and Windows hit-tests drag regions whatever view is on top,
     // so in 1.8.7 every press on the menu moved the window instead.

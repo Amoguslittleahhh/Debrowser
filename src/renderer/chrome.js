@@ -137,11 +137,10 @@ function setStar(on, saved = false) {
   el.star.setAttribute('aria-label', 'Bookmark this page');
   el.star.setAttribute('aria-pressed', String(Boolean(on)));
   // Only a save you just made is traced; arriving on a saved page is not news.
-  if (on && saved && motionOk()) {
-    el.star.classList.remove('saved');
-    void el.star.offsetWidth;
-    el.star.classList.add('saved');
-  }
+  // Off with the bookmark: the trace holds its last frame, a full star, and
+  // left on it would fill the empty one on hover.
+  if (!on) el.star.classList.remove('saved');
+  else if (saved && motionOk()) el.star.classList.add('saved');
 }
 
 /* ------------------------------------------------------------------ */
@@ -806,7 +805,10 @@ function openTabElement(root) {
   if (stillTabs() || !root.isConnected) return;
   const [full, none] = tabFold(root);
   delete none.opacity; // the entrance (tab-in) fades it
-  root.animate([none, full], { duration: 200, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' });
+  const grow = root.animate([none, full], { duration: 200, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' });
+  // The strip scrolled to it while it had no size yet, so down the side a new
+  // tab past the end stayed out of sight.
+  grow.onfinish = () => { if (root.classList.contains('active')) revealTab(root); };
 }
 
 function stillTabs() {
