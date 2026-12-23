@@ -7683,15 +7683,12 @@ function unhideTile(prefs, url) {
 function topSites(history, bookmarks, limit = 8, hidden = [], countOf = (entry) => entry.visits || 1) {
   const byOrigin = new Map();
 
-  for (const entry of history ? history.all() : []) {
-    let origin;
-    try {
-      const parsed = new URL(entry.url);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue;
-      origin = parsed.origin;
-    } catch {
-      continue;
-    }
+  for (const entry of history ? history.entries() : []) {
+    // Cut out rather than parsed: history keeps addresses as `URL.href`, and
+    // this reads all of them for every new tab and click into the bar.
+    let origin = /^https?:\/\/[^/]+/.exec(entry.url)?.[0];
+    if (!origin) continue;
+    if (origin.includes('@')) origin = new URL(entry.url).origin;
 
     const seen = byOrigin.get(origin);
     if (!seen) {
@@ -7878,4 +7875,4 @@ function runSmokeTest({ tabs, governor, shell, windowOps, prefs, bookmarks, runC
   });
 }
 
-module.exports = { normaliseUrl, menuModel, openInternalPage, senderPage };
+module.exports = { normaliseUrl, menuModel, openInternalPage, senderPage, topSites };

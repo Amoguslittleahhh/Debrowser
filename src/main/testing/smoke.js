@@ -2583,6 +2583,10 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       const entry = scratch.items.find((e) => e.url === url);
       check('most used sites count arrivals, not reloads', Boolean(entry && entry.visits === 3 && entry.arrivals === 2),
         JSON.stringify(entry && { visits: entry.visits, arrivals: entry.arrivals }));
+      // Pages fold into their site: the port tells sites apart, a sign-in in the address does not.
+      for (const at of ['arrivals.test/deep?q=1', 'me:pw@arrivals.test/x', 'arrivals.test:8443/']) scratch.record({ url: `https://${at}` });
+      const sites = require('../main').topSites(scratch, null).map((s) => `${s.origin} ${s.visits}`).join(', ');
+      check('most used sites fold pages by site', sites === 'https://arrivals.test 5, https://arrivals.test:8443 1', sites);
       scratch.clear();
     }
 
