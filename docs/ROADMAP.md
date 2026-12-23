@@ -13,8 +13,11 @@ The latest release is 3.0.0, on Electron 45.2.1 (Chromium 156) with Tor 16.0.1.
 
 ## Next release
 
-Nothing is waiting yet. Fixes and new work collect under `## Unreleased` in
-[CHANGELOG.md](../CHANGELOG.md) as they land. The terminal browser's npm
+Waiting under `## Unreleased` in [CHANGELOG.md](../CHANGELOG.md): a choice of
+interface font and toolbar buttons, a side tab bar you can resize, Zen's spaces,
+Essentials and extensions on import, store extensions that update themselves, a
+Downloads tab, fresh ad-block and dangerous-site lists, and Electron 45.5.0
+with Tor 16.0.4. The terminal browser's npm
 package, `terminal-debrowser`, is at 0.2.0, released with Debrowser 3.0.0.
 
 In Labs, to try before they become ordinary settings: **tab groups**, **a
@@ -27,8 +30,8 @@ been tried for real.
 
 - **Labs features out of Labs,** once they have been used for a release and
   what people report has been dealt with.
-- **Bringing more over from Zen and Arc:** spaces and pinned sets, not only
-  history, bookmarks, passwords and open tabs.
+- **Bringing more over from Arc:** spaces and pinned sets, not only history,
+  bookmarks and passwords. Zen's already come over; its folders do not yet.
 - **iCloud Keychain passkeys on macOS,** once builds are signed and Apple's
   browser entitlement is granted. Until then Debrowser keeps its own passkeys
   on macOS and Linux; Windows uses Windows Hello's.
