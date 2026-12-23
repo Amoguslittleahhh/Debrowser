@@ -1029,3 +1029,18 @@ body[data-design="ledger"] h1 { font-weight: 600; letter-spacing: -0.01em; }
 body[data-design="paper"] .row-hint { font-style: italic; }
 /* Grid: Carbon's expressive display title, large and light. */
 body[data-design="grid"] h1 { font-size: 32px; font-weight: 300; letter-spacing: 0; }
+
+/*
+ * A page a few hundred pixels wide - a small window with the tabs down its
+ * side. The text keeps a readable width, a switch stays beside it, and a wider
+ * control goes underneath, against the text it belongs to.
+ */
+@media (max-width: 480px) {
+  header { gap: var(--s2); }
+  header #q { margin-right: 0; }
+  .row { row-gap: var(--s2); }
+  .row-text { flex-basis: 160px; }
+  .row-control { min-width: 0; max-width: 100%; margin-left: 0; flex-wrap: wrap; justify-content: flex-start; }
+  .row-control-stack { align-items: flex-start; }
+  .row-control > * { max-width: 100%; }
+}
