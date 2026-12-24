@@ -31,6 +31,7 @@ Fixes: on Windows no console window flashes up after an update and `debrowser --
 
 ### Fixed
 
+- **Closed tabs no longer leave memory behind in the tab bar.** Closing a tab while its site icon was still loading kept that tab's row in memory until the window closed. It is now let go straight away.
 - **New tabs in the side tab bar open where you can see them.** Once the tabs filled the side bar, each new one opened just below the edge and stayed hidden until you scrolled. The bar now scrolls all the way to it.
 - **A wide side tab bar no longer crowds out the page in a small window.** The width you dragged is kept, and the bar narrows while the window is too small for it.
 - **The bookmark star empties again when you remove a bookmark.** After saving and then removing one, the star looked full whenever you pointed at it.
