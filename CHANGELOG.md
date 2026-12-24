@@ -22,6 +22,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **The welcome tour is shorter and plainer.** Three steps instead of five: import from your old browser, appearance, then search and startup. Calm is now among the designs it offers.
 - **New tabs open with less work when your history is long.** Listing your most-used sites, for a new tab or an empty address bar, now takes less than half the time with 10,000 pages in history.
 - **Toolbar buttons hint at what they do.** The menu's three dots draw together into the Debrowser mark when you point at them, back and forward lean the way they go, reload winds into stop, and a page you save traces its star before filling it. Reduce motion turns all of it off.
 - **Shorter wording in Settings and on tabs.** Many explanations in Settings are cut or shortened, and pointing at a tab says plainly whether it is idle, paused or sleeping and how much memory that freed.
