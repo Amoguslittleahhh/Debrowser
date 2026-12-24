@@ -1203,7 +1203,7 @@ function extensionRows(host) {
 }
 
 function welcomeRow() {
-  const { row, control } = simpleRow('Welcome tour', 'Import, look, search and default browser, one step at a time.');
+  const { row, control } = simpleRow('Welcome tour', 'Import, appearance, search and default browser.');
   const open = smallButton('Open');
   open.addEventListener('click', () => api.send('open-welcome'));
   control.append(open);
