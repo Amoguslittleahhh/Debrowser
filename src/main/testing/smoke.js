@@ -2887,6 +2887,23 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       customIcon('https://a.test/page', 'https://a.test/favicon.ico') === null,
       'custom kept, default dropped');
 
+    // A closed tab's icon may still be loading. Failing after its tab is gone,
+    // it must not be given another address: Chromium then holds on to the
+    // picture, and the tab round it, for as long as the window is open.
+    const iconAfter = await shell.chromeView.webContents.executeJavaScript(`(() => {
+      const img = document.createElement('img');
+      document.body.append(img);
+      showIcon(img, 'https://a.test/', 'https://a.test/logo.png');
+      const first = img.src;
+      img.onerror();
+      const second = img.src;
+      img.remove();
+      img.onerror();
+      return { moved: second !== first, kept: img.src === second };
+    })()`).catch(() => null);
+    check('an icon that fails tries the next address, unless its tab has closed',
+      Boolean(iconAfter) && iconAfter.moved && iconAfter.kept, JSON.stringify(iconAfter));
+
     // And the chip is a stand-in, not a backdrop.
     //
     // It used to stay painted underneath every icon that loaded, on the theory

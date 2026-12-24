@@ -308,7 +308,9 @@ function showIcon(img, url, reported, { onLoad, onFail } = {}) {
     img.src = sources[next++];
   };
 
-  img.onerror = advance;
+  // Not once its row or tab is gone: Chromium keeps an image given a new `src`
+  // outside the document, and everything around it, for as long as the page.
+  img.onerror = () => { if (img.isConnected) advance(); };
   img.onload = () => {
     img.style.visibility = '';
     markDarkGlyph(img);
