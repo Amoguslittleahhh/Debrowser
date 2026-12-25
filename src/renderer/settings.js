@@ -770,13 +770,13 @@ function buildAll(state = {}) {
   // the system to make this the default browser. Neither in a private window,
   // which is never the default and has nothing to set up.
   if (!state.incognito) {
-    document.querySelector('[data-rows="appearance"]').prepend(welcomeRow());
     document.querySelector('[data-rows="browsing"]').prepend(defaultBrowserRow(), safetyRow());
     extensionRows(document.querySelector('[data-rows="extensions"]'));
     showExtensionPage();
     appRows(document.querySelector('[data-rows="apps"]'));
     const advanced = document.querySelector('[data-rows="advanced"]');
     setupRows(advanced);
+    advanced.append(welcomeRow());
     window.addEventListener('focus', () => setupRows(advanced));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) setupRows(advanced); });
   } else {
