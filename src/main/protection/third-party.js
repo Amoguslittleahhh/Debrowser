@@ -98,9 +98,9 @@ function granted(pageUrl, requestUrl) {
 const dropHeader = (headers, name) => {
   let dropped = false;
   const out = {};
-  for (const [key, value] of Object.entries(headers || {})) {
+  for (const key in headers) {
     if (key.toLowerCase() === name) dropped = true;
-    else out[key] = value;
+    else out[key] = headers[key];
   }
   return dropped ? out : null;
 };
@@ -125,14 +125,13 @@ class ThirdPartyCookies {
   attach(session) {
     const hooks = WebHooks.for(session);
     hooks.onBeforeSendHeaders((details) => {
-      if (!this.refuses(details)) return undefined;
+      // The headers first: most requests carry no cookie, and judging the site is the slow part.
       const headers = dropHeader(details.requestHeaders, 'cookie');
-      return headers ? { requestHeaders: headers } : undefined;
+      return headers && this.refuses(details) ? { requestHeaders: headers } : undefined;
     });
     hooks.onHeadersReceived((details) => {
-      if (!this.refuses(details)) return undefined;
       const headers = dropHeader(details.responseHeaders, 'set-cookie');
-      return headers ? { responseHeaders: headers } : undefined;
+      return headers && this.refuses(details) ? { responseHeaders: headers } : undefined;
     });
   }
 }

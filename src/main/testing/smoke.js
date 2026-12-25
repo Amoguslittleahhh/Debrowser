@@ -1474,6 +1474,23 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     cases.push(!tpc.refuses(req('https://ads.tracker.com/p.js', 'https://news.site/')));
     check('other sites’ cookies are refused on a page, its own site’s are not, and a site can let them in',
       cases.every(Boolean), JSON.stringify(cases));
+
+    // And in the headers themselves, both ways.
+    allowed = false;
+    const wire = {};
+    tpc.attach({ webRequest: {
+      onBeforeSendHeaders: (_f, fn) => { wire.out = fn; },
+      onHeadersReceived: (_f, fn) => { wire.back = fn; }
+    } });
+    const ask = (fn, details) => { let answer; fn(details, (r) => { answer = r; }); return answer; };
+    const wired = ['https://ads.tracker.com/p.js', 'https://cdn.news.site/app.js'].map((url) => [
+      ask(wire.out, { ...req(url, 'https://news.site/'), requestHeaders: { Accept: '*/*', Cookie: 'a=1' } }),
+      ask(wire.back, { ...req(url, 'https://news.site/'), responseHeaders: { Age: ['1'], 'Set-Cookie': ['a=1'] } })
+    ]);
+    check('another site’s Cookie and Set-Cookie headers are dropped, the page’s own pass untouched',
+      JSON.stringify(wired) === JSON.stringify([
+        [{ requestHeaders: { Accept: '*/*' } }, { responseHeaders: { Age: ['1'] } }], [{}, {}]
+      ]), JSON.stringify(wired));
   }
 
   // Links: tracking parameters out, redirect hops skipped, the rest untouched.
