@@ -16,8 +16,8 @@ The latest release is 3.0.0, on Electron 45.2.1 (Chromium 156) with Tor 16.0.1.
 Waiting under `## Unreleased` in [CHANGELOG.md](../CHANGELOG.md): a choice of
 interface font and toolbar buttons, a side tab bar you can resize, Zen's spaces,
 Essentials and extensions on import, store extensions that update themselves, a
-Downloads tab, fresh ad-block and dangerous-site lists, and Electron 45.5.0
-with Tor 16.0.4. The terminal browser's npm
+Downloads tab, a shorter welcome tour, fresh ad-block and dangerous-site lists,
+and Electron 45.5.0 with Tor 16.0.4. The terminal browser's npm
 package, `terminal-debrowser`, is at 0.2.0, released with Debrowser 3.0.0.
 
 In Labs, to try before they become ordinary settings: **tab groups**, **a
