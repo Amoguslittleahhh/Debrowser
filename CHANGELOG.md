@@ -22,6 +22,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **Pages with many files load with less work.** Checking requests to other sites for tracking cookies now looks for a cookie first, so on a page with 400 files the browser's own share of the work drops by about a third.
 - **The welcome tour is shorter and plainer.** Three steps instead of five: import from your old browser, appearance, then search and startup. Calm is now among the designs it offers. To take it again, open it from the end of Settings › Advanced.
 - **New tabs open with less work when your history is long.** Listing your most-used sites, for a new tab or an empty address bar, now takes less than half the time with 10,000 pages in history.
 - **Toolbar buttons hint at what they do.** The menu's three dots draw together into the Debrowser mark when you point at them, back and forward lean the way they go, reload winds into stop, and a page you save traces its star before filling it. Reduce motion turns all of it off.
@@ -57,6 +58,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Fixed
 
+- **Grid's New tab button no longer sits under the memory meter.** With tabs down the side and enough of them to fill the bar, the meter covered the button's bottom edge.
 - **Closed tabs no longer leave memory behind in the tab bar.** Closing a tab while its site icon was still loading kept that tab's row in memory until the window closed. It is now let go straight away.
 - **New tabs in the side tab bar open where you can see them.** Once the tabs filled the side bar, each new one opened just below the edge and stayed hidden until you scrolled. The bar now scrolls all the way to it.
 - **A wide side tab bar no longer crowds out the page in a small window.** The width you dragged is kept, and the bar narrows while the window is too small for it.

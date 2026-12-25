@@ -1995,7 +1995,7 @@ body[data-design="grid"][data-layout="left"] .tab {
   border-bottom: 1px solid var(--border-soft);
   border-radius: 0;
 }
-body[data-design="grid"][data-layout="left"] .new-tab { height: 44px; margin: 0; padding: 0 14px; border-radius: 0; }
+body[data-design="grid"][data-layout="left"] .new-tab { height: 44px; margin: 0 0 4px; padding: 0 14px; border-radius: 0; }
 body[data-design="grid"][data-layout="left"] .meter { font-family: var(--font-mono); text-transform: uppercase; }
 
 /* ------------------------------------------------------------------ */
