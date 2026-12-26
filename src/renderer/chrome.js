@@ -2468,7 +2468,7 @@ function renderPrivate(incognito) {
   el.privatePill.dataset.state = tor.state || 'starting';
   el.privateText.textContent = PRIVATE_LABELS[tor.state] || 'Private';
   el.privatePill.title = tor.state === 'ready'
-    ? 'Private window – every page goes through Tor. Click for details.'
+    ? 'Private window. Every page goes through Tor. Click for details.'
     : `Private window – ${tor.summary || 'connecting to Tor'} (${tor.progress || 0}%). Nothing loads until it is connected.`;
   el.star.title = 'Bookmarks can’t be saved from a private window';
   el.onion.hidden = !incognito.onion;
@@ -2545,7 +2545,7 @@ api.onState((state) => {
   const menuBtn = document.getElementById('menu');
   if (menuBtn && menuBtn.dataset.update !== updateReady) {
     menuBtn.dataset.update = updateReady;
-    menuBtn.title = updateReady === 'true' ? 'Customise and control Debrowser – an update is ready' : 'Customise and control Debrowser';
+    menuBtn.title = updateReady === 'true' ? 'An update is ready' : 'Customise and control Debrowser';
   }
 
   // The bar is hidden rather than emptied when it is off or when the strip runs

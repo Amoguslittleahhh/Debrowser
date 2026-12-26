@@ -238,10 +238,10 @@ let checkup = null;
 function flagFor(result) {
   if (!result) return null;
   if (result.breached) {
-    return { level: 'crit', text: `Found in ${result.breached.toLocaleString()} data breach${result.breached === 1 ? '' : 'es'} – change it` };
+    return { level: 'crit', text: `Found in ${result.breached.toLocaleString()} data breach${result.breached === 1 ? '' : 'es'}. Change it` };
   }
   if (result.reused) return { level: 'warn', text: 'Used on more than one site' };
-  if (result.weak) return { level: 'warn', text: 'Weak – easy to guess' };
+  if (result.weak) return { level: 'warn', text: 'Easy to guess' };
   return null;
 }
 

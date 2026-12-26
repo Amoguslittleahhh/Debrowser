@@ -102,31 +102,10 @@ function render(state) {
   // is reporting, it is not a proportional figure, and claiming one would be
   // worse than the plain over-count it replaced.
   const proportional = state.accounting === 'pss' || state.accounting === 'probe';
-  el.total.title = state.accounting === 'suspect'
-    ? 'The native helper ran and covered every process, but its total isn’t ' +
-      `meaningfully below summed working set (${state.probeRatio}x of it), so it is ` +
-      'not delivering a proportional figure. On Windows the likely cause is that ' +
-      'the share count a page carries is three bits wide and saturates at seven: ' +
-      'a system DLL mapped into a hundred processes is charged at a seventh to ' +
-      'each of ours rather than a hundredth. Treat this as an over-count.'
-    : state.accounting === 'probe'
-    ? (state.probeMechanism === 'proc_pid_rusage'
-        ? 'Physical footprint, the figure macOS charges each process and shows in ' +
-          'Activity Monitor. It excludes clean file-backed pages – one copy of ' +
-          'Chromium in every renderer – which is where the over-counting came from. ' +
-          'It doesn’t divide shared dirty pages, so it isn’t proportional set size.'
-        : 'Proportional set size, computed by walking each process\'s working set ' +
-          'and dividing every shared page by the number of processes sharing it. ' +
-          'Windows caps that share count at 7, so a page shared by more processes ' +
-          'is counted slightly high.')
-    : proportional
-    ? 'Proportional set size: pages shared between processes are counted once, ' +
-      'split across the processes sharing them. This is real physical memory.'
-    : 'Summed working set. This platform offers no cheap proportional measure, ' +
-      'so pages shared between processes – chiefly one copy of Chromium in each ' +
-      'of them – are counted once per process. Measured at about 2x the ' +
-      'proportional figure, rising with process count. The browser is holding ' +
-      'meaningfully less than this number says.' + coverageNote(state);
+  el.total.title = proportional
+    ? 'Memory Debrowser is using. Memory shared between tabs is counted once.'
+    : 'Memory Debrowser is using, at most. Memory shared between tabs is counted once per tab here, ' +
+      'so the real figure is lower.' + coverageNote(state);
   // One word, because the tile is a third of a 360px panel and the label is
   // set in uppercase at 10.5px: "resident (over-counts)" did not fit and was
   // rendered as "RESIDENT (OVE…", which is a label that has to be hovered to be
@@ -142,10 +121,7 @@ function render(state) {
   // is what someone checking this by hand will have in front of them.
   if (state.privateTotalMB != null && state.rssTotalMB) {
     el.totalLabel.title =
-      `${state.totalNowMB ?? state.totalMB} MB reported · ${state.rssTotalMB} MB summed working set · ` +
-      `${state.privateTotalMB} MB private. Private is what Task Manager's Memory ` +
-      'column shows and involves no shared pages at all, so the gap between it and ' +
-      'the total is the shared memory being attributed to this browser.';
+      `${state.privateTotalMB} MB without shared memory, the figure Windows Task Manager shows.`;
   }
 
   el.budget.textContent = `${state.budgetMB} MB`;
@@ -158,9 +134,8 @@ function render(state) {
   // tabs currently hold a renderer and the tooltip explains what that means.
   el.renderers.textContent = String(state.liveTabs);
   el.renderers.title =
-    `${state.liveTabs} of ${state.tabs.length} open tabs hold a renderer. ` +
-    'The rest keep their place, their history and their scroll, and come back ' +
-    'when you return to them. Open as many as you like.';
+    `${state.liveTabs} of ${state.tabs.length} open tabs are awake. ` +
+    'The others are asleep and load again where you left them.';
 
   el.pressure.textContent = PRESSURE_TEXT[state.pressure] || state.pressure;
   el.pressure.dataset.pressure = state.pressure;
@@ -180,10 +155,7 @@ function render(state) {
 
   if (detail && !proportional) {
     el.pressure.textContent +=
-      ` Memory is counted as summed working set on this platform, which counts ` +
-      `each shared page once per process – about 2x high, and more with more ` +
-      `processes open. The real footprint is lower; the budget is compared ` +
-      `against the same inflated figure, so it reclaims earlier rather than later.`;
+      ' Memory shared between tabs is counted once per tab here, so the real figure is about half this.';
   }
 
   // Pages drawn by the processor, not the graphics card (main graphics.js):
@@ -206,8 +178,8 @@ function render(state) {
 
   const merging = state.pageMerging;
   if (detail && merging && merging.active) {
-    el.pressure.textContent += ` Page merging is active (KSM): ~${merging.profitMB} MB saved system-wide. ` +
-      'Deduplication is a known timing side channel – see the README.';
+    el.pressure.textContent += ` Page merging is active (KSM), saving about ${merging.profitMB} MB across the system. ` +
+      'It can let one program guess at another’s memory; the README explains.';
   }
 
   // Before the governor's first sample there are no counts yet: the footer

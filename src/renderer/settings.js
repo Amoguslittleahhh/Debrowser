@@ -538,7 +538,7 @@ const SECTIONS = {
         { value: 'auto', name: 'Through Snowflake (built in)' },
         { value: 'obfs4', name: 'Through obfs4 bridges (built in)' },
         { value: 'custom', name: 'Through my own bridges' },
-        { value: 'none', name: 'Directly – fastest, and your ISP can see Tor' }
+        { value: 'none', name: 'Directly. Fastest, but your provider can see you use Tor' }
       ]
     },
     {
