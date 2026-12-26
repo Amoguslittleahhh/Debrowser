@@ -22,6 +22,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **Opening a tab no longer pauses when you have a lot of bookmarks and history.** Once a minute, a new tab went through every bookmark and every page in history for the redirect guard, a Labs feature, even with it turned off: about 30 ms with 3,000 bookmarks and 10,000 pages. It now does so only with the guard on. The check for look-alike site names, which reads history as a page starts loading, also does far less work.
 - **Pages with many files load with less work.** Checking requests to other sites for tracking cookies now looks for a cookie first, so on a page with 400 files the browser's own share of the work drops by about a third.
 - **The welcome tour is shorter and plainer.** Three steps instead of five: import from your old browser, appearance, then search and startup. Calm is now among the designs it offers. To take it again, open it from the end of Settings › Advanced.
 - **New tabs open with less work when your history is long.** Listing your most-used sites, for a new tab or an empty address bar, now takes less than half the time with 10,000 pages in history.

@@ -1609,7 +1609,9 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     const { Threats, domainsIn, distance } = require('../protection/threats');
     const parsed = domainsIn('# comment\n127.0.0.1\tbad.example\nphish.example.net\n0.0.0.0 localhost\n');
     const fake = new Threats({ dir: null, enabled: () => true, domains: ['evil.example', 'chat.z.ai', 'z.ai', 'evil-z.ai'],
-      history: () => [{ url: 'https://github.com/x', visits: 30 }, { url: 'https://paypal.com/', visits: 9 }] });
+      // PayPal's visits only count as familiar added up across its pages.
+      history: () => [{ url: 'https://github.com/x', visits: 30 }, { url: 'https://paypal.com/', visits: 2 },
+        { url: 'https://paypal.com/a/b', visits: 2 }, { url: 'https://www.paypal.com/c', visits: 2 }] });
     const unit = parsed.join() === 'bad.example,phish.example.net' &&
       fake.listed('login.evil.example') === 'phishing' && fake.listed('example') === null &&
       fake.verdict('https://chat.z.ai/') === null && fake.verdict('https://z.ai/') === null &&
