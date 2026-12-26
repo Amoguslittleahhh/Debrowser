@@ -1407,7 +1407,8 @@ function main() {
         // With "Follow redirects" off, redirect-hold.js already holds every
         // move to another site, so the guard only looks at pop-ups then.
         redirectGuard.configure({ enabled: () => prefs?.get('labRedirectGuard') === true });
-        seedRedirectGuard();
+        // Off, nothing asks it: no walk through every bookmark as a tab opens.
+        if (prefs?.get('labRedirectGuard') === true) seedRedirectGuard();
         redirectGuard.bind(tab.wc, {
           enabled: () => prefs?.get('labRedirectGuard') === true && prefs?.get('followRedirects') !== false,
           held: ({ from, to }, go) => {
@@ -5165,6 +5166,7 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
         if (blocker && (payload.key === 'blockAds' || payload.key === 'hideCookieBanners')) blocker.refresh();
         if (payload.key === 'secureDns') applySecureDns(prefs, log);
         if (payload.key === 'labRedirectGuard') {
+          if (payload.value === true) seedRedirectGuard();
           for (const tab of everyTab()) if (tab.isLive) tab.wc.send('debrowser:guard', payload.value === true);
         }
         // Dark websites: open pages change now rather than on their next load.

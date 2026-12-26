@@ -238,9 +238,15 @@ class Threats {
   familiarSites() {
     if (this.familiar && Date.now() - this.familiarAt < 5 * 60_000) return this.familiar;
     const visits = new Map();
+    // Worked out once per site, not per visit: this runs while a page waits to load.
+    const domains = new Map();
     for (const entry of this.history()) {
-      let domain = null;
-      try { domain = getDomain(new URL(entry.url).hostname); } catch { domain = null; }
+      const origin = entry.url.split('/', 3).join('/');
+      let domain = domains.get(origin);
+      if (domain === undefined) {
+        try { domain = getDomain(new URL(entry.url).hostname); } catch { domain = null; }
+        domains.set(origin, domain);
+      }
       if (domain) visits.set(domain, (visits.get(domain) || 0) + (entry.visits || 1));
     }
     this.familiar = new Map([...visits].filter(([, n]) => n >= 5));
