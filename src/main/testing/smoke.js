@@ -140,6 +140,12 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     if (!windowOps) return;
     const first = windowOps.current();
     const startCount = windowOps.count();
+    // Under Xvfb, with no window manager, focus can go back to another window
+    // a moment after one opens: the window meant, before a command goes to it.
+    const using = (win) => waitFor(() => {
+      if (windowOps.current() !== win && !win.shell.window.isDestroyed()) win.shell.window.focus();
+      return windowOps.current() === win;
+    }, { timeoutMs: 5000 });
     const firstTabs = first.tabs.all().length;
     runCommand('new-window', null);
     const second = windowOps.current();
@@ -147,7 +153,19 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     await waitFor(() => second && second !== first && second.tabs.activeTab()?.isLive && second.shell.window.isVisible(), { timeoutMs: 8000 });
     const opened = windowOps.count() === startCount + 1 && second.tabs.all().length === 1 && first.tabs.all().length === firstTabs &&
       tabs.all().length === 1 && second.shell.window.isVisible();
+    // The toolbar of the window behind asks for the bookmarks on its own, and
+    // is answered without becoming the window in use.
+    let refreshed = '';
+    for (let i = 0; i < 3 && refreshed !== 'true, true'; i++) {
+      await using(second);
+      const answered = await first.shell.chromeView.webContents.executeJavaScript(
+        `window.debrowser.request('list-bookmarks').then((r) => Array.isArray(r && r.items))`).catch(() => false);
+      refreshed = `${answered}, ${windowOps.current() === second}`;
+    }
+    check('the toolbar of a window behind, asking for the bookmarks on its own, is answered and does not become the window in use',
+      refreshed === 'true, true', `answered, second still in use: ${refreshed}`);
     // Commands go to the window in use: a new tab here lands in the second.
+    await using(second);
     runCommand('new-tab', { url: pageUrl('idle.html') });
     const moving = second.tabs.activeTab();
     await waitFor(() => moving.isLive && !moving.loading, { timeoutMs: 8000 });
@@ -206,6 +224,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       back.windows[0].bounds && back.tabs[back.windows[0].activeIndex]?.url === moving.url;
     fs.rmSync(dir, { recursive: true, force: true });
     // Closing one of several: only that one, and Ctrl+Shift+T brings it back.
+    await using(second);
     runCommand('close-window', null);
     await waitFor(() => windowOps.count() === startCount, { timeoutMs: 5000 });
     const closedOne = windowOps.count() === startCount && !first.shell.window.isDestroyed() && windowOps.closed.length > 0;

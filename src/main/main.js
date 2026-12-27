@@ -2424,6 +2424,7 @@ function main() {
         .sort((a, b) => (b.frontAt || 0) - (a.frontAt || 0))
         .map((w) => ({ id: w.id, name: windowName(w), color: w.color })),
       current: () => winById(tabs?.windowId),
+      isChrome: (sender) => windows.some((w) => w.shell && w.shell.isChromeSender(sender)),
       closed: closedWindows,
       preview: tearPreview,
       // `views` only: a page's requests come on their own, a background
@@ -6047,6 +6048,9 @@ function pageMay(page, channel, name) {
   return allowed === ANY || Boolean(allowed?.has(name));
 }
 
+/** What the toolbar asks for on its own, with nobody touching it: the star, the bookmarks bar, extension icons. */
+const TOOLBAR_REFRESH = new Set(['list-bookmarks', 'extension-icon']);
+
 function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null, bookmarks, history, downloads, prefs, log,
                        sitePermissions = null, permissionAsks = null, blocker = null, sitePrefs = null,
                        getReceipts = () => null, getArchive = () => null, getExtensions = () => null,
@@ -6066,9 +6070,12 @@ function wireRequests({ tabs, shell, windowOps = null, credentials, vault = null
     }
   });
   ipcMain.handle('debrowser:request', async (event, command, payload) => {
-    if (windowOps) windowOps.useSender(event.sender, { views: true });
+    // A toolbar bringing itself up to date does so in every window, and must
+    // not make a window behind the one in use.
+    const refreshing = TOOLBAR_REFRESH.has(command) && Boolean(windowOps?.isChrome(event.sender));
+    if (windowOps && !refreshing) windowOps.useSender(event.sender, { views: true });
     // Stricter than the command channel: only the passwords page may touch credentials.
-    const sender = senderPage(tabs, shell, event.sender);
+    const sender = refreshing ? 'chrome' : senderPage(tabs, shell, event.sender);
     if (!pageMay(sender, 'requests', command)) return null;
     if (INCOGNITO && INCOGNITO_REFUSED.has(command)) return null;
 
