@@ -179,7 +179,7 @@ function render(state) {
   const merging = state.pageMerging;
   if (detail && merging && merging.active) {
     el.pressure.textContent += ` Page merging is active (KSM), saving about ${merging.profitMB} MB across the system. ` +
-      'It can let one program guess at another’s memory; the README explains.';
+      'It can let one program guess at another’s memory; the guide explains.';
   }
 
   // Before the governor's first sample there are no counts yet: the footer
