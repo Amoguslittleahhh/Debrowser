@@ -79,8 +79,9 @@ page measured 810 MB summed RSS against 247 MB summed PSS.
 
 This project reported the RSS figures for some time, which overstated both its
 footprint and its savings. `src/main/memory.js` now reads
-`/proc/<pid>/smaps_rollup` for PSS on Linux and falls back to RSS elsewhere,
-labelling which it used. The budget is compared against the PSS figure, which
+`/proc/<pid>/smaps_rollup` for PSS on Linux, asks a small native helper
+(`native/helpers/mem-probe`) on Windows and macOS, and falls back to RSS where
+neither works, labelling which it used. The budget is compared against the PSS figure, which
 also means the budget now means what it says rather than triggering reclaim
 three times too early.
 
