@@ -47,7 +47,7 @@ async function refresh() {
   const status = await api.request('vault-status');
   if (!status) return;
   if (!status.available) {
-    el.unavailableWhy.textContent = `${status.reason}. Nothing is written to disk unless the ` +
+    el.unavailableWhy.textContent = `${status.reason[0].toUpperCase()}${status.reason.slice(1)}. Nothing is written to disk unless the ` +
       'operating system can encrypt it.';
     show('unavailable');
     return;

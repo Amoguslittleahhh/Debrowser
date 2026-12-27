@@ -5046,6 +5046,16 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
         `page ${JSON.stringify(page)}, not found offers search: ${lost.search}, certificate safe: ${forged.safe}`);
     }
 
+    {
+      const t = tabs.create({ url: 'debrowser://nosuch', activate: true, realise: true });
+      const said = await waitFor(() => t.failed && /nosuch/.test(t.title), { timeoutMs: 5000 });
+      const buttons = t.isLive ? await t.wc.executeJavaScript('document.querySelectorAll("button").length').catch(() => -1) : -1;
+      check('a page of ours that does not exist says so, without offering to try again', said && buttons === 0,
+        `title "${t.title}", ${buttons} buttons`);
+      tabs.close(t.id);
+      tabs.activate(tab.id);
+    }
+
     const server = http.createServer((_q, res) => res.end('<title>Back up</title>ok'));
     await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
     await tab.wc.executeJavaScript('document.querySelector("button").click()').catch(() => {});

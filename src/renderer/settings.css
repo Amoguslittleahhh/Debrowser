@@ -492,19 +492,6 @@ body.calm .update-bar[data-mode="sweep"] > span { animation: none; width: 100%; 
 .update-foot .ghost-btn { flex: none; }
 
 /*
- * The section a deep link asked for.
- *
- * Two seconds of a tinted rule down the leading edge, then gone. The scroll
- * alone is ambiguous - a page that opens part-way down looks like a page that
- * lost its top - and this says "here is the thing you asked for" without
- * leaving a permanent mark on a section that is not otherwise special.
- */
-section.landed .rows {
-  box-shadow: -3px 0 0 var(--accent);
-  transition: box-shadow var(--slow) var(--ease);
-}
-
-/*
  * The bookmark editor: two fields where a row usually has a label and a hint.
  *
  * They take the label column rather than the control column, because an

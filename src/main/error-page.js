@@ -34,10 +34,10 @@ const PROXY = new Set([-111, -130, -336]);                        // TUNNEL_CONN
  * The words for one failure, and what to do about it.
  *
  * @returns {{kind: string, title: string, detail: string, tips: string[],
- *            retryOnline: boolean, search: boolean, safe: boolean}}
+ *            retryOnline: boolean, retry: boolean, search: boolean, safe: boolean}}
  *   `retryOnline`: the failure could be the network, so the page tries again
- *   by itself the moment the machine is back online. `search`: offer to
- *   search for the name instead. `safe`: false where trying again is not the
+ *   by itself the moment the machine is back online. `retry`: false where
+ *   trying again cannot help. `search`: offer to search for the name instead. `safe`: false where trying again is not the
  *   answer - a certificate that does not check out - and Back leads.
  */
 function explain(code, description, url) {
@@ -46,8 +46,12 @@ function explain(code, description, url) {
   const site = host || 'The site';
   const n = Number(code);
   const words = (kind, title, detail, tips, more = {}) =>
-    ({ kind, title, detail, tips, retryOnline: true, search: false, safe: true, ...more });
+    ({ kind, title, detail, tips, retryOnline: true, retry: true, search: false, safe: true, ...more });
 
+  if (/^debrowser:/.test(url || '')) {
+    return words('file', `There’s no “${host}” page`, 'Debrowser has no page by that name. The menu lists the ones it has.', [],
+      { retryOnline: false, retry: false });
+  }
   if (OFFLINE.has(n)) {
     return words('offline', 'You’re offline', 'This page will load by itself as soon as you’re back online.', [
       'Check that Wi‑Fi is on, or that the network cable is plugged in',
@@ -213,7 +217,7 @@ function draw(e) {
   const search = () => location.assign(e.searchUrl);
   // Trying again leads, except where it is not the answer: a site that cannot
   // prove who it is, where Back is the way out and trying again is second.
-  if (e.safe) actions.append(button('Try again', 'primary', retry));
+  if (e.safe && e.retry) actions.append(button('Try again', 'primary', retry));
   else if (e.canGoBack) actions.append(button('Go back', 'primary', back));
   if (e.searchUrl) actions.append(button(`Search for ${e.host}`, 'secondary', search));
   if (e.safe && e.canGoBack) actions.append(button('Go back', 'secondary', back));
