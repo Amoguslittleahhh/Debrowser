@@ -60,7 +60,7 @@ function keystoreCapability() {
       available: false,
       reason: asyncAvailable === null ? 'the OS keystore has not answered yet'
         : process.platform === 'linux'
-          ? 'no OS keyring available – install gnome-keyring or another libsecret provider'
+          ? 'this computer has no keyring. Installing GNOME Keyring or KWallet fixes that'
           : 'the OS keystore is unavailable'
     };
   }
@@ -73,7 +73,7 @@ function keystoreCapability() {
     if (backend === 'basic_text' || backend === 'unknown') {
       return {
         available: false,
-        reason: `the available keyring (${backend}) does not really encrypt – install gnome-keyring or kwallet`
+        reason: 'this computer’s keyring doesn’t encrypt what it holds. Installing GNOME Keyring or KWallet fixes that'
       };
     }
   }

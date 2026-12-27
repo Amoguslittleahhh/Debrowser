@@ -3760,7 +3760,10 @@ function wireCommands({ tabs, shell, windowOps = null, governor, prefs, publish,
           // so the ordinary browser shows the page that says what private
           // windows are, instead.
           const privateOnly = ['insecure', 'fingerprint', 'blank'].includes(pages.pageName(target));
-          openInternalPage(tabs, !INCOGNITO && privateOnly ? pages.TOR_URL : target);
+          // Pages of their own in other browsers, sections of Settings here.
+          const section = /^(bookmarks|extensions)$/.exec(pages.pageName(target));
+          openInternalPage(tabs, !INCOGNITO && privateOnly ? pages.TOR_URL
+            : section ? `${pages.SETTINGS_URL}#${section[0]}` : target);
           break;
         }
 

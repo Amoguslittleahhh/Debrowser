@@ -1353,13 +1353,11 @@ function defaultBrowserRow() {
 }
 
 /**
- * Scroll to the section the address asked for, and say which one it was.
+ * Scroll to the section the address asked for.
  *
  * `debrowser://settings#downloads` from the menu lands here. Done once, after
  * the page is built - the controls are generated, so before that there is
- * nothing to scroll to - and the brief highlight matters as much as the scroll:
- * a page that jumps to the middle of itself with no explanation reads as a page
- * that failed to load its top half.
+ * nothing to scroll to.
  */
 function revealSection() {
   const wanted = decodeURIComponent(location.hash.slice(1));
@@ -1371,10 +1369,6 @@ function revealSection() {
     section.scrollIntoView({ block: 'start', behavior: 'auto' });
     holdInView(section);
   }
-  section.classList.add('landed');
-  // Removed rather than left on the element: it is an arrival, not a state, and
-  // a highlight that never goes away is just a differently coloured section.
-  setTimeout(() => section.classList.remove('landed'), 1400);
 }
 
 /**

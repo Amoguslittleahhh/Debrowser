@@ -248,7 +248,8 @@ function serve(log = () => {}, partitions = []) {
       ? (Object.hasOwn(PAGES, url.hostname) ? PAGES[url.hostname] : null)
       : url.pathname.slice(1);
 
-    if (!file) return new Response('Not found', { status: 404 });
+    // Failed rather than answered: the tab then says so in words (error-page.js).
+    if (!file) return Response.error();
     // A page only under its own name. Privilege is judged by the name in the
     // address (main.js senderPage), so debrowser://settings/passwords.html -
     // or the chrome's menu.html - would run with Settings' rights.
