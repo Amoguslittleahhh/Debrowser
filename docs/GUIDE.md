@@ -206,7 +206,9 @@ appears under the padlock and your answer is remembered for that site.
 
 **When a page won't load** it says why in plain words and offers Try again.
 If the cause could be your connection, it retries by itself when you're back
-online. A tab that crashes says so and offers Reload.
+online. A tab that crashes says so and offers Reload. A mistyped
+`debrowser://` address says there is no such page, and `debrowser://bookmarks`
+and `debrowser://extensions` open those sections of Settings.
 
 **Bookmarks, history and downloads.** Ctrl+D bookmarks the page; the bar
 (Ctrl+Shift+B) shows what fits and puts the rest behind `»`. Bookmarks can be
@@ -421,7 +423,7 @@ start sandboxed as root.
 | Idle ladder: warm → cold → frozen → discarded | yes | yes | yes |
 | Live-renderer cap, thumbnails, hover-prefetch | yes | yes | yes |
 | Animation boost, background nice-down | yes | yes | yes |
-| Proportional (PSS) memory accounting | yes | falls back to RSS | falls back to RSS |
+| Proportional (PSS) memory accounting | yes | the system's own footprint figure, through a helper | through a helper |
 | `HIBERNATED` tier — compress a tab's cold pages | with zram/swap **and** `CAP_SYS_NICE` | no public API | yes, no setup needed |
 | Page merging (KSM) | opt-in, needs root | no | no |
 
@@ -430,11 +432,11 @@ rather than silently doing nothing, and everything above it on the ladder still
 works — the headline residency win comes from the live-renderer cap and
 invisible discard, which are on everywhere.
 
-> **Tested on Linux.** Every OS-specific path is guarded and returns a neutral
-> value off-Linux rather than failing, and all of them were re-checked for this
-> release — but the app has not been *executed* on Windows or macOS, so treat
-> those as expected-to-work rather than verified. If something breaks there, it
-> is a bug and not a designed limitation.
+> **Tested on Linux and Windows.** Every release must pass the smoke test on
+> both. It runs on macOS too, but a failure there is reported rather than
+> stopping the release, so treat macOS as less proven. Every OS-specific path is
+> guarded and returns a neutral value where it doesn't apply. If something
+> breaks, it is a bug and not a designed limitation.
 
 ### Profiles
 
