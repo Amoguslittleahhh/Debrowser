@@ -22,6 +22,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **Long pages left open use next to no processor time.** Twice a second Debrowser looks for playing video and password boxes on the page in front, and it searched the whole page each time. It now keeps a list that only changes when the page does, so a very long page sitting idle costs about a fifth of what it did.
 - **A mistyped `debrowser://` address says so in words.** It used to show a small black "Not found", unreadable on a dark theme. Typing `debrowser://bookmarks` or `debrowser://extensions` now opens that section of Settings.
 - **Settings opens a section without a coloured line beside it.** A link to a section used to flash a line in your accent colour down its left edge.
 - **Opening a tab no longer pauses when you have a lot of bookmarks and history.** Once a minute, a new tab went through every bookmark and every page in history for the redirect guard, a Labs feature, even with it turned off: about 30 ms with 3,000 bookmarks and 10,000 pages. It now does so only with the guard on. The check for look-alike site names, which reads history as a page starts loading, also does far less work.
@@ -62,6 +63,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Fixed
 
+- **With several windows open, links and commands go to the window you are using.** A window behind, updating its bookmark star or extension icons, could make itself the current one, so a link opened from another program could land in the wrong window.
 - **Grid's New tab button no longer sits under the memory meter.** With tabs down the side and enough of them to fill the bar, the meter covered the button's bottom edge.
 - **Closed tabs no longer leave memory behind in the tab bar.** Closing a tab while its site icon was still loading kept that tab's row in memory until the window closed. It is now let go straight away.
 - **New tabs in the side tab bar open where you can see them.** Once the tabs filled the side bar, each new one opened just below the edge and stayed hidden until you scrolled. The bar now scrolls all the way to it.
