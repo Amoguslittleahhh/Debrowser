@@ -22,6 +22,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **Downloading takes far less work from the toolbar.** Every progress report, four a second for each file, used to redraw the whole toolbar and tab bar. They are now redrawn only when the ring on the Downloads button has moved, which cuts the toolbar's processor use with three files arriving from about 39 ms to 3 ms a second.
 - **Long pages left open use next to no processor time.** Twice a second Debrowser looks for playing video and password boxes on the page in front, and it searched the whole page each time. It now keeps a list that only changes when the page does, so a very long page sitting idle costs about a fifth of what it did.
 - **A mistyped `debrowser://` address says so in words.** It used to show a small black "Not found", unreadable on a dark theme. Typing `debrowser://bookmarks` or `debrowser://extensions` now opens that section of Settings.
 - **Settings opens a section without a coloured line beside it.** A link to a section used to flash a line in your accent colour down its left edge.
@@ -63,6 +64,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Fixed
 
+- **Cancel works the first time while a file downloads.** The Downloads page and the toolbar's downloads panel took every row out and put it back twice a second, so about one click in four on Cancel was lost on the page and half in the panel, and a button chosen with the keyboard lost its place. Rows now stay put, and the progress bar glides instead of jumping.
 - **With several windows open, links and commands go to the window you are using.** A window behind, updating its bookmark star or extension icons, could make itself the current one, so a link opened from another program could land in the wrong window.
 - **Grid's New tab button no longer sits under the memory meter.** With tabs down the side and enough of them to fill the bar, the meter covered the button's bottom edge.
 - **Closed tabs no longer leave memory behind in the tab bar.** Closing a tab while its site icon was still loading kept that tab's row in memory until the window closed. It is now let go straight away.

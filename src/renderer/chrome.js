@@ -386,7 +386,9 @@ function renderDownloadsButton(summary) {
   // toolbar. An indeterminate one - no server-declared size - leaves the ring
   // empty rather than sitting at zero, which would read as stalled.
   const part = active && typeof summary.progress === 'number' ? summary.progress : 0;
-  el.downloadsRing.style.strokeDasharray = `${(part * 100).toFixed(1)} 100`;
+  // In whole steps, each under a pixel of the ring: every change is a glide
+  // that repaints the toolbar, and finer ones kept it painting all along.
+  el.downloadsRing.style.strokeDasharray = `${Math.round(part * 100)} 100`;
 }
 
 function landDownload() {

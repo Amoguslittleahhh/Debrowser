@@ -750,6 +750,7 @@ class DownloadManager {
     if (item.state === 'running' || item.state === 'starting') item.cancel();
     this.items.delete(id);
     this.persist();
+    this.onChange();
     return true;
   }
 
