@@ -3701,6 +3701,25 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       answers === true && refused === true,
       `list-downloads answered=${answers}, list-credentials refused=${refused}`);
 
+    // The list is redrawn twice a second while a file arrives. Rows that have
+    // not moved must stay in the page: taking one out drops its focus and any
+    // press half made on Cancel.
+    const kept = await page.wc.executeJavaScript(`(() => {
+      const item = (id, received) => ({ id, url: 'https://a.example/' + id, filename: id, state: 'running', total: 10, received });
+      render([item('b', 1), item('a', 1)]);
+      const button = document.querySelectorAll('.download-actions button:last-child')[1];
+      button.focus();
+      render([item('b', 2), item('a', 2)]);
+      const same = document.activeElement === button;
+      render([item('c', 1), item('a', 3)]);
+      const order = [...document.querySelectorAll('.download-name')].map((n) => n.textContent).join('');
+      const out = { same, gone: document.activeElement === button, order };
+      load();
+      return out;
+    })()`).catch((err) => ({ err: err.message }));
+    check('a download in progress keeps its row, and the button in use, in place',
+      kept.same && kept.gone && kept.order === 'ca', JSON.stringify(kept));
+
     tabs.close(page.id);
   }
 

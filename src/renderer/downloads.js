@@ -198,26 +198,26 @@ function updateRow(node, item) {
 /* ------------------------------------------------------------------ */
 
 function render(items) {
-  const seen = new Set();
+  // Gone rows first, so the ones that stay are already in their places.
+  const seen = new Set(items.map((item) => item.id));
+  for (const [id, node] of rows) {
+    if (seen.has(id)) continue;
+    node.root.remove();
+    rows.delete(id);
+  }
 
-  for (const item of items) {
-    seen.add(item.id);
+  for (const [i, item] of items.entries()) {
     let node = rows.get(item.id);
     if (!node) {
       node = createRow(item);
       rows.set(item.id, node);
     }
     updateRow(node, item);
-    // Appended in list order every time, which moves an existing node rather
-    // than cloning it - so a row that changes position keeps its element and
-    // its in-flight transition.
-    el.list.append(node.root);
-  }
-
-  for (const [id, node] of rows) {
-    if (seen.has(id)) continue;
-    node.root.remove();
-    rows.delete(id);
+    // Only a row out of place is moved. Moving one takes it out of the page for
+    // a moment, which loses its focus, a press half made on its button, and the
+    // glide of its bar.
+    const at = el.list.children[i];
+    if (at !== node.root) el.list.insertBefore(node.root, at || null);
   }
 
   const query = el.query.value.trim();

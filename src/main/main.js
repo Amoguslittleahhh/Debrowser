@@ -2475,6 +2475,7 @@ function main() {
       else shell.window.setProgressBar(progress, { mode: 'normal' });
     };
 
+    let downloadsDrawn = '';
     downloads = new DownloadManager({
       dir: () => downloadDir(prefs),
       // The list survives a restart - but not from a private window, or a test.
@@ -2501,7 +2502,15 @@ function main() {
       // sign-in still fetches as the signed-in user.
       session: session.fromPartition(BROWSING_PARTITION),
       log,
-      onChange: () => { publish(); taskbarProgress(); }
+      // Four reports a second from each file, and a broadcast carries every tab
+      // and setting: sent only when what the toolbar draws of it has changed.
+      onChange: () => {
+        const { count, active, progress } = downloads.summary();
+        const drawn = `${count}/${active}/${progress === null ? '' : Math.round(progress * 100)}`;
+        if (drawn !== downloadsDrawn) publish();
+        downloadsDrawn = drawn;
+        taskbarProgress();
+      }
     });
     // So the state broadcast can carry the count and progress the toolbar
     // button draws, without carrying the list itself.
