@@ -51,6 +51,9 @@ const MAX_TITLE = 400;
 
 /** How long changes are held before the file is written. */
 const SAVE_DELAY_MS = 4000;
+/** How long after a visit a page's title and icon still count as arriving. */
+const SETTLING_MS = 30_000;
+const LATE_TITLE_DELAY_MS = 10 * 60_000;
 
 /**
  * Schemes worth remembering.
@@ -121,6 +124,8 @@ class History {
     /** @type {Array<{id:string, url:string, title:string, visitedAt:number, visits:number}>} */
     this.items = [];
     this.saveTimer = null;
+    /** When `saveTimer` fires, so an earlier save can take its place. */
+    this.saveDue = 0;
     /** Whether anything has changed since the last write. See flush. */
     this.dirty = false;
     this.load();
@@ -273,7 +278,11 @@ class History {
       changed = true;
     }
 
-    if (changed) this.queueSave();
+    // A page that keeps renaming itself (an unread count, a blinking "new
+    // message") rewrote the whole file every four seconds for as long as it was
+    // open. Its first names are saved at once; later ones wait for the next
+    // visit, the quit, or LATE_TITLE_DELAY_MS.
+    if (changed) this.queueSave(Date.now() - entry.visitedAt < SETTLING_MS ? SAVE_DELAY_MS : LATE_TITLE_DELAY_MS);
     return changed;
   }
 
@@ -375,10 +384,13 @@ class History {
 
   /* ---------------------------------------------------------------- */
 
-  queueSave() {
+  queueSave(delay = SAVE_DELAY_MS) {
     this.dirty = true;
-    if (this.saveTimer) return;
-    this.saveTimer = setTimeout(() => this.flush(), SAVE_DELAY_MS);
+    const due = Date.now() + delay;
+    if (this.saveTimer && this.saveDue <= due) return;
+    clearTimeout(this.saveTimer);
+    this.saveDue = due;
+    this.saveTimer = setTimeout(() => this.flush(), delay);
     // Never a reason to keep the process alive; the quit path flushes.
     if (typeof this.saveTimer.unref === 'function') this.saveTimer.unref();
   }

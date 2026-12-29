@@ -3087,6 +3087,24 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       reread.all().length === 2 && cleared === 2 && hist.all().length === 0,
       `reloaded ${reread.all().length}, cleared ${cleared}`);
 
+    // A chat blinking "new message" in its title rewrote the whole file every
+    // four seconds, all day.
+    const chat = hist.record({ url: 'https://example.test/chat', title: 'Chat' });
+    hist.flush();
+    hist.describe(chat.url, { title: 'Chat | Home' });
+    const arriving = hist.saveDue - Date.now();
+    hist.flush();
+    chat.visitedAt -= 60_000;
+    hist.describe(chat.url, { title: '(1) New message' });
+    const blinking = hist.saveDue - Date.now();
+    hist.record({ url: 'https://example.test/next', title: 'Next' });
+    const nextVisit = hist.saveDue - Date.now();
+    hist.flush();
+    const kept = new History(() => {}, { dir }).all().some((e) => e.title === '(1) New message');
+    check('a page that keeps renaming itself does not keep rewriting history, and its name is still saved',
+      arriving < 10_000 && blinking > 60_000 && nextVisit < 10_000 && kept,
+      `first name in ${arriving} ms, later ones in ${blinking} ms, a visit in ${nextVisit} ms, kept=${kept}`);
+
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
