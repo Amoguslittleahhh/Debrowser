@@ -58,8 +58,8 @@
   },
   "desktopName": "debrowser.desktop",
   "dependencies": {
-    "@ghostery/adblocker-electron": "^2.20.3",
-    "@ghostery/adblocker-electron-preload": "^2.20.3",
+    "@ghostery/adblocker-electron": "^2.20.6",
+    "@ghostery/adblocker-electron-preload": "^2.20.6",
     "@mozilla/readability": "^0.6.0",
     "electron-updater": "^6.8.11",
     "tldts-experimental": "^7.6.10"

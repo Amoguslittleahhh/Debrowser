@@ -660,6 +660,7 @@ class Tab {
       // A new document means new load-time garbage, and the previous page's
       // heap estimates no longer describe anything.
       this.resetHeapState();
+      this.navIndex = wc.navigationHistory.getActiveIndex();
       this.emit('visited', { url });
       this.emit('updated');
     });
@@ -668,7 +669,17 @@ class Tab {
       // the address bar and the document without a load, and a history that
       // held only the entry point would have one row for a site the user spent
       // an hour moving around inside.
-      if (isMainFrame) { this.url = url; this.emit('visited', { url }); this.emit('updated'); }
+      if (!isMainFrame) return;
+      const previous = this.url;
+      this.url = url;
+      // Still on the same back/forward entry: the page rewrote its address
+      // (history.replaceState) rather than going anywhere. At the engine's
+      // cap of 50 entries a real step keeps the index too, so that is a step.
+      const index = wc.navigationHistory.getActiveIndex();
+      const replaced = index === this.navIndex && index < 49;
+      this.navIndex = index;
+      this.emit('visited', { url, ...(replaced ? { replaced: previous } : {}) });
+      this.emit('updated');
     });
 
     // Audible tabs are protected from freezing and discarding: silencing a

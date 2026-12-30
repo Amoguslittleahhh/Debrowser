@@ -15,6 +15,8 @@ Fixes: on Windows no console window flashes up after an update and `debrowser --
 
 ### Improved
 
+- **Dragging a map no longer fills your history.** Some pages rewrite their own address many times a second as you move around, and every one became a history row and another save of the whole file. An address the page replaces within five seconds is no longer kept: 20 seconds of it used to leave 202 rows, and now leaves 3. Places you stop at, and links you follow, are still remembered.
+- **The blocking library is up to date** (Ghostery 2.20.6).
 - **A page that keeps changing its title no longer keeps the disk busy.** A chat blinking "new message" in its tab had Debrowser saving your whole history again every four seconds for as long as it was open. New titles on a page you already have open are now saved with the next page you visit, when you quit, or after ten minutes.
 - **Downloading takes far less work from the toolbar.** Every progress report, four a second for each file, used to redraw the whole toolbar and tab bar. They are now redrawn only when the ring on the Downloads button has moved, which cuts the toolbar's processor use with three files arriving from about 39 ms to 3 ms a second.
 - **Long pages left open use next to no processor time.** Twice a second Debrowser looks for playing video and password boxes on the page in front, and it searched the whole page each time. It now keeps a list that only changes when the page does, so a very long page sitting idle costs about a fifth of what it did.
