@@ -3105,6 +3105,30 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       arriving < 10_000 && blinking > 60_000 && nextVisit < 10_000 && kept,
       `first name in ${arriving} ms, later ones in ${blinking} ms, a visit in ${nextVisit} ms, kept=${kept}`);
 
+    // A map being dragged rewrites its address several times a second, and
+    // each one was a row of its own and a rewrite of the file.
+    hist.clear();
+    const at = (n) => `https://map.test/@${n}`;
+    hist.record({ url: at(0), title: 'Map' });
+    hist.flush();
+    for (let n = 1; n <= 20; n++) hist.record({ url: at(n), title: 'Map', arrived: false, replaced: at(n - 1) });
+    const dragged = hist.all().map((e) => e.url);
+    const dragSave = hist.saveDue - Date.now();
+    // Stayed on for a while, it was a visit: the next address is a new row.
+    hist.all()[0].visitedAt -= 60_000;
+    hist.record({ url: at(21), title: 'Map', arrived: false, replaced: at(20) });
+    const stayed = hist.count();
+    // An address tidied on arrival counts as arriving at the tidy one.
+    hist.record({ url: 'https://tidy.test/' });
+    hist.record({ url: 'https://tidy.test/?from=mail' });
+    const tidy = hist.record({ url: 'https://tidy.test/', arrived: false, replaced: 'https://tidy.test/?from=mail' });
+    check('an address the page rewrites straight away does not leave a history row behind',
+      dragged.length === 1 && dragged[0] === at(20) && dragSave > 60_000 && stayed === 2 &&
+        hist.count() === 3 && tidy.visits === 2 && tidy.arrivals === 2 &&
+        hist.record({ url: tidy.url, replaced: tidy.url }) === null,
+      `rows ${dragged.join(' ')}, saved in ${dragSave} ms, ${stayed} after staying, ${hist.count()} in all, ` +
+      `visits ${tidy.visits}, arrivals ${tidy.arrivals}`);
+
     fs.rmSync(dir, { recursive: true, force: true });
   }
 

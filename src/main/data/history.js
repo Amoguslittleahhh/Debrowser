@@ -54,6 +54,8 @@ const SAVE_DELAY_MS = 4000;
 /** How long after a visit a page's title and icon still count as arriving. */
 const SETTLING_MS = 30_000;
 const LATE_TITLE_DELAY_MS = 10 * 60_000;
+/** An address a page rewrites sooner than this was passed through, not visited. */
+const PASSING_MS = 5000;
 
 /**
  * Schemes worth remembering.
@@ -215,13 +217,41 @@ class History {
   /**
    * Note a visit. Returns the stored entry, or null if this URL is not one we
    * keep - which is the normal answer for the browser's own pages.
+   *
+   * `replaced` is the address the page rewrote to get here, when nobody went
+   * anywhere (history.replaceState). A map being dragged does that many times
+   * a second, and each one was a row: an address left again within PASSING_MS
+   * has its row renamed instead.
    */
-  record({ url, title, arrived = true } = {}) {
+  record({ url, title, arrived = true, replaced = null } = {}) {
     if (!this.enabled()) return null;
     const clean = safeUrl(url);
     if (!clean) return null;
 
     const index = this.items.findIndex((e) => e.url === clean);
+    const from = replaced ? safeUrl(replaced) : null;
+    if (from === clean) return null;                 // only its state changed
+    const last = from && this.items.find((e) => e.url === from);
+    const passing = last && Date.now() - last.visitedAt < PASSING_MS;
+    const delay = passing ? LATE_TITLE_DELAY_MS : SAVE_DELAY_MS;
+    if (passing && last.visits === 1) {
+      const entry = index !== -1 ? this.items[index] : last;
+      if (entry !== last) {
+        // Known already: the row passed through goes, and its arrival is this one's.
+        this.items.splice(this.items.indexOf(last), 1);
+        const came = arrivalsOf(last);
+        entry.arrivals = arrivalsOf(entry) + came;
+        entry.visits += came;
+      }
+      entry.url = clean;
+      entry.title = cleanTitle(title, entry.title);
+      entry.visitedAt = Date.now();
+      this.items.splice(this.items.indexOf(entry), 1);
+      this.items.unshift(entry);
+      this.queueSave(delay);
+      return entry;
+    }
+
     if (index !== -1) {
       const [existing] = this.items.splice(index, 1);
       existing.visitedAt = Date.now();
@@ -231,7 +261,7 @@ class History {
       // URL, recorded before the document announced its own name.
       existing.title = cleanTitle(title, existing.title);
       this.items.unshift(existing);
-      this.queueSave();
+      this.queueSave(delay);
       return existing;
     }
 
@@ -239,7 +269,7 @@ class History {
     if (!entry) return null;
     this.items.unshift(entry);
     if (this.items.length > MAX_ENTRIES) this.items.length = MAX_ENTRIES;
-    this.queueSave();
+    this.queueSave(delay);
     return entry;
   }
 

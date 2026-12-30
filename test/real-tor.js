@@ -116,6 +116,26 @@ function getViaSocks(port, host, urlPath) {
   });
 }
 
+/**
+ * check.torproject.org's answer about us: { IsTor, IP }. Asked up to three
+ * times, with `between` run before each new try: a fresh circuit's first
+ * request can come back empty, or with the site turning that exit away, which
+ * says nothing about whether the connection is Tor.
+ */
+async function askCheck(port, between = () => {}) {
+  for (let attempt = 1; ; attempt++) {
+    let body = '';
+    try {
+      body = await getViaSocks(port, 'check.torproject.org', '/api/ip');
+      return JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1));
+    } catch (err) {
+      if (attempt === 3) throw new Error(`${err.message}; the site said ${JSON.stringify(body.slice(0, 120))}`, { cause: err });
+      await new Promise((r) => setTimeout(r, 3000));
+      await between();
+    }
+  }
+}
+
 /** The circuit panel's lookup, against the circuit that request really took. */
 async function checkCircuit(tor) {
   const t = new Tor({ ctx: { sessionDir: tor.dir } });
@@ -125,8 +145,7 @@ async function checkCircuit(tor) {
   const say = (hops) => hops.map((h) => `${h.role} ${h.transport || h.ip || '?'} ${h.country || '?'}`).join(' -> ');
   try {
     await new Promise((r) => setTimeout(r, 500));
-    const body = await getViaSocks(tor.port, 'check.torproject.org', '/api/ip');
-    const seenIp = JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1)).IP;
+    const seenIp = (await askCheck(tor.port, () => t.closeSlot(2))).IP;
     const first = await t.circuitFor(2, 'check.torproject.org');
     if (!first) return { ok: false, detail: 'no circuit found for slot 2' };
     const exit = first.hops[first.hops.length - 1];
@@ -144,7 +163,7 @@ async function checkCircuit(tor) {
     if (tor.extra.some((l) => l.startsWith('Bridge ')) !== (first.hops[0].role === 'bridge')) problems.push('bridge hop wrong');
     // A fresh circuit for the slot: the next request must not reuse it.
     await t.closeSlot(2);
-    await getViaSocks(tor.port, 'check.torproject.org', '/api/ip');
+    await askCheck(tor.port);
     const second = await t.circuitFor(2, 'check.torproject.org');
     if (!second) problems.push('no circuit after closeSlot');
     else if (say(second.hops) === say(first.hops)) problems.push('closeSlot left the same circuit');
@@ -163,20 +182,8 @@ async function check(label, extra) {
   let result = { label, bootstrapped: tor.ready, seconds: tor.seconds, isTor: false };
   try {
     if (tor.ready) {
-      // Asked up to three times: a fresh circuit's first request can come
-      // back empty, which says nothing about whether the connection is Tor.
-      let lastError = null;
-      for (let attempt = 0; attempt < 3 && !result.isTor; attempt++) {
-        try {
-          const body = await getViaSocks(tor.port, 'check.torproject.org', '/api/ip');
-          const json = JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1));
-          result = { ...result, isTor: json.IsTor === true, exitIp: json.IP };
-        } catch (err) {
-          lastError = err;
-          await new Promise((r) => setTimeout(r, 3000));
-        }
-      }
-      if (!result.isTor && lastError) throw lastError;
+      const json = await askCheck(tor.port);
+      result = { ...result, isTor: json.IsTor === true, exitIp: json.IP };
       if (result.isTor) result.circuit = await checkCircuit(tor);
     } else {
       console.log(tor.log.slice(-15).map((l) => `    ${l}`).join('\n'));

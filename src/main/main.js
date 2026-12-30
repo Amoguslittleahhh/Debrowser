@@ -1522,7 +1522,7 @@ function main() {
           try { site = new URL(payload.url).origin; } catch { /* recorded or refused below */ }
           const arrived = tab.lastSite !== site;
           tab.lastSite = site;
-          if (!history.record({ url: payload.url, title: tab.title, arrived })) break;
+          if (!history.record({ url: payload.url, title: tab.title, arrived, replaced: payload.replaced })) break;
           // Going back to a forgotten site brings its tile back through
           // history; the hidden entry would only be a record of the visit.
           unhideTile(prefs, payload.url);
