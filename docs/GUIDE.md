@@ -973,7 +973,8 @@ tried, measured and removed — live on the `claude/research-build` branch.
   that can read the file can also reach the key. It keeps one row per page
   rather than one per visit — with a counter and the last time — so it stays
   proportional to the number of distinct pages seen, and it is capped at ten
-  thousand of them. `debrowser://history` searches it, forgets single entries,
+  thousand of them. An address a page swaps for another within five seconds, as
+  a map does while you drag it, is not kept. `debrowser://history` searches it, forgets single entries,
   clears all of it, and has the switch that stops it recording; turning that off
   leaves what is already stored alone, because not adding to a record and
   deleting one are different decisions.
