@@ -458,56 +458,59 @@ async function refreshBookmarks(revision) {
   if (revision === bookmarksRevision) renderBookmarks((res && res.items) || []);
 }
 
+/** What the bar is showing, in order. Buttons exist only for the first of these: see `fitBookmarks`. */
+let bookmarkItems = [];
+
+function bookmarkButton(item) {
+  const button = document.createElement('button');
+  button.className = 'bookmark';
+  button.type = 'button';
+  button.dataset.id = item.id;
+  button.title = `${item.title || item.url}\n${item.url}`;
+
+  // The site's own logo over its letter, through the browser's icon route -
+  // never fetched by this page, which would send this session's cookies to
+  // every bookmarked site every time the window opened. See `siteChip`.
+  const host = siteOf(item.url);
+  const chip = siteChip(item.url,
+    { icon: item.icon, chipClass: 'bookmark-chip', iconClass: 'bookmark-icon' });
+
+  const label = document.createElement('span');
+  label.className = 'bookmark-label';
+  const text = item.title || host;
+  label.textContent = text.length > BOOKMARK_LABEL_MAX
+    ? `${text.slice(0, BOOKMARK_LABEL_MAX - 1).trimEnd()}…`
+    : text;
+
+  button.append(chip, label);
+
+  // Same three gestures a bookmark has in any browser. A plain click follows
+  // the preference - a new tab unless the user asked for the other - while
+  // Ctrl-click and the middle button always mean a new tab, because those two
+  // mean that in every browser and a preference should not redefine them.
+  //
+  // The preference is read here, at the click, rather than captured when the
+  // bar was drawn: the bar is only redrawn when the bookmarks themselves
+  // change, so a captured value would go on opening tabs the old way until
+  // the next time the user saved one.
+  button.addEventListener('click', (event) => {
+    const newTab = event.ctrlKey || event.metaKey || bookmarkOpensIn() !== 'current-tab';
+    api.send(newTab ? 'new-tab' : 'navigate', { url: item.url });
+  });
+  // Middle-click opens it in the background, beside this tab, as a link would.
+  button.addEventListener('auxclick', (event) => {
+    if (event.button === 1) api.send('open-link-tab', { url: item.url, fromBar: true });
+  });
+  button.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    api.send('bookmark-menu', { id: item.id, x: Math.round(event.clientX), y: Math.round(event.clientY) });
+  });
+
+  return button;
+}
+
 function renderBookmarks(items) {
-  const bar = document.createDocumentFragment();
-
-  for (const item of items) {
-    const button = document.createElement('button');
-    button.className = 'bookmark';
-    button.type = 'button';
-    button.dataset.id = item.id;
-    button.title = `${item.title || item.url}\n${item.url}`;
-
-    // The site's own logo over its letter, through the browser's icon route -
-    // never fetched by this page, which would send this session's cookies to
-    // every bookmarked site every time the window opened. See `siteChip`.
-    const host = siteOf(item.url);
-    const chip = siteChip(item.url,
-      { icon: item.icon, chipClass: 'bookmark-chip', iconClass: 'bookmark-icon' });
-
-    const label = document.createElement('span');
-    label.className = 'bookmark-label';
-    const text = item.title || host;
-    label.textContent = text.length > BOOKMARK_LABEL_MAX
-      ? `${text.slice(0, BOOKMARK_LABEL_MAX - 1).trimEnd()}…`
-      : text;
-
-    button.append(chip, label);
-
-    // Same three gestures a bookmark has in any browser. A plain click follows
-    // the preference - a new tab unless the user asked for the other - while
-    // Ctrl-click and the middle button always mean a new tab, because those two
-    // mean that in every browser and a preference should not redefine them.
-    //
-    // The preference is read here, at the click, rather than captured when the
-    // bar was drawn: the bar is only redrawn when the bookmarks themselves
-    // change, so a captured value would go on opening tabs the old way until
-    // the next time the user saved one.
-    button.addEventListener('click', (event) => {
-      const newTab = event.ctrlKey || event.metaKey || bookmarkOpensIn() !== 'current-tab';
-      api.send(newTab ? 'new-tab' : 'navigate', { url: item.url });
-    });
-    // Middle-click opens it in the background, beside this tab, as a link would.
-    button.addEventListener('auxclick', (event) => {
-      if (event.button === 1) api.send('open-link-tab', { url: item.url, fromBar: true });
-    });
-    button.addEventListener('contextmenu', (event) => {
-      event.preventDefault();
-      api.send('bookmark-menu', { id: item.id, x: Math.round(event.clientX), y: Math.round(event.clientY) });
-    });
-
-    bar.append(button);
-  }
+  bookmarkItems = items;
 
   // The chevron lives at the end and only appears when something did not fit.
   // Built here rather than in the markup so the bar is one list either way.
@@ -536,24 +539,16 @@ function renderBookmarks(items) {
       right: Math.round(box.right)
     });
   });
-  bar.append(more);
 
-  el.bookmarks.replaceChildren(bar);
+  el.bookmarks.replaceChildren(more);
   el.bookmarks.classList.toggle('empty', items.length === 0);
   fitBookmarks();
 }
 
-/**
- * The bookmarks that did not fit, by id.
- *
- * Read back off the buttons rather than kept in a second list beside them: the
- * id is on the element that was hidden, so the two cannot disagree about which
- * ones those were. The browser turns the ids back into a menu - the bar holds
- * no addresses of its own.
- */
+/** The bookmarks behind the chevron, by id. The browser turns them back into a menu; the bar holds no addresses of its own. */
 function hiddenBookmarkIds() {
-  return [...el.bookmarks.querySelectorAll('.bookmark[data-id][hidden]')]
-    .map((b) => b.dataset.id);
+  const shown = el.bookmarks.querySelectorAll('.bookmark[data-id]:not([hidden])').length;
+  return bookmarkItems.slice(shown).map((b) => b.id);
 }
 
 /**
@@ -575,15 +570,26 @@ function fitBookmarks() {
   // which is the first *bookmark*, found nothing, and silently did nothing.
   const bar = el.bookmarks;
   const more = bar.querySelector('.bookmark-more');
+  if (!more || !bookmarkItems.length) return;
+  const room = bar.clientWidth - BOOKMARK_BAR_PADDING;
+  if (room <= 0) return;               // not on screen; fitted when it is
+
+  // Only as many buttons as could ever fit, made as the bar widens. A button
+  // for each of three thousand bookmarks was built on every save and measured
+  // on every step of a window resize, to show a dozen.
   const buttons = [...bar.querySelectorAll('.bookmark[data-id]')];
-  if (!more || !buttons.length) return;
+  const most = Math.min(bookmarkItems.length, Math.ceil(room / BOOKMARK_MIN_WIDTH) + 1);
+  while (buttons.length < most) {
+    const button = bookmarkButton(bookmarkItems[buttons.length]);
+    more.before(button);
+    buttons.push(button);
+  }
 
   // Everything visible first, so the measurement is of the real widths rather
   // than of whatever the last pass left hidden.
   for (const button of buttons) button.hidden = false;
   more.hidden = true;
 
-  const room = bar.clientWidth - BOOKMARK_BAR_PADDING;
   let used = 0;
   let cut = -1;
   for (let i = 0; i < buttons.length; i++) {
@@ -608,10 +614,12 @@ function fitBookmarks() {
 /** The bar's own padding and the gap between buttons, from chrome.css. */
 const BOOKMARK_BAR_PADDING = 12;
 const BOOKMARK_GAP = 2;
+/** The narrowest a bookmark can be: its icon and its padding. */
+const BOOKMARK_MIN_WIDTH = 32;
 
-// The window changes width far more often than the bookmarks change, and a
-// resize is the other way the bar overflows.
-window.addEventListener('resize', fitBookmarks);
+// The bar's own size rather than the window's: turning the bar on is a change
+// of width too, and a window resized while it was off left it all chevron.
+new ResizeObserver(fitBookmarks).observe(el.bookmarks);
 
 /**
  * The reload button's two glyphs, as path data.

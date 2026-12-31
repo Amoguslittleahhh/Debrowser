@@ -22,8 +22,9 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **Resizing the window and saving a bookmark stay smooth with a big bookmarks bar.** The bar made a button for every bookmark you have, thousands of them after an import, to show the dozen that fit. It now makes only those. With 3,000 bookmarks, each step of a window resize takes the toolbar about 17 ms instead of 64, and saving one takes about 0.1 seconds instead of 0.85.
 - **Dragging a map no longer fills your history.** Some pages rewrite their own address many times a second as you move around, and every one became a history row and another save of the whole file. An address the page replaces within five seconds is no longer kept: 20 seconds of it used to leave 202 rows, and now leaves 3. Places you stop at, and links you follow, are still remembered.
-- **The blocking library is up to date** (Ghostery 2.20.6).
+- **The blocking library is up to date** (Ghostery 2.20.7).
 - **A page that keeps changing its title no longer keeps the disk busy.** A chat blinking "new message" in its tab had Debrowser saving your whole history again every four seconds for as long as it was open. New titles on a page you already have open are now saved with the next page you visit, when you quit, or after ten minutes.
 - **Downloading takes far less work from the toolbar.** Every progress report, four a second for each file, used to redraw the whole toolbar and tab bar. They are now redrawn only when the ring on the Downloads button has moved, which cuts the toolbar's processor use with three files arriving from about 39 ms to 3 ms a second.
 - **Long pages left open use next to no processor time.** Twice a second Debrowser looks for playing video and password boxes on the page in front, and it searched the whole page each time. It now keeps a list that only changes when the page does, so a very long page sitting idle costs about a fifth of what it did.
@@ -67,6 +68,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Fixed
 
+- **The bookmarks bar is no longer empty after you turn it back on.** If the window had changed size while the bar was off, it came back with only the arrow at its end and none of your bookmarks.
 - **Cancel works the first time while a file downloads.** The Downloads page and the toolbar's downloads panel took every row out and put it back twice a second, so about one click in four on Cancel was lost on the page and half in the panel, and a button chosen with the keyboard lost its place. Rows now stay put, and the progress bar glides instead of jumping.
 - **With several windows open, links and commands go to the window you are using.** A window behind, updating its bookmark star or extension icons, could make itself the current one, so a link opened from another program could land in the wrong window.
 - **Grid's New tab button no longer sits under the memory meter.** With tabs down the side and enough of them to fill the bar, the meter covered the button's bottom edge.

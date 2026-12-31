@@ -5315,7 +5315,7 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     // so everything past the edge was gone with nothing to say it existed.
     {
       const many = [];
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 90; i++) {
         many.push(`https://overflow.test/a-bookmark-with-a-long-name-${i}`);
         bookmarks.add({ url: many[i], title: `A bookmark with a long name ${i}` });
       }
@@ -5332,12 +5332,14 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
           const shown = all.filter((b) => !b.hidden);
           const widest = shown.reduce((m, b) => Math.max(m, b.getBoundingClientRect().right), 0);
           return {
-            total: all.length, shown: shown.length,
+            total: bookmarkItems.length, made: all.length, shown: shown.length,
+            room: Math.ceil(bar.clientWidth / 32) + 1,
+            behind: hiddenBookmarkIds().join() === bookmarkItems.slice(shown.length).map((b) => b.id).join(),
             chevron: Boolean(more) && more.hidden === false,
             overflows: widest > bar.clientWidth + 1
           };
         })()`).catch(() => null);
-        return Boolean(fit) && fit.total >= 24;
+        return Boolean(fit) && fit.total >= 90;
       }, { timeoutMs: 8000 });
 
       check('bookmarks past the end of the bar go behind a chevron rather than off the edge',
@@ -5347,6 +5349,19 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
           ? `${fit.shown} of ${fit.total} shown, chevron ${fit.chevron ? 'up' : 'missing'}, ` +
             `last visible edge ${fit.overflows ? 'past' : 'inside'} the bar`
           : 'the bar did not answer');
+      check('the bar makes only the buttons that could fit, and the chevron still lists every other bookmark',
+        Boolean(fit) && fit.made <= fit.room && fit.behind,
+        fit ? `${fit.made} buttons for ${fit.total} bookmarks, at most ${fit.room}` : 'the bar did not answer');
+
+      const back = await shell.chromeView.webContents.executeJavaScript(`(async () => {
+        const bar = document.getElementById('bookmarks');
+        const frames = () => new Promise((r) => setTimeout(r, 150));
+        bar.style.display = 'none'; await frames();
+        dispatchEvent(new Event('resize')); fitBookmarks();
+        bar.style.display = ''; await frames();
+        return bar.querySelectorAll('.bookmark[data-id]:not([hidden])').length;
+      })()`).catch(() => 0);
+      check('a bar turned off, resized and turned back on still shows its bookmarks', back > 0, `${back} shown`);
 
       for (const url of many) bookmarks.remove(url);
       shell.publish(governor.snapshot());
