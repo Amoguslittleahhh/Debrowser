@@ -2103,6 +2103,24 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
     check('tab groups: joined beside, one label, folded away and asleep, saved, and forgotten when ungrouped',
       beside && labels?.length === 1 && kept && folded === true && slept && forgotten,
       JSON.stringify({ beside, labels, kept, folded, slept, forgotten }));
+    // Every redraw passes over every tab: one with nothing new to show is not
+    // written to, and the strip's edge fade is not inherited by the tabs.
+    await sleep(300);   // the ungrouping above has to be drawn first
+    const quiet = await shell.chromeView.webContents.executeJavaScript(`(() => {
+      const strip = document.querySelector('.tabs');
+      const watch = new MutationObserver(() => {});
+      watch.observe(strip, { subtree: true, attributes: true, attributeFilter: ['hidden', 'title'] });
+      for (const node of tabEls.values()) updateGroup(node, node.tab, null, false);
+      const writes = watch.takeRecords().length;
+      const was = strip.style.getPropertyValue('--fade-end');
+      strip.style.setProperty('--fade-end', '24px');
+      const tab = getComputedStyle(strip.querySelector('.tab')).getPropertyValue('--fade-end');
+      const own = getComputedStyle(strip).getPropertyValue('--fade-end');
+      strip.style.setProperty('--fade-end', was);
+      return { tabs: tabEls.size, writes, tab, own };
+    })()`).catch((err) => ({ error: err.message }));
+    check('a redraw of the strip leaves unchanged tabs alone',
+      quiet.tabs > 1 && quiet.writes === 0 && quiet.tab === '0px' && quiet.own === '24px', JSON.stringify(quiet));
     prefs.set('labTabGroups', false);
     for (const t of [a, mid, c]) if (tabs.all().includes(t)) tabs.close(t.id);
     if (wasActive && tabs.all().includes(wasActive)) await tabs.activate(wasActive.id);
