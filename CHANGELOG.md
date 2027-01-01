@@ -22,6 +22,7 @@ Debrowser looks calmer and more finished: a new typeface, fewer lines, Calm draw
 
 ### Improved
 
+- **Switching tabs takes about half the work when you keep hundreds open.** Each switch, new tab or closed tab restyled every tab in the strip, seen or not. Now only the ones that changed are touched: with 300 tabs, switching costs the tab bar about half as much processor time, waking a sleeping tab a quarter to a half less, and opening and closing one about a third less.
 - **Resizing the window and saving a bookmark stay smooth with a big bookmarks bar.** The bar made a button for every bookmark you have, thousands of them after an import, to show the dozen that fit. It now makes only those. With 3,000 bookmarks, each step of a window resize takes the toolbar about 17 ms instead of 64, and saving one takes about 0.1 seconds instead of 0.85.
 - **Dragging a map no longer fills your history.** Some pages rewrite their own address many times a second as you move around, and every one became a history row and another save of the whole file. An address the page replaces within five seconds is no longer kept: 20 seconds of it used to leave 202 rows, and now leaves 3. Places you stop at, and links you follow, are still remembered.
 - **The blocking library is up to date** (Ghostery 2.20.7).

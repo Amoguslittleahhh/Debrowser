@@ -180,7 +180,10 @@ body[data-platform="linux"] { --caption-right: 146px; }
   transition: background-color var(--slow) var(--ease), color var(--slow) var(--ease);
   animation: tab-in 220ms var(--ease-settle);
 }
-/* The fade at an edge with more tabs past it; see updateStripFades. */
+/* The fade at an edge with more tabs past it; see updateStripFades. Not
+   inherited: as plain variables, each change restyled every tab in the strip. */
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .tabs {
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-start, 0px),
     #000 calc(100% - var(--fade-end, 0px)), transparent 100%);

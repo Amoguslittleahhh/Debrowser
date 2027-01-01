@@ -1146,8 +1146,14 @@ function renameGroup(label, groupId) {
 function updateGroup(node, tab, group, first) {
   const prev = node.state;
   prev.groupId = group ? group.id : null;
+  // Nothing it draws from has changed: every redraw of the strip comes through
+  // here for every tab, and even writing the same `hidden` back restyles it.
+  const key = group ? JSON.stringify([group.id, group.name, group.color, group.collapsed, first, tab.visible]) : '';
+  if (prev.groupKey === key) return;
+  const renaming = node.group.querySelector('input');
+  prev.groupKey = renaming ? null : key;
   const label = first && group ? group.name : '';
-  if (!node.group.querySelector('input') && node.group.dataset.name !== label) {
+  if (!renaming && node.group.dataset.name !== label) {
     node.group.textContent = label;
     node.group.dataset.name = label;
   }
