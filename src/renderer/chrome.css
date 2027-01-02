@@ -215,30 +215,6 @@ body[data-layout="left"] .tabs {
 .tab:hover { background: var(--wash-soft); color: var(--text); }
 
 /*
- * A hairline between inactive tabs, which is what Chrome draws and what this
- * strip was missing.
- *
- * Tabs are equal width, so a short title leaves empty space inside its own tab -
- * and with no surface and no separator, five tabs read as five captions
- * floating at intervals rather than as five tabs. The line is drawn on the
- * *left* of a tab and suppressed next to the active one and on hover, because
- * a separator beside a raised surface is a seam.
- */
-.tab + .tab::after {
-  content: '';
-  position: absolute;
-  left: -2px;
-  top: 9px;
-  bottom: 9px;
-  width: 1px;
-  background: var(--border);
-}
-.tab:hover::after,
-.tab.active::after,
-.tab.active + .tab::after,
-.tab:hover + .tab::after { opacity: 0; }
-
-/*
  * The active tab is the same colour as the toolbar, on purpose.
  *
  * That is the shape every browser draws and the reason the tab has rounded top
@@ -433,7 +409,9 @@ body.calm .tab[data-loading="on"] .tab-icon::after { animation: none; }
  * slot; the others are already there.
  */
 .tab.dragging { z-index: 2; }
-body.tab-dragging .tab:not(.dragging) {
+/* On the tabs the drag has passed, not on all of them through a class on the
+   body: that restyled the whole strip as a drag began and again as it ended. */
+.tab.making-room {
   transition: transform var(--slow) var(--ease-move), background-color var(--slow) var(--ease), color var(--slow) var(--ease);
 }
 .tab.settling {
@@ -2039,11 +2017,6 @@ body[data-design="grid"][data-layout="left"] .meter { font-family: var(--font-mo
   color: var(--text);
   font-weight: 500;
 }
-/* The separators come back: without them equal-width tabs read as captions
-   floating at intervals. */
-:is(body[data-design="ledger"], body[data-design="paper"], body[data-design="grid"], body[data-design="calm"]):not([data-layout="left"]) .tab + .tab::after {
-  display: block;
-}
 /* The feet: the open tab curving out into the toolbar on both sides. */
 :is(body[data-design="ledger"], body[data-design="paper"], body[data-design="calm"]):not([data-layout="left"]) .tab.active::before,
 :is(body[data-design="ledger"], body[data-design="paper"], body[data-design="calm"]):not([data-layout="left"]) .tab.active::after {
@@ -2093,7 +2066,18 @@ body[data-design="grid"]:not([data-layout="left"]) .tab {
   border-radius: 0;
   border-right: 0;
 }
-body[data-design="grid"]:not([data-layout="left"]) .tab + .tab::after { top: 0; bottom: 0; opacity: 1; }
+/* The rule between two cells. Not `.tab + .tab`: with that, putting one tab in
+   or moving it makes Chromium restyle every tab in the strip. */
+body[data-design="grid"]:not([data-layout="left"]) .tab:not(:first-child)::after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: -2px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+}
 body[data-design="grid"]:not([data-layout="left"]) .tab.active {
   background: var(--bar);
   color: var(--text);
@@ -2152,7 +2136,6 @@ body[data-design="paper"]:not([data-layout="left"]) .tab.active::before {
 }
 body[data-design="paper"]:not([data-layout="left"]) .tab.active::after { display: none; }
 body[data-design="paper"]:not([data-layout="left"]) .tabs { padding: 0 6px; }
-body[data-design="paper"]:not([data-layout="left"]) .tab + .tab::after { top: 11px; bottom: 11px; }
 
 /* While a menu or the suggestions lie over the chrome, nothing in it drags the
    window: Windows hit-tests drag regions whatever view is on top, so the menu
@@ -2612,10 +2595,6 @@ body[data-role="main"][data-band="true"][data-layout="left"].with-bookmarks .too
 body[data-role="main"][data-band="true"][data-layout="left"].with-bookmarks .findbar { grid-area: 4 / 2; }
 body[data-role="main"][data-band="true"][data-layout="left"].with-bookmarks .tabstrip { grid-area: 5 / 2; }
 body[data-role="main"][data-band="true"][data-layout="left"].with-bookmarks::before { top: 82px; }
-
-/* Clean: no hairlines between tabs. The open tab's surface and the hover wash
-   already say where one tab ends; Grid keeps its ruled strip. */
-body:not([data-design="grid"]) .tab + .tab::after { content: none; }
 
 /* Product, not demo: the lit dot is a dot - no halo round it and no pulse when
    a tab changes state - and the focused address bar takes a plain accent edge,

@@ -1288,7 +1288,6 @@ function beginTabDrag() {
   d.active = true;
   try { d.root.setPointerCapture(d.pointer); } catch { /* the pointer is already gone */ }
   d.root.classList.add('dragging');
-  document.body.classList.add('tab-dragging');
   // Down the side, the panel stays out until the drag ends, wherever the
   // pointer goes meanwhile.
   api.send('sidebar-dragging', { dragging: true });
@@ -1318,6 +1317,7 @@ function moveTabDrag(delta) {
     if (node === d.root) return;
     const moved = d.from < to ? (i > d.from && i <= to ? -d.shift : 0)
       : (i >= to && i < d.from ? d.shift : 0);
+    if (moved) node.classList.add('making-room');
     node.style.transform = moved ? `translate${axis}(${moved}px)` : '';
   });
 }
@@ -1341,8 +1341,10 @@ function endTabDrag(cancelled) {
   const before = d.root.getBoundingClientRect();
   // Final order in the DOM, every transform gone, with no transition, so the
   // tabs that slid aside are already standing where they now belong.
-  document.body.classList.remove('tab-dragging');
-  for (const node of d.nodes) node.style.transform = '';
+  for (const node of d.nodes) {
+    node.classList.remove('making-room');
+    node.style.transform = '';
+  }
   if (to !== d.from) {
     const rest = d.nodes.filter((n) => n !== d.root);
     el.tabs.insertBefore(d.root, rest[to] || null);
