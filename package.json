@@ -45,7 +45,7 @@
     "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
     "electron-builder": "^26.18.0",
     "eslint": "^10.17.0",
-    "js-yaml": "^5.6.2"
+    "js-yaml": "^5.7.0"
   },
   "author": {
     "name": "amoguslittleahhh",

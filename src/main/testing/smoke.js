@@ -1126,6 +1126,16 @@ async function runSmoke({ tabs, governor, shell, cfg, prefs, menuModel, toggleDe
       marked && watched, `marked=${marked}, watched=${watched}`);
   }
 
+  // `.tab + .tab` has Chromium restyle every tab whenever one is put in, taken
+  // out or moved, and a class on the body that `.tab` rules read does it on
+  // each drag: with hundreds of tabs, a dropped frame.
+  {
+    const css = require('fs').readFileSync(path.join(__dirname, '..', '..', 'renderer', 'chrome.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '');
+    const costly = css.match(/\.tab(?![-\w])[^\s,{]*\s*[+~]\s*\.tab(?![-\w])|body\.tab-[\w-]+[^,{]*\s\.tab(?![-\w])/g) || [];
+    check('no style rule makes one tab moving restyle the whole strip', costly.length === 0, costly.join(', '));
+  }
+
   for (const blank of blanks) tabs.close(blank.id);
 
   // And a capped-out tab must still come back intact.
